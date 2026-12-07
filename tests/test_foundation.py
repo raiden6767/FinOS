@@ -40,7 +40,7 @@ class FoundationTest(unittest.TestCase):
             self.assertEqual(connection.execute("SELECT cash FROM users").fetchone()[0], 987)
             self.assertEqual([row[0] for row in connection.execute(
                 "SELECT version FROM schema_migrations ORDER BY version",
-            )], list(range(1, 20)))
+            )], list(range(1, 21)))
             self.assertEqual([row[0] for row in connection.execute(
                 "SELECT amount FROM cash_entries WHERE account = 'wallet' ORDER BY journal_id",
             )], [10487, -19000, 9500])

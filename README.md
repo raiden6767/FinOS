@@ -76,7 +76,9 @@ For USD cash dividends, run `python -m flask --app finos import-dividends --help
 
 In **Markets**, save instruments to your **Watchlist** and reorder them with the move controls. The full market list can sort by gains or losses since the preceding synthetic stage.
 
-Choose **Limit** in the synthetic order ticket to set a maximum buy or minimum sell price. A limit that crosses the displayed synthetic quote executes immediately at that quote. Otherwise, a buy reserves the limit value plus estimated fees, and a sell reserves settled units. Each scenario advance checks the new quote. From **Limit orders**, cancel an open order or amend its quantity and price. An amendment replaces the order and resets its queue priority. Open orders expire when the scenario closes. Eligible orders fill in full at the stage quote. This model has no order book, intrastage liquidity, partial spot fills, or stop orders yet.
+Choose **Limit** in the synthetic order ticket to set a maximum buy or minimum sell price. A limit that crosses the displayed synthetic quote executes immediately at that quote. Otherwise, a buy reserves the limit value plus estimated fees, and a sell reserves settled units. Each scenario advance checks the new quote. From **Orders**, filter market fills and resting orders by status, cancel an open order, or amend a plain limit’s quantity and price. An amendment replaces the order and resets its queue priority.
+
+A **stop-market** order can fill at a different price when a later synthetic stage reaches its stop. Buy stops reserve the estimated cost at the stop price and expire if the triggered quote is unaffordable after fees and other reservations. A **stop-limit** order activates at the stop and waits for its limit or better. Open orders expire when the scenario closes. The current model fills eligible spot orders in full at the stage quote. Order-book depth and intrastage matching remain open.
 
 ## Tests
 

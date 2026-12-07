@@ -46,8 +46,9 @@
 - [ ] Add multiple named watchlists, imported catalog favorites, full screeners, simulated depth and trade tape. §§5, 6
 - [x] Submit synthetic stage-quote limit orders with fee-aware cash or settled-share reservations, scoped cancellation, fills at the limit or better, and expiry at session close. AC-07–09 (limit slice)
 - [x] Replace open limits atomically when amending price or quantity. A failed amendment preserves the original reservation, and a successful amendment gets new queue priority. AC-07–09
-- [ ] Add stop and conditional order types, depth matching, partial spot fills, and time in force. AC-06–09
-- **P2 verification:** 32 regression tests, including watchlist order and isolation, limit matching, duplicate submissions, reservations, cancellation, expiry and amendment priority. The P2 exit gate remains open.
+- [x] Add stop-market and stop-limit behavior at scenario boundaries, gap handling with funding checks, and a combined, paginated order history with status filters. AC-06–09 (stop and order history slices)
+- [ ] Add remaining conditional order types, depth matching, partial spot fills, and time in force. AC-06–09
+- **P2 verification:** 34 regression tests, including watchlist isolation, limit matching, duplicate submissions, reservations, cancellation, expiry, amendment priority, and stop behavior at gaps. The P2 exit gate remains open.
 - [ ] Borrow availability, short sale/cover, restricted proceeds and margin response. AC-10
 - [ ] Position P&L, cash and exposure reporting, and concurrency tests. AC-08, AC-16
 

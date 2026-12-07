@@ -102,7 +102,9 @@ def reconcile(connection):
             "SELECT o.id FROM spot_limits o LEFT JOIN trades t ON t.id = o.fill_id "
             "WHERE o.status = 'filled' AND (t.id IS NULL OR t.user_id != o.user_id OR t.order_id != o.order_key "
             "OR t.symbol != o.symbol OR t.side != o.side OR t.units != o.units "
-            "OR (o.side = 'buy' AND t.price > o.limit_price) OR (o.side = 'sell' AND t.price < o.limit_price))"
+            "OR (o.order_type != 'limit' AND o.triggered_stage IS NULL) "
+            "OR (o.order_type != 'stop_market' AND ((o.side = 'buy' AND t.price > o.limit_price) "
+            "OR (o.side = 'sell' AND t.price < o.limit_price))))"
         ).fetchall()
     return cash_errors, position_errors, lot_errors, fill_errors, settlement_errors, replay_errors, limit_errors
 
