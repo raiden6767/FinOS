@@ -94,7 +94,8 @@ def calculator(key):
         abort(404)
     values, results, error = {}, (), None
     if request.method == "POST":
-        values = {field.key: request.form.get(field.key, "")[:41] for field in definition.fields}
+        values = {field.key: request.form.get(field.key, "")[:5001 if field.multiline else 41]
+                  for field in definition.fields}
         try:
             parsed = [field.parse(values[field.key]) for field in definition.fields]
             results = definition.compute(*parsed)
