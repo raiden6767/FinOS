@@ -54,6 +54,7 @@
 {% else %}
 <section class="panel">
   <h2>Run a historical backtest</h2>
+  <p><a href="{{ url_for('labs.calculators') }}">Open financial calculators</a></p>
   {% if instruments %}
   <form method="post" action="{{ url_for('labs.create') }}">
     {{ csrf() }}
