@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block title %}Learn · FinOS{% endblock %}
+{% block content %}
+<h1>Learn to trade</h1>
+<p>{{ completed | length }} of {{ lessons | length }} lessons completed. Each lesson pairs a practice task with a short quiz.</p>
+<div class="steps">
+  {% for slug, item in lessons.items() %}
+    <article>
+      <h2>{{ item.title }}</h2><p>{{ item.concept }}</p>
+      <a href="{{ url_for('lesson', slug=slug) }}">{{ 'Review lesson' if slug in completed else 'Open lesson' }}<span class="sr-only"> · {{ item.title }}</span></a>
+    </article>
+  {% endfor %}
+</div>
+{% endblock %}
