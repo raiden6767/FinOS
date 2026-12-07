@@ -10,9 +10,10 @@ from flask import (
 )
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from .admin import admin, register_admin_cli
 from .backup import register_backup_cli
 from .book import book_levels, execute_depth_order
-from .catalog import register_cli, search_catalog
+from .catalog import MAX_BYTES as IMPORT_MAX_BYTES, register_cli, search_catalog
 from .content import ASSETS, LESSONS, MARKET_STAGES
 from .db import close_db, get_db as db, migrate
 from .dividends import register_dividend_cli
@@ -80,9 +81,19 @@ def create_app(config=None):
     app.register_blueprint(watchlist)
     register_ledger_cli(app)
     register_backup_cli(app)
+    register_admin_cli(app)
+    app.register_blueprint(admin)
 
     @app.before_request
     def load_user_and_check_csrf():
+        if request.endpoint == "admin.upload":
+            user_id = session.get("user_id")
+            if not user_id:
+                return redirect(url_for("login"))
+            role = db().execute("SELECT is_admin FROM users WHERE id = ?", (user_id,)).fetchone()
+            if not role or not role["is_admin"]:
+                abort(403)
+            request.max_content_length = IMPORT_MAX_BYTES + 16_384
         if "csrf" not in session:
             session["csrf"] = secrets.token_hex(32)
         if request.method == "POST":

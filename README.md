@@ -270,3 +270,15 @@ files are preserved. Backup files contain private account data, including
 password hashes, so store them with the same access controls as the
 original database. Clear the override with
 `Remove-Item Env:FINOS_DATABASE` to return to the default database.
+
+### Admin dataset imports
+
+To grant an existing local account access, run
+`python -m flask --app finos set-admin USERNAME` from the FinOS
+environment. Use `--revoke` to remove access immediately. Open **Admin**
+after signing in. Preview a local identity, historical OHLCV, or
+cash-dividend CSV up to 2 MB, then reselect the same file to commit
+within 15 minutes. The preview binds the dataset, source metadata, file
+contents, and operator. The dashboard displays actual coverage and
+recent audit events. Dashboard imports and local role changes are
+audited. CLI dataset imports remain available separately.

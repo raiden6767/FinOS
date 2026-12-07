@@ -33,7 +33,7 @@
       </nav>
       {% if g.user %}
         <form class="account" action="{{ url_for('logout') }}" method="post">
-          {{ csrf() }}<span>{{ g.user.username }}</span><button class="quiet" type="submit">Sign out</button>
+          {{ csrf() }}<span>{{ g.user.username }}</span>{% if g.user.is_admin %}<a href="{{ url_for('admin.index') }}">Admin</a>{% endif %}<button class="quiet" type="submit">Sign out</button>
         </form>
       {% endif %}
       <div class="display-controls">

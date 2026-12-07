@@ -36,6 +36,7 @@ MIGRATIONS = (
     (24, ROOT / "migrations" / "024_monte_carlo.sql"),
     (25, ROOT / "migrations" / "025_trading_journal.sql"),
     (26, ROOT / "migrations" / "026_sign_in_throttle.sql"),
+    (27, ROOT / "migrations" / "027_admin_audit.sql"),
 )
 
 

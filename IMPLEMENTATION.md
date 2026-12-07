@@ -95,11 +95,13 @@
 - [x] Add an owner-scoped spot reporting page and CSV exports for fills, posted cash entries and FIFO realized gains. §7 (spot reports slice)
 - [x] Summarize individual historical replay workspaces and export orders, cash journals, and realized FIFO gains. §7 (replay report slice)
 - [x] Show spot practice session equity and unsettled proceeds, and estimate hypothetical tax from FIFO gains with configurable rates, holding periods, and sale dates. §7 (spot session and tax exercise slice)
-- [ ] Add settings, admin workflows and audit logs. §§7, 10, 12
+- [x] Restrict the Admin dashboard to local administrator roles. Preview and import identity, daily OHLCV, and dividend CSVs with signed preview binding, coverage, and immutable audit entries for dashboard imports and role changes. §§4, 12 (admin import slice)
+- [ ] Add settings, import rollback and JSON, CLI import audit coverage, admin health, and curriculum/scenario editors. §§4, 7, 10, 12
 - [ ] Explicit opt-in final review, evidence validation, deterministic fallback and deletion. AC-20, AC-21
 - [x] Throttle sign-in before password hashing using atomic, expiring client and account budgets. Verify concurrent requests, expiry and restart behavior. §12
 - [x] Create and restore verified SQLite copies with the online backup API. Test recovery of committed WAL data, sign-in, ledger reconciliation and preservation of existing files. §12 (backup and restore slice)
-- [ ] Admin security, account privacy workflows and remaining recovery tests. AC-23, AC-24
+- [x] Verify administrator route authorization, immediate role revocation, CSRF, upload size limits and preview/file binding. AC-24 (admin import slice)
+- [ ] Account privacy workflows and remaining recovery tests. AC-23, AC-24
 
 ## P8 — release
 
