@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block title %}Learn · FinOS{% endblock %}
+{% block content %}
+<div class="section-heading"><div><h1>Learn</h1><p>Short lessons on the features you trade with. Each one ends with a quiz and links to the live page to try it. {{ passed }} of {{ lessons | length }} passed.</p></div></div>
+<div class="overview-grid">
+{% for l in lessons %}{% set d = done.get(l[0]) %}
+  <section class="terminal spotlight" aria-label="{{ l[1] }}"><h2><a href="{{ url_for('learn.lesson', slug=l[0]) }}">{{ l[1] }}</a></h2>
+    <p class="muted">{{ l[2] }} · {{ l[3] }} min</p><p>{{ l[6] }}</p>
+    {% if d %}<span class="chip {{ 'gain' if d.best * 100 >= d.total * 70 else '' }}">Best {{ d.best }}/{{ d.total }}{% if d.best * 100 >= d.total * 70 %} · passed{% endif %}</span>{% else %}<span class="chip">Not started</span>{% endif %}
+  </section>{% endfor %}
+</div>
+{% endblock %}

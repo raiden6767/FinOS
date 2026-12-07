@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}Options · FinOS{% endblock %}
 {% block content %}
-<div class="section-heading"><div><h1>Options</h1><p>Trade calls and puts on stocks and ETFs. Contracts cover {{ multiplier }} shares, are priced with Black-Scholes and cash-settle at expiry. Combine them as straddles, strangles and vertical spreads, or write options yourself: calls hold 150% of the share value, puts are cash-secured, and losses are capped at your cash.</p></div></div>
+<div class="section-heading"><div><h1>Options</h1><p>Trade calls and puts on stocks and ETFs. Contracts cover {{ multiplier }} shares, are priced with Black-Scholes and cash-settle at expiry. Combine them as straddles, strangles and vertical spreads, or write options yourself: calls hold 150% of the share value, puts are cash-secured, and losses are capped at your cash. <a href="{{ url_for('learn.lesson', slug='options') }}">Learn how options work</a> or <a href="{{ url_for('learn.lesson', slug='spreads') }}">spreads</a>.</p></div></div>
 <nav class="chips" aria-label="Underlying">{% for a in assets %}<a class="tag" href="{{ url_for('derivs.options', symbol=a.symbol) }}"{% if asset and asset.symbol == a.symbol %} aria-current="page"{% endif %}>{{ a.symbol }}</a>{% endfor %}</nav>
 {% if asset %}
 {% for exp in chain %}

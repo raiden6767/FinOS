@@ -95,6 +95,7 @@
 {% endif %}
 <section class="portfolio-section" aria-label="Risk">
   <h2>Risk</h2>
+  <p class="muted"><a href="{{ url_for('learn.lesson', slug='diversification') }}">Learn about diversification</a> and <a href="{{ url_for('learn.lesson', slug='pnl') }}">reading profit and loss</a>.</p>
   <div class="panel table-wrap" tabindex="0" role="region" aria-label="Exposure by asset class">
     <table><thead><tr><th scope="col">Exposure</th><th scope="col" class="number">Value</th><th scope="col" class="number">Share of portfolio</th></tr></thead>
     <tbody>{% for name, value in risk.classes %}<tr><th scope="row">{{ name }}</th><td class="number {{ 'loss' if value < 0 else '' }}">{{ value | money }}</td><td class="number">{{ '%.1f%%' | format(value / risk.equity * 100) if risk.equity > 0 else '—' }}</td></tr>{% endfor %}</tbody></table>
