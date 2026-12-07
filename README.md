@@ -36,6 +36,12 @@ Use the database backup command below before updating. FinOS applies pending sch
 
 Remove `--dry-run` to commit the validated batch. The CSV contains three manually authored equity identities and no quotes or financial data. The command works locally with an operator-supplied CSV, records provenance and checksum, and rejects the entire file when validation fails. Open **Markets → Imported catalog** to inspect the results.
 
+To try Replay and Labs without licensed data, import the bundled synthetic sample (random-walk bars for AAPL, MSFT and NVDA; not market data):
+
+```bash
+python -m flask --app finos import-history data/samples/history.csv --source-url https://example.invalid/finos-synthetic-sample --retrieved-on 2026-12-07 --permission-note "Synthetic random-walk sample bars generated for FinOS demos; not market data"
+```
+
 For licensed daily USD equity or ETF candles, first import the identities and then run `python -m flask --app finos import-history --help` using the virtual environment. Supply UTF-8 columns `symbol,venue,asset_class,date,open,high,low,close,volume`. Use ISO calendar dates, prices in USD to cents precision, and integer volume. Store the dataset's adjustment policy in the source notes. Imports are local, reject overlapping bars, and retain the original batch provenance. The bars are stored separately from the synthetic market.
 
 ## Historical replay

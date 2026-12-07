@@ -663,7 +663,7 @@ table th { font-family: var(--display); }
 .side-search kbd { padding: .05rem .45rem; border: 1px solid var(--line-strong); border-radius: .35rem; font: 600 .72rem var(--mono); color: var(--muted); }
 .workspace .bar nav { display: grid; gap: 1rem; align-content: start; flex: 1; }
 .nav-group { display: grid; gap: .15rem; }
-.nav-label { margin: 0 0 .15rem; padding-inline: .7rem; font: 800 .66rem var(--font); letter-spacing: .12em; text-transform: uppercase; color: #5e776b; }
+.nav-label { margin: 0 0 .15rem; padding-inline: .7rem; font: 800 .66rem var(--font); letter-spacing: .12em; text-transform: uppercase; color: #7f9c8e; }
 .workspace .bar nav a { min-height: 2.35rem; padding: .35rem .7rem; border-radius: .65rem; font-size: .92rem; }
 .workspace .bar nav a[aria-current] { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-hot); border-radius: .65rem; }
 .side-foot { display: grid; gap: .7rem; margin-top: auto; }
