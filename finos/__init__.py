@@ -105,7 +105,7 @@ def create_app(config=None):
     def home():
         if g.user:
             return redirect(url_for("portfolio"))
-        return render_template("home.html")
+        return render_template("home.html", assets=ASSETS.values())
 
     @app.route("/register", methods=["GET", "POST"])
     def register():
@@ -175,9 +175,18 @@ def create_app(config=None):
             abort(404)
         position = db().execute("SELECT units FROM positions WHERE user_id = ? AND symbol = ?",
                                 (g.user["id"], symbol)).fetchone()
+        quotes = [(name, asset.price(index)) for index, name in enumerate(MARKET_STAGES)
+                  if index <= g.user["stage"]]
+        low = min(price for _, price in quotes)
+        spread = max(price for _, price in quotes) - low
+        points = [
+            (24 + index * 168, 96 - round(72 * (price - low) / spread) if spread else 60)
+            for index, (_, price) in enumerate(quotes)
+        ]
         return render_template(
             "ticket.html", asset=asset, price=asset.price(g.user["stage"]),
             holding=position["units"] if position else 0, order_id=secrets.token_hex(16),
+            quotes=quotes, points=points,
         )
 
     @app.post("/markets/<symbol>")
