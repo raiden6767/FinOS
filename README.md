@@ -1,6 +1,6 @@
 # FinOS
 
-FinOS is a beginner-friendly paper-trading and financial education app. Each account opens with **$10,000 in virtual USD**. Follow a lesson, search real stocks, ETFs, and cryptocurrencies by name or symbol, preview a market order, and track your simulated holdings.
+FinOS is a paper-trading terminal. Each account opens with **$10,000 in virtual USD**. Search real stocks, ETFs, and cryptocurrencies by name or symbol, preview a market order, and track your simulated holdings.
 
 ## Run locally
 
@@ -22,7 +22,7 @@ python3 -m venv .venv
 .venv/bin/python -m flask --app finos run
 ```
 
-Open http://127.0.0.1:5000 and create an account. SQLite creates `instance/finos.sqlite3` on startup. The database stores users, balances, holdings, fills, lesson progress, and market stages. A fresh installation starts with an empty database.
+Open http://127.0.0.1:5000 and create an account. SQLite creates `instance/finos.sqlite3` on startup. The database stores users, balances, holdings, fills, and market stages. A fresh installation starts with an empty database.
 
 ## Import the sample instrument identities
 
@@ -52,7 +52,7 @@ See [PRD.md](PRD.md) for the master specification and [IMPLEMENTATION.md](IMPLEM
 
 ## Practice flow
 
-1. Register and open the first lesson.
+1. Register and open the markets.
 2. Find AAPL in **Markets**. Preview one share, then place the practice order.
 3. Check **Portfolio** to see your remaining cash and the fill.
 4. Advance from Opening to Rally, Pullback, and Recovery. In Recovery, review how your portfolio changed, how many trades you filled, and how much of your portfolio is in its largest holding. You can keep practicing at Recovery prices.

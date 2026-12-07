@@ -1,26 +1,35 @@
 {% extends 'base.html' %}
 {% block content %}
-<section class="landing-intro">
-  <div class="landing-copy">
-    <h1>Build confidence<br>before risking capital.</h1>
-    <p>Start with $10,000 in virtual buying power. Explore charts, place simulated orders, and learn to read the results.</p>
-    <a class="button" href="{{ url_for('register') }}">Create practice account</a>
+<section class="hero">
+  <div class="hero-copy">
+    <h1><span>Trade the</span> <span>market.</span> <span>Risk</span> <span>nothing.</span></h1>
+    <p>A full paper-trading desk with $10,000 in virtual capital. Interactive charts, limit and stop orders, market depth, historical replay and strategy backtests.</p>
+    <div class="hero-actions">
+      <a class="button shimmer" href="{{ url_for('register') }}">Open practice account</a>
+      <a class="button secondary" href="{{ url_for('login') }}">Sign in</a>
+    </div>
+    <dl class="hero-facts">
+      <div><dt>Instruments</dt><dd>{{ assets | length }}</dd></div>
+      <div><dt>Order types</dt><dd>4</dd></div>
+      <div><dt>Starting capital</dt><dd>$10,000</dd></div>
+    </dl>
   </div>
-  <div class="terminal quote-panel landing-chart">
-    <header class="terminal-heading"><h2>{{ featured.symbol }} <span>{{ featured.name }}</span></h2><span>Synthetic · USD</span></header>
-    <div class="quote-value">{{ bars[-1].close | money }}</div>
+  <div class="terminal quote-panel hero-chart beam spotlight">
+    <header class="terminal-heading"><h2>{{ featured.symbol }} <span>{{ featured.name }}</span></h2><span>Simulated · USD</span></header>
+    <div class="quote-value" data-count>{{ bars[-1].close | money }}</div>
     {% set chart_label = featured.symbol ~ ' synthetic daily prices' %}
     {% include 'chart_panel.html' %}
   </div>
 </section>
-<section class="terminal" aria-labelledby="preview-heading">
-<header class="terminal-heading"><h2 id="preview-heading">Market watch</h2><span>Opening scenario</span></header>
+<section class="terminal spotlight" aria-labelledby="preview-heading">
+<header class="terminal-heading"><h2 id="preview-heading">Market watch</h2><span>Opening session</span></header>
 <div class="table-wrap" role="region" aria-label="Opening quotes" tabindex="0">
   <table>
-    <thead><tr><th scope="col">Instrument</th><th scope="col">Asset class</th><th class="number" scope="col">Synthetic price</th></tr></thead>
+    <thead><tr><th scope="col">Instrument</th><th scope="col">Class</th><th class="number" scope="col">Price</th><th scope="col"><span class="sr-only">Trend</span></th></tr></thead>
     <tbody>
     {% for asset in assets %}
-      <tr><th scope="row"><strong class="ticker">{{ asset.symbol }}</strong><small>{{ asset.name }}</small></th><td>{{ asset.kind }}</td><td class="number">{{ asset.price(0) | money }}</td></tr>
+      <tr><th scope="row"><strong class="ticker">{{ asset.symbol }}</strong><small>{{ asset.name }}</small></th><td><span class="tag">{{ asset.kind }}</span></td><td class="number">{{ asset.price(0) | money }}</td>
+        <td class="spark-cell"><svg class="spark" viewBox="0 0 96 28" aria-hidden="true"><polyline pathLength="1" points="{{ spark(asset) }}"/></svg></td></tr>
     {% endfor %}
     </tbody>
   </table>

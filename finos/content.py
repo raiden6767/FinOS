@@ -1,4 +1,4 @@
-"""Offline instruments and lessons for the practice market."""
+"""Offline instruments for the practice market."""
 
 from dataclasses import dataclass
 
@@ -26,50 +26,3 @@ ASSETS = {asset.symbol: asset for asset in (
     Asset("BTC", "Bitcoin", "Crypto", 6800000, (100, 116, 80, 108)),
     Asset("ETH", "Ethereum", "Crypto", 350000, (100, 114, 76, 105)),
 )}
-
-
-@dataclass(frozen=True)
-class Lesson:
-    title: str
-    concept: str
-    task: str
-    destination: str
-    question: str
-    choices: tuple[str, ...]
-    correct: int
-    explanation: str
-
-
-LESSONS = {
-    "first-trade": Lesson(
-        "Place your first trade",
-        "A market order in FinOS fills immediately at the simulated quote shown. "
-        "Buying transfers virtual cash into a holding. Selling converts a holding back to cash.",
-        "Open Markets and preview buying one share of AAPL. Compare the order cost "
-        "with your wallet balance, then place the trade and check your portfolio.",
-        "markets", "What should happen to your cash immediately after a buy?",
-        ("It rises by the order total.", "It falls by the order total.", "It stays the same."),
-        1, "A buy spends cash and adds units to your holdings.",
-    ),
-    "position-size": Lesson(
-        "Size a position",
-        "Position size is the value of a holding relative to your whole portfolio. "
-        "The larger the position, the more its price moves affect your total balance.",
-        "Preview a trade of 1 ETH, then 0.100 ETH. Compare what each order would "
-        "cost and how much cash you would have left.",
-        "markets", "If a position is 20% of your portfolio and its price drops 10%, "
-        "how much does your total portfolio fall if everything else holds steady?",
-        ("2%", "10%", "20%"),
-        0, "Multiply the position weight by its price change. 20% of 10% is 2%.",
-    ),
-    "price-moves": Lesson(
-        "Read a portfolio after prices move",
-        "Portfolio value combines cash and the current value of your holdings. "
-        "Price changes affect holdings even when you place no new trade.",
-        "Buy a small amount in Markets, record your portfolio value, then advance "
-        "the simulation and compare your cash and portfolio values.",
-        "portfolio", "What changes when a holding's price moves and you make no trades?",
-        ("Your cash balance.", "The number of units you own.", "The current value of the holding."),
-        2, "A price move changes what your units are worth. Cash and units stay the same.",
-    ),
-}

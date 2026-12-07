@@ -60,10 +60,8 @@
     <p>You filled <strong>{{ trade_count }} {{ 'order' if trade_count == 1 else 'orders' }}</strong>. Your portfolio is worth <strong>{{ equity | money }}</strong>, a change of <strong>{{ '%+.1f%%' | format(return_pct * 100) }}</strong> from opening.</p>
     {% if largest_symbol %}
       <p>Your largest holding, <strong>{{ largest_symbol }}</strong>, makes up <strong>{{ '%.1f%%' | format(largest_weight * 100) }}</strong> of your total portfolio. The larger that share, the more one instrument’s price can move your portfolio.</p>
-      <a href="{{ url_for('lesson', slug='position-size') }}">Practice position sizing</a>
     {% else %}
       <p>Your portfolio is now entirely in cash. Compare your sell prices with your buy prices in Recent trades.</p>
-      <a href="{{ url_for('lesson', slug='price-moves') }}">Review how price moves affect holdings</a>
     {% endif %}
   {% else %}
     <p>You reached Recovery with your opening cash intact. Place an order to see how a holding changes your portfolio.</p>

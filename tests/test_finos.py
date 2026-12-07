@@ -34,7 +34,7 @@ class FinOSTest(unittest.TestCase):
     def register(self, username="learner"):
         self.assertEqual(self.client.get("/register").status_code, 200)
         response = self.post("/register", username=username, password="secure-dummy-pass")
-        self.assertIn(b"Place your first trade", response.data)
+        self.assertIn(b"simulated prices", response.data)
         return response
 
     def order(self, symbol):
@@ -131,24 +131,16 @@ class FinOSTest(unittest.TestCase):
         self.assertEqual(self.post("/portfolio/advance", stage="3").status_code, 400)
         self.assertEqual(self.rows("SELECT stage FROM users"), [(3,)])
 
-    def test_lesson_progress_and_account_isolation(self):
+    def test_account_isolation(self):
         self.register()
-        self.assertIn(b"Try again", self.post("/learn/first-trade", answer="0").data)
-        self.assertIn(b"0 of 3", self.client.get("/learn").data)
-        self.assertIn(b"Quiz passed", self.post("/learn/first-trade", answer="1").data)
-        self.post("/learn/first-trade", answer="1")
-        self.assertIn(b"0 of 3", self.client.get("/learn").data)
         self.post("/markets/AAPL", side="buy", units="1", **self.order("AAPL"))
-        self.assertIn(b"1 of 3", self.client.get("/learn").data)
-        self.assertIn(b"Trade verified", self.client.get("/learn/first-trade").data)
         self.post("/portfolio/advance", stage="0")
         self.client = self.app.test_client()
         self.register("another")
-        self.assertIn(b"0 of 3", self.client.get("/learn").data)
         page = self.client.get("/portfolio")
         self.assertIn(b"Opening", page.data)
         self.assertIn(b"$10,000.00", page.data)
-        self.assertNotIn(b"AAPL", page.data)
+        self.assertNotIn(b"/markets/AAPL", page.data)
 
     def test_csrf_and_security_headers(self):
         self.register()

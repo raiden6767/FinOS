@@ -14,7 +14,7 @@ from .admin import admin, register_admin_cli
 from .backup import register_backup_cli
 from .book import book_levels, execute_depth_order
 from .catalog import MAX_BYTES as IMPORT_MAX_BYTES, register_cli, search_catalog
-from .content import ASSETS, LESSONS, MARKET_STAGES
+from .content import ASSETS, MARKET_STAGES
 from .db import close_db, get_db as db, migrate
 from .dividends import register_dividend_cli
 from .equity import equity_history, mark_equity
@@ -114,6 +114,24 @@ def create_app(config=None):
             response.headers["Cache-Control"] = "no-store"
         return response
 
+    @app.context_processor
+    def market_chrome():
+        stage = g.user["stage"] if g.get("user") else 0
+
+        def change(asset):
+            return 100 * (asset.price(stage) - asset.price(stage - 1)) / asset.price(stage - 1) if stage else 0.0
+
+        def spark(asset, width=96, height=28):
+            closes = [bar["close"] for bar in daily_bars(asset, stage)]
+            low, high = min(closes), max(closes)
+            span = (high - low) or 1
+            step = width / (len(closes) - 1)
+            return " ".join(f"{index * step:.1f},{height - 2 - (value - low) * (height - 4) / span:.1f}"
+                            for index, value in enumerate(closes))
+
+        tape = [{"symbol": a.symbol, "price": a.price(stage), "change": change(a)} for a in ASSETS.values()]
+        return {"tape": tape, "spark": spark, "change_of": change}
+
     @app.template_filter("money")
     def money(cents):
         dollars, remainder = divmod(abs(cents), 100)
@@ -164,7 +182,7 @@ def create_app(config=None):
                                        error="That username is already taken."), 409
             session.clear()
             session["user_id"] = user_id
-            return redirect(url_for("lesson", slug="first-trade"), code=303)
+            return redirect(url_for("markets"), code=303)
         return render_template("auth.html", register=True)
 
     dummy_hash = generate_password_hash(secrets.token_hex())
@@ -600,47 +618,5 @@ def create_app(config=None):
                 mark_equity(connection, g.user["id"], "close")
                 flash("Synthetic trading closed and all pending deliveries settled.", "success")
         return redirect(url_for("portfolio"), code=303)
-
-    @app.get("/learn")
-    @signed_in
-    def learn():
-        completed = {row["lesson"] for row in db().execute(
-            "SELECT lesson FROM learned WHERE user_id = ?", (g.user["id"],),
-        )}
-        if "first-trade" in completed and not first_buy():
-            completed.remove("first-trade")
-        return render_template("learn.html", lessons=LESSONS, completed=completed)
-
-    def first_buy():
-        return db().execute(
-            "SELECT symbol, units, total FROM trades WHERE user_id = ? AND side = 'buy' ORDER BY id LIMIT 1",
-            (g.user["id"],),
-        ).fetchone()
-
-    @app.route("/learn/<slug>", methods=["GET", "POST"])
-    @signed_in
-    def lesson(slug):
-        item = LESSONS.get(slug)
-        if item is None:
-            abort(404)
-        connection = db()
-        user_id = g.user["id"]
-        guided = slug == "first-trade"
-        fill = first_buy() if guided else None
-        if request.method == "POST":
-            answer = request.form.get("answer")
-            if answer not in {str(index) for index in range(len(item.choices))}:
-                abort(400, "Choose one answer before submitting.")
-            if int(answer) == item.correct:
-                with connection:
-                    connection.execute("INSERT OR IGNORE INTO learned VALUES (?, ?)", (user_id, slug))
-                flash(item.explanation, "success")
-            else:
-                flash("Try again. " + item.explanation, "error")
-            return redirect(url_for("lesson", slug=slug), code=303)
-        complete = connection.execute("SELECT 1 FROM learned WHERE user_id = ? AND lesson = ?",
-                                      (user_id, slug)).fetchone()
-        return render_template("lesson.html", lesson=item, quiz_passed=complete, guided=guided,
-                               fill=fill, complete=complete and (not guided or fill))
 
     return app
