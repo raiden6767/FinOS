@@ -80,7 +80,8 @@
 - [ ] Validated historical OHLCV import and replay, point-in-time research, snapshots and reproducible scenarios. AC-04, AC-18
 - [x] Run and save owner-scoped historical SMA experiments with a chronological holdout, next-open fills, modeled costs, buy-and-hold benchmark, and zero-trade metrics. AC-19 (SMA slice)
 - [x] Add working Labs calculators for compound interest, SIP, CAGR, inflation, position size, margin, short P&L, brokerage, dividends, allocation, single-option expiry payoff, and annual-coupon bond yield. §9 (calculator slice)
-- [ ] Implement XIRR and option pricing, plus the remaining rule builder, strategy types, optimization and Monte Carlo. §9, AC-19
+- [x] Add dated cash-flow XIRR and European option pricing, Greeks, and implied volatility with explicit limits and undefined states. §9 (calculator slice)
+- [ ] Implement the remaining rule builder, strategy types, optimization and Monte Carlo. §9, AC-19
 
 ## P7 — reports, final review and operations
 

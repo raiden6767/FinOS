@@ -83,3 +83,13 @@ class CalculatorTest(unittest.TestCase):
             result = client.post(url, data=data)
             self.assertEqual(result.status_code, 422)
             self.assertIn(b"Months must be between", result.data)
+            xirr_url = "/labs/calculators/xirr"
+            self.assertIn(b"<textarea", client.get(xirr_url).data)
+            data = dict(csrf=csrf, cashflows="2020-01-02,-1000\n2021-01-01,1100")
+            self.assertIn(b"10.00%", client.post(xirr_url, data=data).data)
+            price_url = "/labs/calculators/option-pricing"
+            data = dict(csrf=csrf, spot="100", strike="100", days="365", rate="5",
+                        dividends="0", volatility="20", kind="1")
+            self.assertIn(b"$10.45", client.post(price_url, data=data).data)
+            data["days"] = "0"
+            self.assertIn(b"Unavailable", client.post(price_url, data=data).data)

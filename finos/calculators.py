@@ -3,6 +3,9 @@
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation, ROUND_FLOOR
 
+from .options import european, implied_volatility
+from .xirr import calculate as xirr
+
 HUNDRED = Decimal(100)
 
 
@@ -14,8 +17,11 @@ class Field:
     maximum: str = "1000000000"
     integer: bool = False
     choices: tuple = ()
+    multiline: bool = False
 
     def parse(self, raw):
+        if self.multiline:
+            return raw
         try:
             value = Decimal(raw) if len(raw) <= 40 else Decimal("NaN")
         except InvalidOperation:
@@ -133,6 +139,29 @@ def bond_yield(price, face, coupon_rate, years):
             ("Annual coupon", coupon, "USD"))
 
 
+def option_price(spot, strike, days, rate, dividends, volatility, kind):
+    if 0 < volatility < Decimal("0.0001"):
+        raise ValueError("Enter zero volatility or at least 0.0001%.")
+    quote = european(float(spot), float(strike), days, float(rate / HUNDRED),
+                     float(dividends / HUNDRED), float(volatility / HUNDRED), 1 if kind == 1 else -1)
+    return (("Theoretical premium per unit", quote.price, "USD"), ("Delta", quote.delta, "ratio"),
+            ("Gamma", quote.gamma, "ratio"), ("Theta per calendar day", quote.theta, "USD"),
+            ("Vega per volatility point", quote.vega, "USD"), ("Rho per rate point", quote.rho, "USD"))
+
+
+def option_iv(spot, strike, days, rate, dividends, premium, kind):
+    volatility = implied_volatility(float(spot), float(strike), days, float(rate / HUNDRED),
+                                    float(dividends / HUNDRED), float(premium), 1 if kind == 1 else -1)
+    return (("Annual implied volatility", volatility * 100, "%"),)
+
+
+OPTION_MARKET = (
+    Field("spot", "Underlying price (USD)", "0.01"), Field("strike", "Strike (USD)", "0.01"),
+    Field("days", "Calendar days to expiry", "0", "3650", True),
+    Field("rate", "Annual risk-free rate (%)", "-50", "100"), Field("dividends", "Continuous dividend yield (%)", "0", "100"),
+)
+OPTION_KIND = Field("kind", "Option type", "1", "2", True, (("1", "Call"), ("2", "Put")))
+
 RATE = Field("rate", "Annual rate (%)", "-95", "100")
 YEARS = Field("years", "Years", "1", "100", True)
 SHARES = Field("shares", "Whole shares", "0", "1000000000", True)
@@ -182,10 +211,19 @@ CALCULATORS = {
         (Field("strike", "Strike (USD)", "0.01"), Field("premium", "Premium per unit (USD)"),
          Field("expiry_price", "Underlying at expiry (USD)"), Field("contracts", "Contracts", "1", "1000000", True),
          Field("multiplier", "Units per contract", "1", "10000", True),
-         Field("kind", "Option type", "1", "2", True, (("1", "Call"), ("2", "Put"))),
+         OPTION_KIND,
          Field("side", "Position", "1", "2", True, (("1", "Long"), ("2", "Short")))), option_payoff),
     "bond-yield": Calculator("Bond yield to maturity",
         "Solve for the annual discount rate that equates price to the present value of annual coupons plus face value. Assumes whole years, par redemption, and no accrued interest or default.",
         (Field("price", "Price (USD)", "0.01"), Field("face", "Face value (USD)", "0.01"),
          Field("coupon_rate", "Annual coupon (%)", "0", "100"), YEARS), bond_yield),
+    "xirr": Calculator("Dated cash-flow return (XIRR)",
+        "Enter one YYYY-MM-DD, amount pair per line. Use negative amounts for investments and positive amounts for receipts, including the final value. XIRR sets total discounted cash flow to zero using actual days over 365. The calculator supports one sign change after netting same-day flows.",
+        (Field("cashflows", "Dated cash flows (USD)", multiline=True),), xirr),
+    "option-pricing": Calculator("European option pricing and Greeks",
+        "Black–Scholes–Merton discounts the weighted stock and strike values using constant volatility, interest rate and continuous dividend yield. Exercise occurs only at expiry. Time is in calendar days over 365. At expiry or zero volatility, only the limiting price is shown. Positive volatility must be at least 0.0001%.",
+        (*OPTION_MARKET, Field("volatility", "Annual volatility (%)", "0", "500"), OPTION_KIND), option_price),
+    "option-iv": Calculator("European option implied volatility",
+        "Find the annual volatility that matches the supplied premium under Black–Scholes–Merton. Uses calendar days over 365 and constant rates and continuous dividend yield. The premium must fall strictly within the model bounds.",
+        (*OPTION_MARKET, Field("premium", "Observed premium per unit (USD)"), OPTION_KIND), option_iv),
 }

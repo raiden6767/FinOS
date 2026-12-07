@@ -16,7 +16,9 @@
     {{ csrf() }}
     {% for field in definition.fields %}
     <label>{{ field.label }}
-      {% if field.choices %}
+      {% if field.multiline %}
+      <textarea name="{{ field.key }}" rows="6" maxlength="5000" required>{{ values.get(field.key, '') }}</textarea>
+      {% elif field.choices %}
       <select name="{{ field.key }}" required>
         <option value="">Choose an option</option>
         {% for key, label in field.choices %}
@@ -39,7 +41,7 @@
   <dl>
     {% for label, value, unit in results %}
     <dt>{{ label }}</dt>
-    <dd>{% if unit == 'USD' %}${{ '{:,.2f}'.format(value) }}{% elif unit == '%' %}{{ '{:,.2f}%'.format(value) }}{% else %}{{ '{:,.0f}'.format(value) }} {{ unit }}{% endif %}</dd>
+    <dd>{% if value is none %}Unavailable{% elif unit == 'ratio' %}{{ '{:,.6f}'.format(value) }}{% elif unit == 'USD' %}${{ '{:,.2f}'.format(value) }}{% elif unit == '%' %}{{ '{:,.2f}%'.format(value) }}{% else %}{{ '{:,.0f}'.format(value) }} {{ unit }}{% endif %}</dd>
     {% endfor %}
   </dl>
 </section>

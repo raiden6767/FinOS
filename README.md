@@ -126,5 +126,12 @@ monthly SIP, CAGR, inflation, position size, margin, short P&L, brokerage,
 dividends, allocation, option expiry payoff, and annual-coupon bond yield.
 Each calculator explains its assumptions, checks inputs server-side, and
 reports results without placing orders or saving the supplied inputs.
-XIRR and theoretical option pricing are tracked separately in the
-implementation checklist.
+The XIRR calculator accepts up to 100 dated cash flows, nets amounts on the
+same day, and requires exactly one sign change. It uses actual days over
+365. [XIRR formula](https://support.microsoft.com/en-us/excel/functions/xirr-function)
+
+European option pricing and implied volatility use Black–Scholes–Merton
+with constant parameters and a continuous dividend yield. Greeks are
+unavailable at expiry or zero volatility. The implied-volatility solver
+requires a premium strictly inside model bounds and caps volatility at
+500% per year. [Option pricing and Greeks](https://formal-applied-math.github.io/formal-mathfin/m/MathFin.Models.BlackScholes.DividendsGreeks.html)
