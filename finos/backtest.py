@@ -12,6 +12,12 @@ SLIPPAGE_BPS = 5
 MAX_BARS = 1000
 
 
+def fill_price(raw, buying):
+    spread = (raw * SPREAD_BPS + 9999) // 10000
+    slippage = (raw * SLIPPAGE_BPS + 9999) // 10000
+    return raw + spread + slippage if buying else max(1, raw - spread - slippage)
+
+
 def segment(bars, signals, start, end, periods_per_year, allocation=100, stop=0, installment=None):
     cash, shares, entry_cost, costs, turnover = START_CASH, 0, 0, 0, 0
     trades, equity, realized, returns = [], [], [], []
@@ -29,9 +35,7 @@ def segment(bars, signals, start, end, periods_per_year, allocation=100, stop=0,
             selling = (signals[index - 1] is False or stop_triggered) and shares > 0
             if cap and (buying or selling):
                 raw = bar["open_cents"]
-                spread = (raw * SPREAD_BPS + 9999) // 10000
-                slippage = (raw * SLIPPAGE_BPS + 9999) // 10000
-                price = raw + spread + slippage if buying else max(1, raw - spread - slippage)
+                price = fill_price(raw, buying)
                 budget = min(cash, installment) if installment is not None else cash * allocation // 100
                 quantity = min(cap, affordable_shares(budget, price, FEE_BPS) if buying else shares)
                 if quantity:
@@ -59,6 +63,11 @@ def segment(bars, signals, start, end, periods_per_year, allocation=100, stop=0,
         returns.append(value / previous - 1)
         previous = value
         equity.append(dict(date=bar["trade_date"], close=value))
+    return summarize(trades, equity, realized, returns, costs, turnover, drawdown,
+                     benchmark_cash + benchmark_shares * bars[end - 1]["close_cents"], periods_per_year)
+
+
+def summarize(trades, equity, realized, returns, costs, turnover, drawdown, benchmark_value, periods_per_year):
     mean = fmean(returns)
     volatility = pstdev(returns)
     downside = sqrt(fmean(min(change, 0) ** 2 for change in returns))
@@ -66,8 +75,8 @@ def segment(bars, signals, start, end, periods_per_year, allocation=100, stop=0,
     losses = -sum(min(profit, 0) for profit in realized)
     return dict(
         trades=trades, equity=equity, costs=costs, turnover=turnover / START_CASH,
-        total_return=previous / START_CASH - 1, drawdown=drawdown,
-        benchmark=(benchmark_cash + benchmark_shares * bars[end - 1]["close_cents"]) / START_CASH - 1,
+        total_return=equity[-1]["close"] / START_CASH - 1, drawdown=drawdown,
+        benchmark=benchmark_value / START_CASH - 1,
         sharpe=mean / volatility * sqrt(periods_per_year) if volatility else None,
         sortino=mean / downside * sqrt(periods_per_year) if downside else None,
         win_rate=wins / len(realized) if realized else None,

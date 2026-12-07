@@ -171,3 +171,12 @@ segment starts with its own cash and schedule. Purchases occur at the
 next recorded open after each scheduled close, and any unspent budget
 stays in cash. Missed purchases do not accumulate. The comparison uses
 the same initial capital for buy and hold, with no subsequent deposits.
+
+Use **Backtest a price grid** in Labs to set lower and upper prices,
+2–20 intervals, and a cash budget per interval. A downward close crossing
+can buy at or below a level after modeled spread and slippage. An upward
+close crossing can sell that interval’s position at or above the next
+level. Signals apply to the next recorded open only. Intervals crossed
+on the same date share the previous session’s volume cap in crossing
+order. Unfilled amounts require a new crossing, and the model uses no
+intraday price path or short positions.
