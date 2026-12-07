@@ -15,11 +15,14 @@
       </div>
     </form>
     <script defer src="{{ url_for('static', filename='replay.js') }}"></script>
-  {% else %}<span>End of imported history</span>{% endif %}
+  {% else %}
+    <span>End of imported history</span>
+    {% if pending_cash %}<form action="{{ url_for('replay.settle', workspace_id=workspace.id) }}" method="post">{{ csrf() }}<button class="secondary" type="submit">Settle final proceeds</button></form>{% endif %}
+  {% endif %}
 </div>
 <dl class="metrics">
   <div><dt>Replay equity</dt><dd>{{ equity | money }}</dd></div>
-  <div><dt>Replay cash</dt><dd>{{ cash | money }}</dd></div>
+  <div><dt>Buying power</dt><dd>{{ (cash - pending_cash) | money }}</dd>{% if pending_cash %}<small>{{ pending_cash | money }} unsettled</small>{% endif %}</div>
   <div><dt>Shares held</dt><dd>{{ units | quantity }}</dd></div>
 </dl>
 <dl class="pnl-strip" aria-label="Replay profit and loss">
@@ -43,7 +46,7 @@
   </section>
   <section class="panel order-ticket">
     <h2>Replay market order</h2>
-    <p>Fills target the next recorded open. The simulation caps fills at 1% of the prior session’s volume and cancels any remainder. Simulated fee {{ '%.2f%%' | format(fee_bps / 100) }} of the filled value.</p>
+    <p>Fills target the next recorded open. The simulation caps fills at 1% of the prior session’s volume and cancels any remainder. Sale proceeds settle on the instrument’s next recorded session. Fee {{ '%.2f%%' | format(fee_bps / 100) }}.</p>
     {% if can_order and not pending %}
     <form action="{{ url_for('replay.submit', workspace_id=workspace.id) }}" method="post" class="stack">
       {{ csrf() }}<input type="hidden" name="as_of" value="{{ workspace.as_of }}"><input type="hidden" name="order_key" value="{{ order_key }}"><input type="hidden" name="instrument" value="{{ instrument.id }}">

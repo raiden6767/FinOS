@@ -24,3 +24,22 @@ def release_due(connection, user_id, session_number):
         "WHERE t.user_id = ? AND s.due_session <= ? "
         "ON CONFLICT (trade_id) DO NOTHING", (session_number, user_id, session_number),
     ).rowcount
+
+
+def replay_pending_cash(connection, workspace_id):
+    return connection.execute(
+        "SELECT COALESCE(SUM(o.fill_total - o.fee), 0) FROM replay_settlements s "
+        "JOIN replay_orders o ON o.id = s.order_id WHERE o.workspace_id = ? AND s.released_on IS NULL",
+        (workspace_id,),
+    ).fetchone()[0]
+
+
+def release_replay_sales(connection, workspace, session_date, *, final=False):
+    return connection.execute(
+        "UPDATE replay_settlements SET released_on = ? WHERE released_on IS NULL AND order_id IN ("
+        "SELECT o.id FROM replay_orders o WHERE o.workspace_id = ? AND (? OR EXISTS ("
+        "SELECT 1 FROM historical_daily_bars b "
+        "WHERE b.instrument_id = COALESCE(o.instrument_id, ?) AND b.trade_date > o.resolved_on "
+        "AND b.trade_date <= ? AND b.batch_id <= ?)))",
+        (session_date, workspace["id"], final, workspace["instrument_id"], session_date, workspace["batch_ceiling"]),
+    ).rowcount
