@@ -48,37 +48,6 @@
   --transition: 180ms var(--ease);
   --space-2: .5rem; --space-3: .75rem; --space-4: 1rem; --space-6: 1.5rem; --space-8: 2rem;
 }
-:root[data-theme="light"] {
-  color-scheme: light;
-  --background: #f1f3f7;
-  --surface: #ffffff;
-  --raised: #f6f8fb;
-  --ink: #0e1624;
-  --muted: #55657c;
-  --line: #dde3ec;
-  --line-strong: #c3ccda;
-  --tint: #eef2f7;
-  --accent: #0a8f4a;
-  --accent-hot: #07673a;
-  --accent-ink: #fff;
-  --accent-soft: #0a8f4a16;
-  --green: #00805a;
-  --green-dark: #07673a;
-  --sell-ink: #c2253f;
-  --up-soft: #00805a14;
-  --down-soft: #c2253f14;
-  --lime: #d8f5e4;
-  --button-ink: #fff;
-  --field-line: #8d9bb0;
-  --error-bg: #fde7ec;
-  --error-ink: #8b1d33;
-  --chart-fill: #00805a3d;
-  --chart-overlay: #0a8f4a;
-  --ambient-a: #0a8f4a12;
-  --ambient-b: #4c7bff14;
-  --grid-dot: #0e162410;
-  --shadow: 0 1px 2px #0e162410, 0 14px 30px -22px #0e162455;
-}
 
 html { scrollbar-color: var(--line-strong) transparent; scrollbar-width: thin; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
