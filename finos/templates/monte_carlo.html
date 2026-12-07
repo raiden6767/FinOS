@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Monte Carlo · FinOS{% endblock %}
+{% block content %}
+<section class="page-intro">
+  <p class="eyebrow">Strategy Lab</p>
+  <h1>Monte Carlo simulation</h1>
+  <p>See how the same starting balance can lead to different outcomes under your assumptions.</p>
+</section>
+{% if result %}
+<section class="panel">
+  <h2>Simulated balances</h2>
+  <p>{{ result.loss_count }} of {{ result.paths }} runs finished below their starting balance.</p>
+  <p>The line shows the median. The shaded band spans the 10th to 90th percentiles for each month.</p>
+  {% set bars = result.rows %}
+  {% set equity_chart = true %}
+  {% set percentile_chart = true %}
+  {% set chart_label = 'Monthly simulated balance with median and 10th to 90th percentile band' %}
+  {% include "chart_panel.html" %}
+  <details class="chart-data">
+    <summary>Monthly balance data</summary>
+    <div class="table-wrap" role="region" aria-label="Monthly simulated balances" tabindex="0">
+      <table><thead><tr><th scope="col">Month</th><th scope="col">10th percentile</th><th scope="col">Median</th><th scope="col">90th percentile</th></tr></thead>
+      <tbody>{% for row in bars %}<tr><th scope="row">{{ loop.index0 }}</th><td>{{ row.low | money }}</td><td>{{ row.close | money }}</td><td>{{ row.high | money }}</td></tr>{% endfor %}</tbody></table>
+    </div>
+  </details>
+</section>
+{% endif %}
+<section class="panel">
+  <h2>Simulation inputs</h2>
+  <p>This model draws independent monthly returns from a lognormal model with constant drift and volatility. It assumes no contributions, withdrawals, fees, or taxes. The results illustrate these assumptions and carry no forecast of actual prices or returns.</p>
+  {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="{{ url_for('labs.monte_carlo') }}">
+    {{ csrf() }}
+    {% for field in fields %}
+    <label>{{ field.label }} <input name="{{ field.key }}" type="number" min="{{ field.minimum }}" max="{{ field.maximum }}"
+      step="{{ '1' if field.integer else 'any' }}" value="{{ values[field.key] }}" required></label>
+    {% endfor %}
+    <button type="submit">Run and save simulation</button>
+  </form>
+</section>
+{% if runs %}
+<section class="panel">
+  <h2>Recent simulations</h2>
+  <ul>{% for run in runs %}<li><a href="{{ url_for('labs.monte_carlo_report', run_id=run.id) }}">Simulation {{ run.id }} · {{ run.created_at }} UTC</a></li>{% endfor %}</ul>
+</section>
+{% endif %}
+<a class="secondary" href="{{ url_for('labs.index') }}">Back to Strategy Lab</a>
+{% endblock %}

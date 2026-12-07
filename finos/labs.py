@@ -8,6 +8,7 @@ from flask import Blueprint, abort, g, redirect, render_template, request, url_f
 from .backtest import MAX_BARS, run
 from .calculators import CALCULATORS
 from .db import get_db
+from .monte_carlo import DEFAULTS, FIELDS, simulate
 
 labs = Blueprint("labs", __name__, url_prefix="/labs")
 
@@ -103,3 +104,40 @@ def calculator(key):
             error = str(exc)
     return render_template("calculators.html", definition=definition, values=values,
                            results=results, error=error), 422 if error else 200
+
+
+@labs.route("/monte-carlo", methods=["GET", "POST"])
+def monte_carlo():
+    connection = get_db()
+    user_id = g.user["id"]
+    values, error = DEFAULTS, None
+    if request.method == "POST":
+        values = {field.key: request.form.get(field.key, "")[:41] for field in FIELDS}
+        try:
+            result = simulate(*(field.parse(values[field.key]) for field in FIELDS))
+        except ValueError as exc:
+            error = str(exc)
+        else:
+            with connection:
+                saved = connection.execute(
+                    "INSERT INTO monte_carlo_runs (user_id, inputs, result) VALUES (?, ?, ?)",
+                    (user_id, json.dumps(values), json.dumps(result, allow_nan=False)),
+                )
+            return redirect(url_for("labs.monte_carlo_report", run_id=saved.lastrowid), code=303)
+    runs = connection.execute(
+        "SELECT id, created_at FROM monte_carlo_runs WHERE user_id = ? ORDER BY id DESC LIMIT 30", (user_id,),
+    ).fetchall()
+    return render_template("monte_carlo.html", fields=FIELDS, values=values, error=error, runs=runs), 422 if error else 200
+
+
+@labs.get("/monte-carlo/<int:run_id>")
+def monte_carlo_report(run_id):
+    if run_id > 2**63 - 1:
+        abort(404)
+    saved = get_db().execute(
+        "SELECT inputs, result FROM monte_carlo_runs WHERE id = ? AND user_id = ?", (run_id, g.user["id"]),
+    ).fetchone()
+    if saved is None:
+        abort(404)
+    return render_template("monte_carlo.html", fields=FIELDS, values=json.loads(saved["inputs"]),
+                           result=json.loads(saved["result"]))
