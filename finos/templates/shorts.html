@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}Short selling · FinOS{% endblock %}
 {% block content %}
-<div class="section-heading"><div><h1>Short selling</h1><p>Sell what you do not own, buy it back later. Shorts hold back {{ margin }}% of notional as margin and are covered automatically at +40% against you.</p></div></div>
+<div class="section-heading"><div><h1>Short selling</h1><p>Sell what you do not own, buy it back later. Shorts hold back {{ margin }}% of notional as margin and are covered automatically at +40% against you. <a href="{{ url_for('learn.lesson', slug='shorts') }}">Learn short selling and margin</a>.</p></div></div>
 <div class="overview-grid">
   <section class="terminal spotlight" aria-label="Open a short"><h2>Open or cover</h2>
     <form method="post" class="stack">{{ csrf() }}

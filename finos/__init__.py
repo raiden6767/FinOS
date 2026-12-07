@@ -30,6 +30,7 @@ from .insights import insights
 from .pro import check_alerts, pro
 from .ipo import allocate_ipos, ipo
 from .journal import journal
+from .learn import learn
 from .labs import labs
 from .replay import replay
 from .reports import reports
@@ -83,6 +84,7 @@ def create_app(config=None):
     app.register_blueprint(replay)
     app.register_blueprint(labs)
     app.register_blueprint(journal)
+    app.register_blueprint(learn)
     app.register_blueprint(reports)
     app.register_blueprint(watchlist)
     app.register_blueprint(ipo)

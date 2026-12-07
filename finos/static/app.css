@@ -744,3 +744,5 @@ label.check input { width: auto; min-height: 0; }
 .glossary { display: grid; gap: .35rem; margin: .6rem 0 .9rem; padding: 0 .9rem; list-style: none; font-size: .85rem; color: #9db5a8; }
 .glossary strong { color: #e6f0ea; margin-right: .4rem; }
 .lede { padding: 0 .9rem; }
+fieldset { border: 0; margin: 0 0 1rem; padding: 0; display: grid; gap: .4rem; }
+fieldset legend { font-weight: 600; margin-bottom: .3rem; padding: 0; }
