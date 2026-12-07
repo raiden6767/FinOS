@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from finos import create_app
 from finos.db import get_db
+from finos.dividends import load_dividends
 from finos.fees import affordable_shares
 from finos.history import import_history
 
@@ -247,3 +248,34 @@ class ReplayTest(unittest.TestCase):
         self.assertIn(b"No replay orders yet", page)
         self.assertIn(b"$10,000.00", page)
         self.assertIn(b"Buy TEST", self.client.get(workspace).data)
+
+    def test_cash_dividend_uses_record_date_and_posts_once_after_the_open(self):
+        headers = b"symbol,venue,asset_class,record_date,pay_date,dividend\n"
+        event = b"TEST,XNYS,equity,2020-01-03,2020-01-06,2.00\n"
+        original = self.start()
+        with self.app.app_context():
+            connection = get_db()
+            args = (connection, headers + event, "https://example.com/dividends", "2020-01-10", "Unadjusted fixture")
+            self.assertIn("Validated 1", load_dividends(*args, True))
+            self.assertIn("Imported 1", load_dividends(*args, False))
+            self.assertIn("Imported 0", load_dividends(*args, False))
+        workspace = self.start()
+        self.queue(workspace, "2020-01-02", units="3")
+        self.post(self.client, workspace + "/step", as_of="2020-01-02")
+        self.assertNotIn(b"2020-01-06", self.client.get(workspace).data)
+        self.queue(workspace, "2020-01-03", side="sell", units="2")
+        self.post(self.client, workspace + "/step", as_of="2020-01-03")
+        self.post(self.client, workspace + "/step", as_of="2020-01-03")
+        page = self.client.get(workspace).data
+        self.assertIn(b"2020-01-06", page)
+        self.assertIn(b"$6.00", page)
+        self.assertIn(b"$10,047.38", page)
+        self.assertNotIn(b"Cash dividends", self.client.get(original).data)
+        copied = self.post(self.client, workspace + "/fork", as_of="2020-01-07").location
+        self.assertIn(b"$6.00", self.client.get(copied).data)
+        with self.app.app_context():
+            payments = get_db().execute(
+                "SELECT workspace_id, units, amount FROM replay_dividend_payments ORDER BY workspace_id",
+            ).fetchall()
+        self.assertEqual([tuple(row) for row in payments], [(2, 3000, 600), (3, 3000, 600)])
+        self.assertEqual(self.app.test_cli_runner().invoke(args=["reconcile"]).exit_code, 0)

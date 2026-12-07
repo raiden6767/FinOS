@@ -81,10 +81,12 @@ def reconcile(connection):
             "WITH balances AS (SELECT workspace_id, SUM(wallet_amount) AS cash FROM replay_cash_journals "
             "GROUP BY workspace_id), fills AS (SELECT workspace_id, "
             "SUM((CASE side WHEN 'buy' THEN -fill_total ELSE fill_total END) - fee) AS cash "
-            "FROM replay_orders GROUP BY workspace_id) "
+            "FROM replay_orders GROUP BY workspace_id), dividends AS (SELECT workspace_id, SUM(amount) AS cash "
+            "FROM replay_dividend_payments GROUP BY workspace_id) "
             "SELECT w.id FROM replay_workspaces w LEFT JOIN balances b ON b.workspace_id = w.id "
-            "LEFT JOIN fills f ON f.workspace_id = w.id WHERE b.cash IS NULL OR b.cash < 0 "
-            "OR b.cash != w.starting_cash + COALESCE(f.cash, 0) "
+            "LEFT JOIN fills f ON f.workspace_id = w.id LEFT JOIN dividends d ON d.workspace_id = w.id "
+            "WHERE b.cash IS NULL OR b.cash < 0 "
+            "OR b.cash != w.starting_cash + COALESCE(f.cash, 0) + COALESCE(d.cash, 0) "
             "OR EXISTS (SELECT 1 FROM replay_orders o LEFT JOIN replay_cash_journals j ON j.order_id = o.id "
             "WHERE o.workspace_id = w.id AND o.filled_units > 0 AND j.id IS NULL) "
             "OR EXISTS (SELECT 1 FROM replay_orders o LEFT JOIN replay_lot_matches m ON m.sell_id = o.id "
@@ -92,7 +94,9 @@ def reconcile(connection):
             "HAVING COALESCE(SUM(m.units), 0) != o.filled_units "
             "OR COALESCE(SUM(m.proceeds), 0) != o.fill_total - o.fee) "
             "OR b.cash < (SELECT COALESCE(SUM(o.fill_total - o.fee), 0) FROM replay_settlements s "
-            "JOIN replay_orders o ON o.id = s.order_id WHERE o.workspace_id = w.id AND s.released_on IS NULL)"
+            "JOIN replay_orders o ON o.id = s.order_id WHERE o.workspace_id = w.id AND s.released_on IS NULL) "
+            "OR EXISTS (SELECT 1 FROM replay_dividend_payments p LEFT JOIN replay_cash_journals j "
+            "ON j.dividend_id = p.id WHERE p.workspace_id = w.id AND j.id IS NULL)"
         ).fetchall()
     return cash_errors, position_errors, lot_errors, fill_errors, settlement_errors, replay_errors
 

@@ -37,11 +37,23 @@
 <dl class="pnl-strip" aria-label="Replay profit and loss">
   <div><dt>Realized P&amp;L</dt><dd>{{ '+' if realized > 0 else '' }}{{ realized | money }}</dd></div>
   <div><dt>Unrealized P&amp;L</dt><dd>{{ '+' if unrealized > 0 else '' }}{{ unrealized | money }}</dd></div>
+  <div><dt>Dividend income</dt><dd>{{ dividend_income | money }}</dd></div>
 </dl>
 {% if instruments | length > 1 %}
 <nav class="replay-instruments" aria-label="Workspace instruments">
   {% for item in instruments %}<a href="{{ url_for('replay.detail', workspace_id=workspace.id, instrument=item.id) }}"{% if item.id == instrument.id %} aria-current="page"{% endif %}>{{ item.symbol }} · {{ item.venue }}</a>{% endfor %}
 </nav>
+{% endif %}
+{% if dividends %}
+<section class="portfolio-section">
+  <h2>Cash dividends</h2>
+  <div class="terminal table-wrap" role="region" tabindex="0" aria-label="Credited dividends">
+    <table><thead><tr><th scope="col">Instrument</th><th scope="col">Record date</th><th scope="col">Payment date</th><th scope="col">Credited</th><th scope="col" class="number">Shares</th><th scope="col" class="number">Amount</th></tr></thead>
+    <tbody>{% for dividend in dividends %}<tr>
+      <th scope="row"><a href="{{ dividend.source_url }}">{{ dividend.symbol }}</a></th><td>{{ dividend.record_date }}</td><td>{{ dividend.pay_date }}</td><td>{{ dividend.credited_on }}</td><td class="number">{{ dividend.units | quantity }}</td><td class="number">{{ dividend.amount | money }}</td>
+    </tr>{% endfor %}</tbody></table>
+  </div>
+</section>
 {% endif %}
 <div class="trade-layout">
   <section class="terminal quote-panel" aria-labelledby="replay-chart-heading">

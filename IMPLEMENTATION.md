@@ -33,10 +33,11 @@
 - [x] Attribute replay sales to FIFO lots with fees, show realized and unrealized P&L, and preserve lot allocations when copying a workspace. AC-08, AC-16
 - [x] Delay replay sale buying power until the instrument’s next recorded session, or an explicit final settlement. Preserve pending proceeds in workspace equity and keep settlement state when copying a workspace. AC-08, AC-16, AC-23
 - [x] Support a confirmed replay restart at the saved start date in a separate workspace, preserving the original fills and pinned data. AC-18 (non-destructive reset)
-- [ ] Add in-place snapshot restore/reset with confirmation and corporate actions. AC-15, AC-18
+- [x] Import sourced USD dividends for unadjusted replay data, pin events to new workspaces, and journal record-date entitlement once at payment. Report dividend income separately from price P&L. AC-15 (cash dividends)
+- [ ] Add in-place snapshot restore/reset, splits and other corporate actions, and venue-specific entitlement rules. AC-15, AC-18
 - [x] Require an actual account buy fill as well as a passed quiz for the first guided lesson. AC-17 (first trade)
 - **P1 remains open.** Seven synthetic instruments, basic spot orders, balanced cash journals, the verified first trade, and multi-instrument replay are usable. General scenario workspaces, corporate actions and in-place snapshot restore are outstanding.
-- **P1 verification:** 26 tests including cash-journal backfill and immutability, synthetic and replay settlement, mixed replay calendars, shared wallet math, replay FIFO, workspace copies and restart isolation. Earlier verification included JavaScript syntax checks, sample import, database reconciliation, and a browser walkthrough of chart and replay controls. Full keyboard and assistive-technology checks remain open.
+- **P1 verification:** 27 tests including cash-journal backfill and immutability, synthetic and replay settlement, mixed replay calendars, shared wallet math, replay FIFO, workspace copies, restart isolation and dividend timing. Earlier verification included JavaScript syntax checks, sample import, database reconciliation, and a browser walkthrough of chart and replay controls. Full keyboard and assistive-technology checks remain open.
 
 ## P2 — execution and market tools
 
