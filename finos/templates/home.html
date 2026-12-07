@@ -21,18 +21,46 @@
     {% include 'chart_panel.html' %}
   </div>
 </section>
-<section class="terminal spotlight" aria-labelledby="preview-heading">
-<header class="terminal-heading"><h2 id="preview-heading">Market watch</h2><span>Opening session</span></header>
-<div class="table-wrap" role="region" aria-label="Opening quotes" tabindex="0">
-  <table>
-    <thead><tr><th scope="col">Instrument</th><th scope="col">Class</th><th class="number" scope="col">Price</th><th scope="col"><span class="sr-only">Trend</span></th></tr></thead>
-    <tbody>
-    {% for asset in assets %}
-      <tr><th scope="row"><strong class="ticker">{{ asset.symbol }}</strong><small>{{ asset.name }}</small></th><td><span class="tag">{{ asset.kind }}</span></td><td class="number">{{ asset.price(0) | money }}</td>
-        <td class="spark-cell"><svg class="spark" viewBox="0 0 96 28" aria-hidden="true"><polyline pathLength="1" points="{{ spark(asset) }}"/></svg></td></tr>
-    {% endfor %}
-    </tbody>
-  </table>
-</div>
+<section class="bento" aria-label="What you can do in FinOS">
+  <article class="terminal tile tile-watch reveal-tile">
+    <header class="terminal-heading"><h2>Watchlist</h2><span>Opening session</span></header>
+    <ul class="mini-watch">
+      {% for asset in assets %}
+      <li><span><strong class="ticker">{{ asset.symbol }}</strong><small>{{ asset.name }}</small></span>
+        <svg class="spark" viewBox="0 0 96 28" aria-hidden="true"><polyline pathLength="1" points="{{ spark(asset) }}"/></svg>
+        <span class="number">{{ asset.price(0) | money }}</span></li>
+      {% endfor %}
+    </ul>
+  </article>
+  <article class="terminal tile tile-orders reveal-tile">
+    <header class="terminal-heading"><h2>Four order types</h2></header>
+    <div class="tile-body">
+      <ul class="order-cycle" aria-label="Order types">
+        <li>Market</li><li>Limit</li><li>Stop</li><li>Stop-limit</li>
+      </ul>
+      <p>Reserve cash or shares on resting orders, amend them, and trade against synthetic market depth.</p>
+    </div>
+  </article>
+  <article class="terminal tile tile-candles reveal-tile">
+    <header class="terminal-heading"><h2>Candles and overlays</h2><span>{{ featured.symbol }}</span></header>
+    {% set cs, cstep = candles(featured) %}
+    <svg class="candle-art" viewBox="0 0 300 96" role="img" aria-label="Recent {{ featured.symbol }} candlesticks">
+      {% for c in cs %}<g class="candle {{ 'up' if c.up else 'down' }}"><line x1="{{ c.x }}" x2="{{ c.x }}" y1="{{ c.high }}" y2="{{ c.low }}"/><rect x="{{ c.x - cstep * 0.28 }}" y="{{ c.top }}" width="{{ cstep * 0.56 }}" height="{{ c.body }}" rx="1"/></g>{% endfor %}
+    </svg>
+    <p class="tile-copy">Line, area, candlestick and OHLC views with keyboard-inspectable bars.</p>
+  </article>
+  <article class="terminal tile tile-replay reveal-tile">
+    <header class="terminal-heading"><h2>Historical replay</h2><span>Modeled fills</span></header>
+    <div class="replay-art" aria-hidden="true"><span class="replay-track"></span><span class="replay-head"></span></div>
+    <p class="tile-copy">Step through imported daily bars one session at a time. Orders wait for the next recorded open.</p>
+  </article>
+  <article class="terminal tile tile-lab reveal-tile">
+    <header class="terminal-heading"><h2>Strategy lab</h2><span>Price vs 5-bar average</span></header>
+    {% set price_line, avg_line = sma_points(featured) %}
+    <svg class="lab-art" viewBox="0 0 300 96" role="img" aria-label="Price and its five-bar moving average">
+      <polyline class="lab-price" pathLength="1" points="{{ price_line }}"/><polyline class="lab-avg" pathLength="1" points="{{ avg_line }}"/>
+    </svg>
+    <p class="tile-copy">Backtest a moving-average crossover against buy and hold, then stress-test it with Monte Carlo.</p>
+  </article>
 </section>
 {% endblock %}

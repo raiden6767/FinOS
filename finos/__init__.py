@@ -129,8 +129,28 @@ def create_app(config=None):
             return " ".join(f"{index * step:.1f},{height - 2 - (value - low) * (height - 4) / span:.1f}"
                             for index, value in enumerate(closes))
 
+        def candles(asset, width=300, height=96, count=22):
+            bars = daily_bars(asset, stage)[-count:]
+            low, high = min(b["low"] for b in bars), max(b["high"] for b in bars)
+            span = (high - low) or 1
+            y = lambda value: round(height - 4 - (value - low) * (height - 8) / span, 1)
+            step = width / len(bars)
+            return [{"x": round(index * step + step / 2, 1), "high": y(b["high"]), "low": y(b["low"]),
+                     "top": y(max(b["open"], b["close"])), "body": max(1.5, abs(y(b["open"]) - y(b["close"]))),
+                     "up": b["close"] >= b["open"]} for index, b in enumerate(bars)], step
+
+        def sma_points(asset, period=5, width=300, height=96, count=22):
+            closes = [b["close"] for b in daily_bars(asset, stage)]
+            window = [sum(closes[i - period + 1:i + 1]) / period for i in range(period - 1, len(closes))][-count:]
+            tail = closes[-count:]
+            low, high = min(tail + window), max(tail + window)
+            span = (high - low) or 1
+            step = width / (count - 1)
+            line = lambda values: " ".join(f"{i * step:.1f},{height - 4 - (v - low) * (height - 8) / span:.1f}" for i, v in enumerate(values))
+            return line(tail), line(window)
+
         tape = [{"symbol": a.symbol, "price": a.price(stage), "change": change(a)} for a in ASSETS.values()]
-        return {"tape": tape, "spark": spark, "change_of": change}
+        return {"tape": tape, "spark": spark, "change_of": change, "candles": candles, "sma_points": sma_points}
 
     @app.template_filter("money")
     def money(cents):

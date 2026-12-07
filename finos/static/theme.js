@@ -8,6 +8,7 @@ try {
 } catch {
   // Theme switching still works when storage is unavailable.
 }
+root.classList.add("js");
 root.dataset.theme = theme;
 root.dataset.motion = paused ? "paused" : "active";
 
