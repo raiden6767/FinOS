@@ -473,3 +473,13 @@ tbody tr:nth-child(5) { animation-delay: 160ms; } tbody tr:nth-child(6) { animat
   .lab-art polyline { stroke-dashoffset: 0; }
   .spark polyline { stroke-dashoffset: 0; }
 }
+
+/* React islands */
+.hero-aurora, .page-aurora { position: absolute; inset: -5rem -6rem auto; height: 34rem; z-index: -1; pointer-events: none; mask-image: radial-gradient(ellipse 42% 58% at 62% 38%, #000 0, transparent 100%); }
+.page-aurora { position: fixed; inset: -4rem 0 auto; height: 34rem; }
+.hero-copy h1[data-island].island-ready { display: grid; font-size: clamp(2.8rem, 6vw, 5rem); line-height: .98; letter-spacing: -.04em; font-weight: 680; }
+.hero-copy h1[data-island].island-ready > * { font: inherit; }
+.cta-slot { display: inline-block; }
+.cta-slot .star-border, .cta-slot a { font-weight: 650; }
+.stat-value.island-ready, .quote-value.island-ready { font-variant-numeric: tabular-nums; }
+.hero-copy h1.island-ready span { color: inherit !important; animation: none !important; }

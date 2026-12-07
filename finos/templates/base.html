@@ -8,6 +8,8 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
   <script defer src="{{ url_for('static', filename='app.js') }}"></script>
   <script defer src="{{ url_for('static', filename='fx.js') }}"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='dist/islands.css') }}">
+  <script defer src="{{ url_for('static', filename='dist/islands.js') }}"></script>
 </head>
 <body{% if g.user %} class="workspace"{% endif %}>
   {% macro csrf() %}<input type="hidden" name="csrf" value="{{ session.csrf }}">{% endmacro %}

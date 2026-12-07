@@ -1,11 +1,12 @@
 {% extends 'base.html' %}
 {% block content %}
 <section class="hero">
+  <div class="hero-aurora" data-island="aurora" aria-hidden="true"></div>
   <div class="hero-copy">
-    <h1><span>Trade the</span> <span>market.</span> <span>Risk</span> <span>nothing.</span></h1>
+    <h1 data-island="blur-text" data-props='{"lines": [{"text": "Trade the"}, {"text": "market.", "color": "#f4b640"}, {"text": "Risk nothing.", "color": "#8d9bb0"}]}'><span>Trade the</span> <span>market.</span> <span>Risk</span> <span>nothing.</span></h1>
     <p>A full paper-trading desk with $10,000 in virtual capital. Interactive charts, limit and stop orders, market depth, historical replay and strategy backtests.</p>
     <div class="hero-actions">
-      <a class="button shimmer" href="{{ url_for('register') }}">Open practice account</a>
+      <span class="cta-slot" data-island="cta" data-props='{"href": "{{ url_for('register') }}", "label": "Open practice account"}'><a class="button shimmer" href="{{ url_for('register') }}">Open practice account</a></span>
       <a class="button secondary" href="{{ url_for('login') }}">Sign in</a>
     </div>
     <dl class="hero-facts">

@@ -306,3 +306,7 @@ dividend import. FinOS preserves the batch’s source metadata and audit
 record, and blocks rollback when a replay workspace can read its events
 or a payment references them. Reimporting a rolled-back dataset assigns
 new event IDs beyond earlier workspace cutoffs.
+
+## Frontend (React islands)
+
+The UI is server-rendered by Flask. A few animated pieces (hero aurora, blur-in headline, count-up values, the call-to-action button) are React components adapted from [React Bits](https://github.com/DavidHDev/react-bits), mounted onto the server HTML. The built bundle is committed in `finos/static/dist`, so Python alone runs the app. To change them, edit `frontend/src` and run `cd frontend && npm install && npm run build`.

@@ -1,6 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}{{ 'Create account' if register else 'Sign in' }} · FinOS{% endblock %}
 {% block content %}
+<div class="page-aurora" data-island="aurora" aria-hidden="true"></div>
 <section class="panel narrow auth beam">
   <h1>{{ 'Create your account' if register else 'Sign in' }}</h1>
   {% if register %}<p>Every account opens with $10,000 in virtual cash.</p>{% endif %}
