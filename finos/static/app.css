@@ -147,6 +147,12 @@ legend { margin-bottom: .4rem; font-weight: 600; }
 .chart-quotes dt, .ticket-balances dt { font-size: .85rem; }
 .chart-note { padding: 0 1rem; }
 .order-ticket button { width: 100%; }
+.order-side > div { display: grid; grid-template-columns: 1fr 1fr; gap: .3rem; border: 1px solid var(--line); padding: .25rem; border-radius: .55rem; background: var(--background); }
+.order-side label span { display: grid; place-items: center; min-height: 2.75rem; border-radius: .35rem; color: var(--muted); cursor: pointer; transition: color var(--transition), background var(--transition); }
+.order-side label span:hover { color: var(--ink); }
+.order-side input:checked + span { background: var(--tint); color: var(--green-dark); }
+.order-side input[value="sell"]:checked + span { color: #ffcbd3; }
+.order-side input:focus-visible + span { outline: 3px solid var(--green); outline-offset: 2px; }
 .metrics, .terminal, .order-ticket, .lesson-list, .narrow { animation: panel-in 320ms cubic-bezier(.22,.68,.21,1) both; }
 .order-ticket { animation-delay: 85ms; }
 @keyframes panel-in { from { opacity: .72; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
