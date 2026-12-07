@@ -26,6 +26,7 @@ from .labs import labs
 from .replay import replay
 from .reports import reports
 from .settlement import pending_cash, release_due
+from .sign_in import reserve_attempt
 from .spot import (
     available_cash, execute_fill, held_units, match_spot_orders, reserved_cash, sellable_units,
     submit_order, total_cents, wallet as spot_wallet,
@@ -158,8 +159,17 @@ def create_app(config=None):
     @app.route("/login", methods=["GET", "POST"])
     def login():
         if request.method == "POST":
-            user = db().execute("SELECT * FROM users WHERE username = ?",
-                                (request.form.get("username", "").strip().lower(),)).fetchone()
+            connection = db()
+            username = request.form.get("username", "").strip().lower()
+            if not re.fullmatch("[a-z0-9_]{3,24}", username):
+                username = ""
+            retry_after = reserve_attempt(connection, username, request.remote_addr)
+            if retry_after:
+                return render_template("auth.html", register=False,
+                                       error="Too many sign-in attempts. Wait a few minutes and try again."), 429, {
+                    "Retry-After": str(retry_after),
+                }
+            user = connection.execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
             password = request.form.get("password", "")
             password_hash = user["password_hash"] if user else dummy_hash
             if len(password) <= 128 and check_password_hash(password_hash, password) and user:

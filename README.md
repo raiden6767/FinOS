@@ -234,3 +234,16 @@ baseline. The **Tax exercise** applies your hypothetical rates to
 positive net realized gains within each holding-period group, using
 UTC trade booking dates and optional sale-date filters. It uses
 simulated USD FIFO lots and no actual jurisdiction’s tax schedule.
+
+### Sign-in throttling
+
+In a five-minute window, FinOS accepts up to 5 sign-in attempts for a
+username and client address pair, 25 per client address, and 30 for a
+username across client addresses. Attempts count whether they succeed or
+fail. Blocked requests receive HTTP 429 with a Retry-After header before
+password verification. SQLite stores keyed digests and counters, not
+raw client addresses or submitted usernames. Expired buckets are
+removed on later sign-in attempts. Client identity uses the address
+provided by the server, so untrusted forwarded headers do not affect
+these limits. A deployment behind a proxy must configure trusted
+client-address forwarding explicitly before relying on per-client limits.
