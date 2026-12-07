@@ -4,7 +4,7 @@
 <div class="section-heading"><h1>Portfolio</h1><a class="button" href="{{ url_for('markets') }}">Browse markets</a></div>
 <dl class="metrics stats">
   <div class="stat"><dt class="stat-title">Portfolio value</dt><dd class="stat-value">{{ equity | money }}</dd><small class="stat-desc">{{ '+' if change > 0 else '' }}{{ change | money }} since opening</small></div>
-  <div class="stat"><dt class="stat-title">Available cash</dt><dd class="stat-value">{{ wallet.cash | money }}</dd></div>
+  <div class="stat"><dt class="stat-title">Buying power</dt><dd class="stat-value">{{ (wallet.cash - unsettled_cash) | money }}</dd>{% if unsettled_cash %}<small>{{ unsettled_cash | money }} unsettled proceeds</small>{% endif %}</div>
   <div class="stat"><dt class="stat-title">Holdings value</dt><dd class="stat-value">{{ holdings_total | money }}</dd></div>
 </dl>
 <dl class="pnl-strip" aria-label="Profit and loss">
@@ -20,6 +20,10 @@
   {% if wallet.stage + 1 < stages | length %}
     <form action="{{ url_for('advance') }}" method="post">{{ csrf() }}
       <input type="hidden" name="stage" value="{{ wallet.stage }}"><button class="secondary" type="submit">Advance to {{ stages[wallet.stage + 1] | lower }}</button>
+    </form>
+  {% elif not wallet.session_closed %}
+    <form action="{{ url_for('close_session') }}" method="post">{{ csrf() }}
+      <button class="secondary" type="submit">Close session and settle</button>
     </form>
   {% else %}<a href="#practice-review">See practice results</a>{% endif %}
  </div>

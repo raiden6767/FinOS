@@ -14,12 +14,15 @@
   <section class="panel order-ticket">
     <h2>Market order</h2>
     <dl class="ticket-balances">
-      <div><dt>Buying power</dt><dd>{{ g.user.cash | money }}</dd></div>
-      <div><dt>Units held</dt><dd>{{ holding | quantity }}</dd></div>
+      <div><dt>Buying power</dt><dd>{{ available | money }}</dd></div>
+      <div><dt>Available to sell</dt><dd>{{ sellable | quantity }}</dd></div>
     </dl>
-    <form method="post" class="stack" data-trade data-price="{{ price }}" data-cash="{{ g.user.cash }}" data-holding="{{ holding }}" data-fee-bps="{{ fee_bps }}">
+    {% if delayed %}<p>Stock and ETF fills settle in the next simulated session. Currently held {{ holding | quantity }} units.</p>{% endif %}
+    {% if closed %}<p>The synthetic session is closed. You can still review your fills and portfolio.</p>
+    {% else %}
+    <form method="post" class="stack" data-trade data-price="{{ price }}" data-cash="{{ available }}" data-holding="{{ sellable }}" data-fee-bps="{{ fee_bps }}">
       {{ csrf() }}
-      <input type="hidden" name="stage" value="{{ g.user.stage }}">
+      <input type="hidden" name="stage" value="{{ stage }}">
       <input type="hidden" name="order_id" value="{{ order_id }}">
       <fieldset class="order-side">
         <legend>Action</legend>
@@ -38,6 +41,7 @@
       <small>Simulated fee {{ '%.2f%%' | format(fee_bps / 100) }} of order value, rounded to the nearest cent.</small>
       <button type="submit">Place practice order</button>
     </form>
+    {% endif %}
   </section>
 </div>
 {% endblock %}

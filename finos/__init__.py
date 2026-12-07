@@ -18,6 +18,7 @@ from .inventory import allocate_sale, spot_costs
 from .ledger import journal_cash, post_cash, register_ledger_cli
 from .market_series import daily_bars
 from .replay import replay
+from .settlement import pending_cash, pending_units, release_due
 
 STARTING_CASH = 1_000_000
 MAX_UNITS = 10_000_000
@@ -51,6 +52,7 @@ def create_app(config=None):
         SESSION_COOKIE_SECURE=os.environ.get("FINOS_HTTPS") == "1",
         MAX_CONTENT_LENGTH=16_384,
         SPOT_FEE_BPS=10,
+        SPOT_SCHEDULED_SETTLEMENT=True,
     )
     if config:
         app.config.update(config)
@@ -227,14 +229,23 @@ def create_app(config=None):
         asset = ASSETS.get(symbol)
         if asset is None:
             abort(404)
-        position = db().execute("SELECT units FROM positions WHERE user_id = ? AND symbol = ?",
-                                (g.user["id"], symbol)).fetchone()
-        stage = g.user["stage"]
+        connection = db()
+        user_id = g.user["id"]
+        with connection:
+            connection.execute("BEGIN")
+            wallet = connection.execute("SELECT cash, stage, session_closed FROM users WHERE id = ?", (user_id,)).fetchone()
+            position = connection.execute("SELECT units FROM positions WHERE user_id = ? AND symbol = ?",
+                                          (user_id, symbol)).fetchone()
+            held = position["units"] if position else 0
+            available = wallet["cash"] - pending_cash(connection, user_id)
+            sellable = held - pending_units(connection, user_id, symbol)
+        stage = wallet["stage"]
         bars = daily_bars(asset, stage)
         return render_template(
             "ticket.html", asset=asset, price=asset.price(stage),
-            holding=position["units"] if position else 0, order_id=secrets.token_hex(16),
-            bars=bars, stage_name=MARKET_STAGES[stage], fee_bps=fee_bps,
+            holding=held, sellable=sellable, available=available, stage=stage, closed=wallet["session_closed"],
+            delayed=app.config["SPOT_SCHEDULED_SETTLEMENT"] and asset.kind != "Crypto",
+            order_id=secrets.token_hex(16), bars=bars, stage_name=MARKET_STAGES[stage], fee_bps=fee_bps,
         )
 
     @app.post("/markets/<symbol>")
@@ -258,7 +269,9 @@ def create_app(config=None):
                                       (user_id, order_id)).fetchone():
                     flash("That order was already filled.", "success")
                     return redirect(url_for("portfolio"), code=303)
-                wallet = connection.execute("SELECT cash, stage FROM users WHERE id = ?", (user_id,)).fetchone()
+                wallet = connection.execute("SELECT cash, stage, session_closed FROM users WHERE id = ?", (user_id,)).fetchone()
+                if wallet["session_closed"]:
+                    raise ValueError("Trading has closed for this synthetic session.")
                 if request.form.get("stage") != str(wallet["stage"]):
                     raise ValueError("The practice market moved. Review the new quote and try again.")
                 price = asset.price(wallet["stage"])
@@ -271,13 +284,15 @@ def create_app(config=None):
                 ).fetchone()
                 held = position["units"] if position else 0
                 if side == "buy":
-                    if wallet["cash"] < total + fee:
+                    if wallet["cash"] - pending_cash(connection, user_id) < total + fee:
                         raise ValueError("Your wallet cannot cover this order. Try a smaller quantity.")
                     held += units
                     cash_delta = -total - fee
                 else:
                     if held < units:
                         raise ValueError("You can only sell units you own.")
+                    if held - pending_units(connection, user_id, symbol) < units:
+                        raise ValueError("Some units have not settled. Advance the session before selling them.")
                     held -= units
                     cash_delta = total - fee
 
@@ -298,6 +313,8 @@ def create_app(config=None):
                 post_cash(connection, user_id, cash_delta, trade_id)
                 if side == "sell":
                     allocate_sale(connection, trade_id, user_id, symbol, units, cash_delta)
+                if app.config["SPOT_SCHEDULED_SETTLEMENT"] and asset.kind != "Crypto":
+                    connection.execute("INSERT INTO spot_settlements VALUES (?, ?)", (trade_id, wallet["stage"] + 1))
         except ValueError as error:
             flash(str(error), "error")
             return redirect(url_for("ticket", symbol=symbol), code=303)
@@ -321,7 +338,12 @@ def create_app(config=None):
             "SELECT m.*, b.executed_at FROM spot_lot_matches m JOIN trades b ON b.id = m.buy_id "
             "WHERE m.sell_id = ? AND b.user_id = ? ORDER BY m.buy_id", (fill_id, g.user["id"]),
         ).fetchall()
-        return render_template("fill.html", fill=fill, journal=journal, allocations=allocations)
+        settlement = connection.execute(
+            "SELECT s.due_session, r.released_session FROM spot_settlements s "
+            "LEFT JOIN spot_settlement_releases r USING (trade_id) WHERE s.trade_id = ?", (fill_id,),
+        ).fetchone()
+        return render_template("fill.html", fill=fill, journal=journal, allocations=allocations,
+                               settlement=settlement, stages=MARKET_STAGES)
 
     @app.get("/portfolio")
     @signed_in
@@ -331,7 +353,7 @@ def create_app(config=None):
         # One snapshot keeps the wallet, positions, and ledger in sync on screen.
         with connection:
             connection.execute("BEGIN")
-            wallet = connection.execute("SELECT cash, stage FROM users WHERE id = ?", (user_id,)).fetchone()
+            wallet = connection.execute("SELECT cash, stage, session_closed FROM users WHERE id = ?", (user_id,)).fetchone()
             if journal_cash(connection, user_id) != wallet["cash"]:
                 abort(500, "The cash ledger could not be reconciled.")
             positions = connection.execute(
@@ -346,6 +368,7 @@ def create_app(config=None):
                 "SELECT COUNT(*) FROM trades WHERE user_id = ?", (user_id,),
             ).fetchone()[0]
             costs = spot_costs(connection, user_id)
+            unsettled_cash = pending_cash(connection, user_id)
             realized = connection.execute(
                 "SELECT COALESCE(SUM(m.proceeds - m.cost), 0) FROM spot_lot_matches m "
                 "JOIN trades t ON t.id = m.sell_id WHERE t.user_id = ?", (user_id,),
@@ -364,6 +387,7 @@ def create_app(config=None):
             "portfolio.html", wallet=wallet, holdings=holdings, holdings_total=holdings_total,
             equity=equity, change=equity - STARTING_CASH, trades=trades, stages=MARKET_STAGES,
             realized=realized, unrealized=unrealized,
+            unsettled_cash=unsettled_cash,
             trade_count=trade_count, return_pct=(equity - STARTING_CASH) / STARTING_CASH,
             largest_symbol=largest_holding[0].symbol if largest_holding else None,
             largest_weight=largest_holding[2] / equity if largest_holding else 0,
@@ -381,8 +405,24 @@ def create_app(config=None):
                 "UPDATE users SET stage = stage + 1 WHERE id = ? AND stage = ?",
                 (g.user["id"], int(stage)),
             ).rowcount
+            if moved:
+                release_due(connection, g.user["id"], int(stage) + 1)
         if moved:
             flash("The market moved. Compare your cash and holdings below.", "success")
+        return redirect(url_for("portfolio"), code=303)
+
+    @app.post("/portfolio/close-session")
+    @signed_in
+    def close_session():
+        connection = db()
+        with connection:
+            closed = connection.execute(
+                "UPDATE users SET session_closed = 1 WHERE id = ? AND stage = ? AND session_closed = 0",
+                (g.user["id"], len(MARKET_STAGES) - 1),
+            ).rowcount
+            if closed:
+                release_due(connection, g.user["id"], len(MARKET_STAGES))
+                flash("Synthetic trading closed and all pending deliveries settled.", "success")
         return redirect(url_for("portfolio"), code=303)
 
     @app.get("/learn")

@@ -15,7 +15,8 @@ class FinOSTest(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.path = Path(directory.name) / "test.sqlite3"
-        self.app = create_app({"TESTING": True, "DATABASE": self.path, "SPOT_FEE_BPS": 0})
+        self.app = create_app({"TESTING": True, "DATABASE": self.path, "SPOT_FEE_BPS": 0,
+                               "SPOT_SCHEDULED_SETTLEMENT": False})
         self.client = self.app.test_client()
 
     def hidden(self, response, name):
@@ -197,7 +198,7 @@ class FinOSTest(unittest.TestCase):
         self.assertEqual(self.app.test_cli_runner().invoke(args=["reconcile"]).exit_code, 0)
 
     def test_fee_aware_fill_receipt_and_reconciliation(self):
-        self.app = create_app({"TESTING": True, "DATABASE": self.path})
+        self.app = create_app({"TESTING": True, "DATABASE": self.path, "SPOT_SCHEDULED_SETTLEMENT": False})
         self.client = self.app.test_client()
         self.register()
         self.assertIn(b"cannot cover", self.post("/markets/VOO", side="buy", units="20", **self.order("VOO")).data)
@@ -216,6 +217,32 @@ class FinOSTest(unittest.TestCase):
         self.client = self.app.test_client()
         self.register("another")
         self.assertEqual(self.client.get("/fills/2").status_code, 404)
+
+    def test_scheduled_settlement_releases_once_and_excludes_unsettled_proceeds(self):
+        self.app = create_app({"TESTING": True, "DATABASE": self.path, "SPOT_FEE_BPS": 0})
+        self.client = self.app.test_client()
+        self.register()
+        self.post("/markets/VOO", side="buy", units="20", **self.order("VOO"))
+        blocked = self.post("/markets/VOO", side="sell", units="20", **self.order("VOO"))
+        self.assertIn(b"have not settled", blocked.data)
+        self.assertIn(b"Pending", self.client.get("/fills/1").data)
+        self.post("/portfolio/advance", stage="0")
+        sale = self.post("/markets/VOO", side="sell", units="20", **self.order("VOO"))
+        self.assertIn(b"unsettled proceeds", sale.data)
+        self.assertIn(b"cannot cover", self.post("/markets/AAPL", side="buy", units="1", **self.order("AAPL")).data)
+        self.post("/portfolio/advance", stage="1")
+        self.post("/portfolio/advance", stage="1")
+        self.assertEqual(self.rows("SELECT trade_id, released_session FROM spot_settlement_releases ORDER BY trade_id"),
+                         [(1, 1), (2, 2)])
+        self.assertIn(b"Buy filled", self.post("/markets/AAPL", side="buy", units="1", **self.order("AAPL")).data)
+        self.post("/portfolio/advance", stage="2")
+        self.post("/markets/AAPL", side="sell", units="1", **self.order("AAPL"))
+        saved_ticket = self.order("AAPL")
+        self.post("/portfolio/close-session")
+        self.post("/portfolio/close-session")
+        self.assertEqual(self.rows("SELECT released_session FROM spot_settlement_releases WHERE trade_id = 4"), [(4,)])
+        self.assertIn(b"Trading has closed", self.post("/markets/AAPL", side="buy", units="1", **saved_ticket).data)
+        self.assertEqual(self.app.test_cli_runner().invoke(args=["reconcile"]).exit_code, 0)
 
 
 if __name__ == "__main__":

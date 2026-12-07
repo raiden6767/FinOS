@@ -59,15 +59,20 @@ def reconcile(connection):
             "LEFT JOIN cash_entries e ON e.journal_id = j.id AND e.account = 'wallet' "
             "WHERE e.amount IS NULL OR e.amount != (CASE t.side WHEN 'buy' THEN -t.total ELSE t.total END) - t.fee"
         ).fetchall()
-    return cash_errors, position_errors, lot_errors, fill_errors
+        settlement_errors = connection.execute(
+            "SELECT t.id FROM spot_settlements s JOIN trades t ON t.id = s.trade_id "
+            "JOIN users u ON u.id = t.user_id LEFT JOIN spot_settlement_releases r USING (trade_id) "
+            "WHERE r.trade_id IS NULL AND s.due_session <= u.stage + u.session_closed"
+        ).fetchall()
+    return cash_errors, position_errors, lot_errors, fill_errors, settlement_errors
 
 
 def register_ledger_cli(app):
     @app.cli.command("reconcile")
     def reconcile_command():
         """Check persisted cash and net filled units."""
-        cash, positions, lots, fills = reconcile(get_db())
-        if cash or positions or lots or fills:
+        cash, positions, lots, fills, settlements = reconcile(get_db())
+        if cash or positions or lots or fills or settlements:
             for row in cash:
                 click.echo(f"Cash mismatch for account {row['id']}.", err=True)
             for row in positions:
@@ -76,5 +81,7 @@ def register_ledger_cli(app):
                 click.echo(f"Lot allocation mismatch for fill {row['id']}.", err=True)
             for row in fills:
                 click.echo(f"Cash journal mismatch for fill {row['id']}.", err=True)
+            for row in settlements:
+                click.echo(f"Overdue settlement for fill {row['id']}.", err=True)
             raise click.ClickException("Reconciliation failed.")
-        click.echo("Cash, positions and FIFO lots reconcile.")
+        click.echo("Cash, positions, FIFO lots and settlement reconcile.")

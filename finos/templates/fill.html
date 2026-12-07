@@ -11,6 +11,7 @@
     <div><dt>Fill price</dt><dd>{{ fill.price | money }}</dd></div>
     <div><dt>Gross value</dt><dd>{{ fill.total | money }}</dd></div>
     <div><dt>Fee</dt><dd>{{ fill.fee | money }}</dd></div>
+    <div><dt>Settlement</dt><dd>{% if settlement and settlement.released_session is none %}Pending · {{ stages[settlement.due_session] if settlement.due_session < stages | length else 'session close' }}{% else %}Settled{% endif %}</dd></div>
     {% if journal %}
     <div><dt>Cash change</dt><dd>{{ '+' if journal.amount > 0 else '' }}{{ journal.amount | money }}</dd></div>
     <div><dt>Cash journal</dt><dd>#{{ journal.id }}</dd></div>

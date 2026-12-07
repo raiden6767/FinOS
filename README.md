@@ -58,6 +58,8 @@ Each opening virtual balance and fill posts an immutable, balanced USD cash jour
 
 Synthetic spot fills charge a **0.10% simulated fee** on buys and sells, rounded half up to the nearest cent. Buys add the fee to the FIFO basis and sells deduct the fee from proceeds. Buying power includes the fee when validating a buy. Select a recent trade in **Portfolio** to open its receipt, including the fill price, fee, net cash change, journal reference, and any lot allocations. Older fills retain their original zero fee.
 
+Stocks and ETFs settle on the next synthetic session. Purchases count toward holdings immediately, but the units become sellable only after settlement. Sale proceeds count toward equity at execution and become buying power at settlement. Advancing the practice market settles due fills. On Recovery, **Close session and settle** releases the last deliveries and closes the synthetic order ticket. Crypto spot and pre-migration fills settle immediately. This schedule is a simulated rule for the four-session exercise.
+
 Authenticated catalog search is available at `GET /api/instruments?q=&class=&cursor=`. It returns up to 50 identities, source metadata, a request ID, and the next cursor. The ticker and issuer name filters match prefixes. Catalog identities do not receive synthetic or historical quotes automatically.
 
 Authenticated `GET /api/market/AAPL/candles?tf=1D` returns synthetic daily OHLC prices in USD cents and the simulated as-of date. It only returns bars through the current scenario stage. To check the database, run `python -m flask --app finos reconcile` with the virtual environment’s Python.
