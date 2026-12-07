@@ -61,7 +61,7 @@ class DerivsTest(unittest.TestCase):
     def test_vertical_spread_caps_risk_and_settles(self):
         self.register("dv6")
         before = self.q("SELECT cash FROM users")[0][0]
-        self.post("/options/spread", underlying="AAPL", kind="call", expiry="1", contracts="2", width="1")
+        self.post("/options/spread", underlying="AAPL", kind="call|0", expiry="1", contracts="2", width="1")
         lo, hi, qty = self.q("SELECT low_strike, high_strike, contracts FROM option_spreads")[0]
         debit = before - self.q("SELECT cash FROM users")[0][0]
         self.assertGreater(debit, 0)
@@ -69,10 +69,27 @@ class DerivsTest(unittest.TestCase):
         self.client.get("/options?symbol=AAPL")
         self.post("/portfolio/advance", stage="0")
         self.assertEqual(self.q("SELECT COUNT(*) FROM option_spreads")[0][0], 0)
-        self.post("/options/spread", underlying="AAPL", kind="put", expiry="2", contracts="1", width="2")
+        self.post("/options/spread", underlying="AAPL", kind="put|0", expiry="2", contracts="1", width="2")
         sid = self.q("SELECT id FROM option_spreads")[0][0]
         self.post("/options/spread", underlying="AAPL", kind="put", expiry="2", contracts="1", action="close", id=str(sid))
         self.assertEqual(self.q("SELECT COUNT(*) FROM option_spreads")[0][0], 0)
+        self.clean()
+
+    def test_credit_spread_holds_collateral_and_settles(self):
+        self.register("dv7")
+        before = self.q("SELECT cash FROM users")[0][0]
+        self.post("/options/spread", underlying="AAPL", kind="put|1", expiry="1", contracts="2", width="1")
+        lo, hi, qty, credit = self.q("SELECT low_strike, high_strike, contracts, credit FROM option_spreads")[0]
+        self.assertEqual(credit, 1)
+        received = self.q("SELECT cash FROM users")[0][0] - before
+        self.assertGreater(received, 0)
+        self.assertLess(received, (hi - lo) * 100 * qty)  # credit never exceeds the width
+        with self.app.app_context():
+            from finos.derivs import short_collateral
+            self.assertEqual(short_collateral(get_db(), 1), (hi - lo) * 100 * qty)
+        self.post("/portfolio/advance", stage="0")  # AAPL $200 at expiry: bull put spread finishes out of the money
+        self.assertEqual(self.q("SELECT COUNT(*) FROM option_spreads")[0][0], 0)
+        self.assertGreaterEqual(self.q("SELECT cash FROM users")[0][0], before + received - 1)
         self.clean()
 
     def test_short_margin_and_cover(self):

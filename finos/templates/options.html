@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}Options · FinOS{% endblock %}
 {% block content %}
-<div class="section-heading"><div><h1>Options</h1><p>Buy calls and puts on stocks and ETFs. Contracts cover {{ multiplier }} shares, are priced with Black-Scholes and cash-settle at expiry. Long positions only, including straddles, strangles and capped-risk vertical debit spreads.</p></div></div>
+<div class="section-heading"><div><h1>Options</h1><p>Buy calls and puts on stocks and ETFs. Contracts cover {{ multiplier }} shares, are priced with Black-Scholes and cash-settle at expiry. Long positions only, including straddles, strangles and vertical debit and credit spreads (defined risk; credit spreads hold their full width as collateral).</p></div></div>
 <nav class="chips" aria-label="Underlying">{% for a in assets %}<a class="tag" href="{{ url_for('derivs.options', symbol=a.symbol) }}"{% if asset and asset.symbol == a.symbol %} aria-current="page"{% endif %}>{{ a.symbol }}</a>{% endfor %}</nav>
 {% if asset %}
 {% for exp in chain %}
@@ -13,7 +13,7 @@
     <input name="contracts" value="1" inputmode="numeric" size="3" aria-label="Strategy contracts"><button class="secondary" type="submit">Open strategy</button></form>
   <form class="watch-actions" method="post" action="{{ url_for('derivs.option_spread') }}">{{ csrf() }}
     <input type="hidden" name="underlying" value="{{ asset.symbol }}"><input type="hidden" name="expiry" value="{{ exp.expiry }}">
-    <select name="kind" aria-label="Spread type"><option value="call">Bull call spread (buy low, sell high call)</option><option value="put">Bear put spread (buy high, sell low put)</option></select>
+    <select name="kind" aria-label="Spread type"><option value="call|0">Bull call spread · debit (buy low, sell high call)</option><option value="put|0">Bear put spread · debit (buy high, sell low put)</option><option value="call|1">Bear call spread · credit (sell low, buy high call)</option><option value="put|1">Bull put spread · credit (sell high, buy low put)</option></select>
     <select name="width" aria-label="Spread width"><option value="1">1 strike wide</option><option value="2">2 strikes wide</option></select>
     <input name="contracts" value="1" inputmode="numeric" size="3" aria-label="Spread contracts"><button class="secondary" type="submit">Open spread</button></form>
   <div class="table-wrap" tabindex="0" role="region" aria-label="Chain"><table>
@@ -44,9 +44,9 @@
 <section class="terminal spotlight" aria-label="Your spreads"><h2>Your spreads</h2>
   <div class="table-wrap" tabindex="0" role="region" aria-label="Spreads"><table>
     <thead><tr><th scope="col">Spread</th><th scope="col">Expires</th><th scope="col" class="number">Qty</th><th scope="col" class="number">Max gain</th><th scope="col" class="number">Value</th><th scope="col">Close</th></tr></thead>
-    <tbody>{% for p in spreads %}<tr><th scope="row">{{ p.underlying }} {{ p.low_strike | money }}/{{ p.high_strike | money }} {{ p.kind }}</th><td>{{ p.expiry }}</td><td class="number">{{ p.contracts }}</td><td class="number">{{ p.max_gain | money }}</td><td class="number">{{ p.value | money }}</td>
+    <tbody>{% for p in spreads %}<tr><th scope="row">{{ p.underlying }} {{ p.low_strike | money }}/{{ p.high_strike | money }} {{ p.kind }} {{ 'credit' if p.credit else 'debit' }}</th><td>{{ p.expiry }}</td><td class="number">{{ p.contracts }}</td><td class="number">{{ p.max_gain | money }}</td><td class="number">{{ p.value | money }}</td>
       <td><form class="watch-actions" method="post" action="{{ url_for('derivs.option_spread') }}">{{ csrf() }}
-        <input type="hidden" name="underlying" value="{{ p.underlying }}"><input type="hidden" name="kind" value="{{ p.kind }}"><input type="hidden" name="expiry" value="{{ p.expiry_stage }}"><input type="hidden" name="contracts" value="{{ p.contracts }}"><input type="hidden" name="action" value="close"><input type="hidden" name="id" value="{{ p.id }}">
+        <input type="hidden" name="underlying" value="{{ p.underlying }}"><input type="hidden" name="kind" value="{{ p.kind }}"><input type="hidden" name="credit" value="{{ p.credit }}"><input type="hidden" name="expiry" value="{{ p.expiry_stage }}"><input type="hidden" name="contracts" value="{{ p.contracts }}"><input type="hidden" name="action" value="close"><input type="hidden" name="id" value="{{ p.id }}">
         <button class="secondary" type="submit">Close</button></form></td></tr>{% endfor %}</tbody>
   </table></div>
 </section>

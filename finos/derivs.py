@@ -61,17 +61,18 @@ def options_value(connection, user_id, stage):
 
 
 def spread_edges(asset, row, stage):
-    """Bid and ask per share for a vertical debit spread (long inner leg, short outer leg)."""
+    """(bid, ask) per share for a vertical spread. Debit spreads: long inner leg, short outer leg.
+    Credit spreads are the mirror image: bid is the credit received to open, ask the cost to buy it back."""
     kind, lo, hi, exp = row["kind"], row["low_strike"], row["high_strike"], row["expiry_stage"]
     (lb, la), (hb, ha) = quote(asset, kind, lo, exp, stage), quote(asset, kind, hi, exp, stage)
-    if kind == "call":      # bull call spread: buy the low strike, sell the high strike
-        return max(0, lb - ha), max(1, la - hb)
-    (lb, la), (hb, ha) = quote(asset, kind, lo, exp, stage), quote(asset, kind, hi, exp, stage)
-    return max(0, hb - la), max(1, ha - lb)  # bear put spread: buy the high strike, sell the low strike
+    debit = (max(0, lb - ha), max(1, la - hb)) if kind == "call" else (max(0, hb - la), max(1, ha - lb))
+    return debit  # a credit spread is the same legs reversed: open at this bid, buy back at this ask
 
 
 def spreads_value(connection, user_id, stage):
-    return sum(spread_edges(ASSETS[r["underlying"]], r, stage)[0] * MULTIPLIER * r["contracts"]
+    """Debit spreads are assets worth their bid; credit spreads are liabilities costing their ask to buy back."""
+    return sum((-spread_edges(ASSETS[r["underlying"]], r, stage)[1] if r["credit"] else spread_edges(ASSETS[r["underlying"]], r, stage)[0])
+               * MULTIPLIER * r["contracts"]
                for r in connection.execute("SELECT * FROM option_spreads WHERE user_id = ?", (user_id,)))
 
 
@@ -89,8 +90,11 @@ def extra_equity(connection, user_id, stage):
 
 
 def short_collateral(connection, user_id):
-    return connection.execute("SELECT COALESCE(SUM(collateral), 0) FROM short_positions WHERE user_id = ?",
-                              (user_id,)).fetchone()[0]
+    shorts = connection.execute("SELECT COALESCE(SUM(collateral), 0) FROM short_positions WHERE user_id = ?",
+                                (user_id,)).fetchone()[0]
+    credit = connection.execute("SELECT COALESCE(SUM((high_strike - low_strike) * contracts), 0) FROM option_spreads "
+                                "WHERE user_id = ? AND credit = 1", (user_id,)).fetchone()[0]
+    return shorts + credit * MULTIPLIER
 
 
 def settle_derivatives(connection, user_id, stage):
@@ -112,7 +116,8 @@ def settle_derivatives(connection, user_id, stage):
         inner = spot - row["low_strike"] if row["kind"] == "call" else row["high_strike"] - spot
         payout = min(width, max(0, inner)) * MULTIPLIER * row["contracts"]
         if payout:
-            post_entry(connection, user_id, payout, "option", f"Expiry {row['underlying']} {row['kind']} spread")
+            post_entry(connection, user_id, -payout if row["credit"] else payout, "option",
+                       f"Expiry {row['underlying']} {row['kind']} spread")
         connection.execute("DELETE FROM option_spreads WHERE id = ?", (row["id"],))
         notes.append(f"{row['underlying']} {row['kind']} spread expired " + (f"(+${payout / 100:,.2f})" if payout else "worthless"))
     for row in connection.execute("SELECT * FROM short_positions WHERE user_id = ?", (user_id,)).fetchall():
@@ -212,8 +217,8 @@ def options():
         positions.append({**dict(row), "bid": bid, "value": bid * MULTIPLIER * row["contracts"], "expiry": MARKET_STAGES[row["expiry_stage"]]})
     spreads = []
     for row in connection.execute("SELECT * FROM option_spreads WHERE user_id = ? ORDER BY id", (g.user["id"],)):
-        bid = spread_edges(ASSETS[row["underlying"]], row, stage)[0]
-        spreads.append({**dict(row), "value": bid * MULTIPLIER * row["contracts"], "expiry": MARKET_STAGES[row["expiry_stage"]],
+        bid, ask = spread_edges(ASSETS[row["underlying"]], row, stage)
+        spreads.append({**dict(row), "value": (-ask if row["credit"] else bid) * MULTIPLIER * row["contracts"], "expiry": MARKET_STAGES[row["expiry_stage"]],
                         "max_gain": (row["high_strike"] - row["low_strike"]) * MULTIPLIER * row["contracts"]})
     return render_template("options.html", asset=asset, chain=chain, positions=positions, spreads=spreads, assets=optionable(stage),
                            multiplier=MULTIPLIER, spot=asset.price(stage) if asset else 0, stage=stage)
@@ -268,14 +273,16 @@ def option_strategy():
 
 @derivs.post("/options/spread")
 def option_spread():
-    """Open or close a vertical debit spread. Risk is capped at the premium paid, so no margin is held back."""
+    """Open or close a vertical spread. Debit spreads risk only the premium; credit spreads hold the full width as collateral."""
     if (r := guard()):
         return r
     connection, uid, f = get_db(), g.user["id"], request.form
     asset = ASSETS.get(f.get("underlying", ""))
     try:
-        kind, action = f.get("kind"), f.get("action", "open")
+        kind, _, flag = (f.get("kind") or "").partition("|")
+        action = f.get("action", "open")
         expiry, qty, width = int(f.get("expiry", "0")), int(f.get("contracts", "0")), int(f.get("width", "1"))
+        credit = 1 if (flag or f.get("credit")) == "1" else 0
         if asset is None or asset.kind not in VOL or kind not in ("call", "put") or not 1 <= qty <= 100 or width not in (1, 2):
             raise ValueError("Choose a valid spread and a quantity from 1 to 100.")
         with connection:
@@ -289,11 +296,15 @@ def option_spread():
                                          (int(f.get("id", "0")), uid)).fetchone()
                 if not row:
                     raise ValueError("Spread not found.")
-                proceeds = spread_edges(ASSETS[row["underlying"]], row, stage)[0] * MULTIPLIER * row["contracts"]
+                bid, ask = spread_edges(ASSETS[row["underlying"]], row, stage)
+                proceeds = (-ask if row["credit"] else bid) * MULTIPLIER * row["contracts"]
+                held_back = (row["high_strike"] - row["low_strike"]) * MULTIPLIER * row["contracts"] if row["credit"] else 0
+                if proceeds < 0 and -proceeds > available + held_back:
+                    raise ValueError("Your cash cannot cover the cost to buy that spread back.")
                 if proceeds:
                     post_entry(connection, uid, proceeds, "option", f"Close {row['underlying']} {row['kind']} spread")
                 connection.execute("DELETE FROM option_spreads WHERE id = ?", (row["id"],))
-                flash(f"Closed the spread for ${proceeds / 100:,.2f}.", "success")
+                flash(f"Closed the spread for {'-' if proceeds < 0 else ''}${abs(proceeds) / 100:,.2f}.", "success")
             else:
                 ladder = strikes(asset, stage)
                 mid = len(ladder) // 2
@@ -301,16 +312,31 @@ def option_spread():
                     ladder[max(mid - width, 0)], ladder[mid])
                 if lo >= hi:
                     raise ValueError("No strikes available for that spread.")
-                row = {"kind": kind, "low_strike": lo, "high_strike": hi, "expiry_stage": expiry}
-                cost = spread_edges(asset, row, stage)[1] * MULTIPLIER * qty
-                if cost > available:
-                    raise ValueError("Your buying power cannot cover that debit.")
-                post_entry(connection, uid, -cost, "option", f"Open {qty} {asset.symbol} {kind} spread {lo}/{hi}")
+                row = {"kind": kind, "low_strike": lo, "high_strike": hi, "expiry_stage": expiry, "credit": credit}
+                if connection.execute("SELECT 1 FROM option_spreads WHERE user_id = ? AND underlying = ? AND kind = ? AND low_strike = ? "
+                                      "AND high_strike = ? AND expiry_stage = ? AND credit != ?",
+                                      (uid, asset.symbol, kind, lo, hi, expiry, credit)).fetchone():
+                    raise ValueError("Close your opposite spread on those strikes first.")
+                bid, ask = spread_edges(asset, row, stage)
+                if credit:
+                    received, collateral = bid * MULTIPLIER * qty, (hi - lo) * MULTIPLIER * qty
+                    if received < 1:
+                        raise ValueError("That spread pays no credit right now.")
+                    if collateral - received > available:
+                        raise ValueError("Your buying power cannot cover the collateral for that spread.")
+                    post_entry(connection, uid, received, "option", f"Open {qty} {asset.symbol} {kind} credit spread {lo}/{hi}")
+                    note = f"Received ${received / 100:,.2f} and holding ${collateral / 100:,.2f} collateral. Max loss ${(collateral - received) / 100:,.2f}."
+                else:
+                    cost = ask * MULTIPLIER * qty
+                    if cost > available:
+                        raise ValueError("Your buying power cannot cover that debit.")
+                    post_entry(connection, uid, -cost, "option", f"Open {qty} {asset.symbol} {kind} spread {lo}/{hi}")
+                    note = f"Paid ${cost / 100:,.2f}. Max loss is the debit."
                 connection.execute(
-                    "INSERT INTO option_spreads (user_id, underlying, kind, low_strike, high_strike, expiry_stage, contracts) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (user_id, underlying, kind, low_strike, high_strike, expiry_stage) "
-                    "DO UPDATE SET contracts = contracts + excluded.contracts", (uid, asset.symbol, kind, lo, hi, expiry, qty))
-                flash(f"Opened {qty} {kind} spread {lo / 100:,.2f}/{hi / 100:,.2f} on {asset.symbol} for ${cost / 100:,.2f}. Max loss is the debit.", "success")
+                    "INSERT INTO option_spreads (user_id, underlying, kind, low_strike, high_strike, expiry_stage, contracts, credit) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (user_id, underlying, kind, low_strike, high_strike, expiry_stage) "
+                    "DO UPDATE SET contracts = contracts + excluded.contracts", (uid, asset.symbol, kind, lo, hi, expiry, qty, credit))
+                flash(f"Opened {qty} {'credit' if credit else 'debit'} {kind} spread {lo / 100:,.2f}/{hi / 100:,.2f} on {asset.symbol}. {note}", "success")
             snapshot(connection, uid)
     except ValueError as error:
         flash(str(error) or "Invalid spread order.", "error")

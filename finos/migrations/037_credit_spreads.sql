@@ -1,0 +1,1 @@
+ALTER TABLE option_spreads ADD COLUMN credit INTEGER NOT NULL DEFAULT 0 CHECK (credit IN (0, 1));
