@@ -209,3 +209,13 @@ entries. Open **Add a journal entry** on a simulated spot fill receipt to
 link that fill. Entries are private to the signed-in account and can be
 edited or deleted without changing a fill or the cash ledger. Historical
 replay fill links are outside this journal workflow.
+
+### Portfolio reports
+
+From Portfolio, open **Reports** to see synthetic spot fill counts, fill
+fees, FIFO realized P&L, and posted wallet cash. Download fills, the
+balanced cash ledger, or realized gains by FIFO lot as separate CSVs.
+Exports contain the signed-in account’s records in UTC, with amounts in
+integer cents and quantities in milliunits. Posted wallet cash includes
+any proceeds awaiting settlement. The FIFO export reports simulated gains
+before any tax calculation.
