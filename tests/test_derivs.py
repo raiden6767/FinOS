@@ -21,6 +21,19 @@ class DerivsTest(unittest.TestCase):
         for path in ("/funding", "/options", "/options?symbol=AAPL", "/shorts"):
             self.assertEqual(self.client.get(path).status_code, 200, path)
 
+    def test_cannot_sell_unowned_on_any_order_path(self):
+        self.register("dv0")
+        base_form = dict(units="1", side="sell")
+        cash = self.q("SELECT cash FROM users")[0][0]
+        self.post("/markets/AAPL", order_id="a" * 32, order_type="market", **base_form)
+        self.post("/markets/AAPL", order_id="b" * 32, order_type="limit", limit_price="1.00", **base_form)
+        self.post("/markets/AAPL", order_id="c" * 32, order_type="stop_market", stop_price="1.00", **base_form)
+        self.post("/markets/AAPL/depth", order_key="d" * 32, tif="IOC", **base_form)
+        self.assertEqual(self.q("SELECT COUNT(*) FROM positions")[0][0], 0)
+        self.assertEqual(self.q("SELECT cash FROM users")[0][0], cash)
+        self.assertEqual(self.q("SELECT COUNT(*) FROM short_positions")[0][0], 0)
+        self.clean()
+
     def test_deposit_withdraw_reconcile(self):
         self.register("dv2")
         self.post("/funding", action="deposit", amount="500.00")
