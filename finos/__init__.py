@@ -23,6 +23,7 @@ from .indicators import METRICS, OVERLAYS, calculate
 from .inventory import spot_costs
 from .ledger import journal_cash, post_cash, register_ledger_cli
 from .market_series import daily_bars
+from .advanced import advanced, extras
 from .insights import insights
 from .pro import check_alerts, pro
 from .ipo import allocate_ipos, ipo
@@ -85,6 +86,7 @@ def create_app(config=None):
     app.register_blueprint(ipo)
     app.register_blueprint(insights)
     app.register_blueprint(pro)
+    app.register_blueprint(advanced)
     register_ledger_cli(app)
     register_backup_cli(app)
     register_admin_cli(app)
@@ -389,8 +391,14 @@ def create_app(config=None):
                 if limit_price is None:
                     execute_fill(connection, wallet, user_id, order_id, asset, side, units, price, fee_bps, delayed)
                 else:
+                    tif = request.form.get("tif", "gtc")
+                    if tif not in ("gtc", "day", "ioc"):
+                        raise ValueError("Choose a valid time in force.")
                     fill_id = submit_order(connection, wallet, user_id, order_id, asset, side, units,
-                                           limit_price, fee_bps, delayed, order_type=order_type, stop_price=stop_price)
+                                           limit_price, fee_bps, delayed, order_type=order_type, stop_price=stop_price,
+                                           immediate_only=tif == "ioc")
+                    if fill_id is None and tif == "day":
+                        extras(connection, order_id, user_id, expires_stage=wallet["stage"])
                     if fill_id is None:
                         flash("Limit order accepted." if order_type == "limit" else "Stop order accepted.", "success")
                         return redirect(url_for("spot_orders"), code=303)

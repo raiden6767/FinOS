@@ -3,6 +3,7 @@
 from .content import ASSETS
 from .fees import execution_fee, total_cents
 from .inventory import allocate_sale
+from .advanced import after_fill, pre_match
 from .ledger import post_cash
 from .settlement import pending_cash, pending_units
 
@@ -36,7 +37,8 @@ def held_units(connection, user_id, symbol):
 def reserved_units(connection, user_id, symbol, except_order=None):
     return connection.execute(
         "SELECT COALESCE(SUM(units), 0) FROM spot_limits WHERE user_id = ? AND symbol = ? "
-        "AND side = 'sell' AND status = 'open' AND (? IS NULL OR id != ?)",
+        "AND side = 'sell' AND status = 'open' AND (? IS NULL OR id != ?) "
+        "AND id NOT IN (SELECT order_id FROM order_extras WHERE oco_role = 'stop')",
         (user_id, symbol, except_order, except_order),
     ).fetchone()[0]
 
@@ -93,7 +95,7 @@ def stop_reached(side, quote, stop_price):
 
 
 def submit_order(connection, account, user_id, key, asset, side, units, price, fee_bps, delayed,
-                 *, replaces_id=None, order_type="limit", stop_price=None):
+                 *, replaces_id=None, order_type="limit", stop_price=None, immediate_only=False):
     quote = asset.price(account["stage"])
     reference_total = total_cents(price, units)
     if reference_total == 0:
@@ -105,6 +107,8 @@ def submit_order(connection, account, user_id, key, asset, side, units, price, f
     if immediate:
         fill_id = execute_fill(connection, account, user_id, key, asset, side, units, quote, fee_bps, delayed)
     else:
+        if immediate_only:
+            raise ValueError("Immediate-or-cancel: the order is not marketable at the current quote, so it was cancelled.")
         if account["stage"] == len(asset.moves) - 1:
             raise ValueError("There is no later synthetic stage to evaluate this order.")
         if connection.execute(
@@ -125,10 +129,13 @@ def submit_order(connection, account, user_id, key, asset, side, units, price, f
 
 def match_spot_orders(connection, user_id, stage, delayed):
     fills = 0
+    pre_match(connection, user_id, stage)
     orders = connection.execute(
         "SELECT * FROM spot_limits WHERE user_id = ? AND status = 'open' ORDER BY id", (user_id,),
     ).fetchall()
     for order in orders:
+        if connection.execute("SELECT status FROM spot_limits WHERE id = ?", (order["id"],)).fetchone()[0] != "open":
+            continue
         asset = ASSETS[order["symbol"]]
         price = asset.price(stage)
         kind = order["order_type"]
@@ -152,5 +159,6 @@ def match_spot_orders(connection, user_id, stage, delayed):
         fill_id = execute_fill(connection, account, user_id, order["order_key"], asset, order["side"],
                                order["units"], price, order["fee_bps"], delayed, order["id"])
         connection.execute("UPDATE spot_limits SET status = 'filled', fill_id = ? WHERE id = ?", (fill_id, order["id"]))
+        after_fill(connection, order["id"])
         fills += 1
     return fills

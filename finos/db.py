@@ -41,6 +41,7 @@ MIGRATIONS = (
     (29, ROOT / "migrations" / "029_dividend_archive.sql"),
     (30, ROOT / "migrations" / "030_ipo.sql"),
     (31, ROOT / "migrations" / "031_alerts.sql"),
+    (32, ROOT / "migrations" / "032_order_extras.sql"),
 )
 
 
