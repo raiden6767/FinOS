@@ -155,3 +155,12 @@ training equity, then by lower drawdown and shorter windows. Only the
 selected pair is evaluated on the holdout dates. The report saves the
 candidate scores. Choosing parameters from historical results can overfit
 even when a separate holdout is used.
+
+In **Build a strategy**, set separate entry and exit comparisons on RSI,
+rate of change, or the distance from a moving average. Thresholds are
+whole numbers. Use a cash allocation percentage per entry and optionally
+a close-based loss threshold relative to the position cost including fees.
+Exit wins when both conditions match. A triggered stop stays active until
+the position is closed, subject to the next-open fill and volume rules.
+Open gaps can cause losses beyond the stop threshold. Reports save the
+actual rules and retain the same chronological training/holdout split.

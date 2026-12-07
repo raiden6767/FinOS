@@ -83,7 +83,8 @@
 - [x] Add dated cash-flow XIRR and European option pricing, Greeks, and implied volatility with explicit limits and undefined states. §9 (calculator slice)
 - [x] Save private seeded Monte Carlo experiments with an interactive percentile chart, tabular results, and stated model assumptions. §9 (simulation slice)
 - [x] Compare a bounded grid of nearby SMA windows with shared warm-up, training-only ranking, and one holdout evaluation. §9, AC-19 (optimization slice)
-- [ ] Implement the remaining rule builder and strategy types. §9, AC-19
+- [x] Build and save allowlisted indicator entry/exit rules with fixed cash allocation and a close-based stop. §9, AC-19 (rule builder slice)
+- [ ] Implement grid, DCA, rebalancing and simulated copy strategies. §9, AC-19
 
 ## P7 — reports, final review and operations
 

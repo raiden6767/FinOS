@@ -72,7 +72,7 @@ class ReplayTest(unittest.TestCase):
         with self.app.app_context():
             self.import_bars("".join(
                 f"TEST,XNYS,equity,2020-01-{day:02},100,140,90,{100 + day},10000\n"
-                for day in range(8, 18)
+                for day in range(8, 27)
             ).encode())
         self.assertIn(b"Run backtest", self.client.get("/labs/").data)
         response = self.post(self.client, "/labs/backtests", instrument="1", start="2020-01-02",
@@ -82,6 +82,13 @@ class ReplayTest(unittest.TestCase):
         self.assertIn(b"Holdout period", report.data)
         self.assertIn(b"Training parameter search", report.data)
         self.assertIn(b"Source import batches 1, 2", report.data)
+        rule_run = self.post(self.client, "/labs/backtests", instrument="1", start="2020-01-02",
+                             end="2020-01-26", strategy="rules",
+                             entry_indicator="roc", entry_operator="gte", entry_threshold="1",
+                             exit_indicator="sma_gap", exit_operator="lte", exit_threshold="-1",
+                             allocation="25", stop="5")
+        self.assertEqual(rule_run.status_code, 303)
+        self.assertIn(b"Cash allocation per entry", self.client.get(rule_run.location).data)
         other = self.app.test_client()
         self.register(other, "other_lab_user")
         self.assertEqual(other.get(response.location).status_code, 404)

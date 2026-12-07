@@ -12,9 +12,10 @@ SLIPPAGE_BPS = 5
 MAX_BARS = 1000
 
 
-def segment(bars, signals, start, end, periods_per_year):
+def segment(bars, signals, start, end, periods_per_year, allocation=100, stop=0):
     cash, shares, entry_cost, costs, turnover = START_CASH, 0, 0, 0, 0
     trades, equity, realized, returns = [], [], [], []
+    stop_triggered = False
     peak, previous, drawdown = cash, cash, 0
     benchmark_shares, benchmark_cash = divmod(cash, bars[start]["open_cents"])
     for index in range(start, end):
@@ -23,13 +24,16 @@ def segment(bars, signals, start, end, periods_per_year):
             prior = bars[index - 1]
             cap = prior["volume"] // 100
             buying = signals[index - 1] is True and not shares
-            selling = signals[index - 1] is False and shares > 0
+            if stop and shares and prior["close_cents"] * shares * 100 <= entry_cost * (100 - stop):
+                stop_triggered = True
+            selling = (signals[index - 1] is False or stop_triggered) and shares > 0
             if cap and (buying or selling):
                 raw = bar["open_cents"]
                 spread = (raw * SPREAD_BPS + 9999) // 10000
                 slippage = (raw * SLIPPAGE_BPS + 9999) // 10000
                 price = raw + spread + slippage if buying else max(1, raw - spread - slippage)
-                quantity = min(cap, affordable_shares(cash, price, FEE_BPS) if buying else shares)
+                budget = cash * allocation // 100
+                quantity = min(cap, affordable_shares(budget, price, FEE_BPS) if buying else shares)
                 if quantity:
                     total = quantity * price
                     fee = execution_fee(total, FEE_BPS)
@@ -41,6 +45,7 @@ def segment(bars, signals, start, end, periods_per_year):
                         basis = entry_cost * quantity // shares
                         entry_cost -= basis
                         shares -= quantity
+                        stop_triggered = stop_triggered and shares > 0
                         cash += total - fee
                         realized.append(total - fee - basis)
                     costs += fee + abs(price - raw) * quantity
@@ -121,3 +126,17 @@ def run(bars, fast, slow, periods_per_year, optimize=False):
             for short, long, metrics in records
         ])
     return result
+
+
+def run_rules(bars, rules, periods_per_year):
+    split = len(bars) * 7 // 10
+    warmup = max(15 if condition.indicator == "rsi" else 11 if condition.indicator == "roc" else 10
+                 for condition in (rules.entry, rules.exit))
+    if len(bars) > MAX_BARS or split < warmup + 1:
+        raise ValueError(f"Select at most {MAX_BARS} bars and at least {warmup + 1} training bars for these rules.")
+    signals = rules.signals(bars)
+    signals[:warmup - 1] = [None] * (warmup - 1)
+    return dict(training=segment(bars, signals, 0, split, periods_per_year, rules.allocation, rules.stop),
+                holdout=segment(bars, signals, split, len(bars), periods_per_year, rules.allocation, rules.stop),
+                batches=sorted({bar["batch_id"] for bar in bars}), count=len(bars),
+                periods_per_year=periods_per_year, **rules.describe())
