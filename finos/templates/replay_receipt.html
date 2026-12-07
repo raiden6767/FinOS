@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block title %}Replay fill {{ fill.id }} · FinOS{% endblock %}
+{% block content %}
+<a class="back" href="{{ url_for('replay.detail', workspace_id=workspace.id) }}">← Replay workspace</a>
+<h1>{{ fill.side | capitalize }} {{ fill.symbol }}</h1>
+<p>Historical replay receipt #{{ fill.id }} · Modeled fill on {{ fill.resolved_on }}</p>
+<section class="panel">
+  <h2>Execution details</h2>
+  <dl class="receipt-grid">
+    <div><dt>Status</dt><dd>{{ fill.status | capitalize }}</dd></div>
+    <div><dt>Requested shares</dt><dd>{{ fill.units | quantity }}</dd></div>
+    <div><dt>Filled shares</dt><dd>{{ fill.filled_units | quantity }}</dd></div>
+    <div><dt>Fill price</dt><dd>{{ fill.fill_price | money }}</dd></div>
+    <div><dt>Gross value</dt><dd>{{ fill.fill_total | money }}</dd></div>
+    <div><dt>Fee</dt><dd>{{ fill.fee | money }}</dd></div>
+    <div><dt>Cash change</dt><dd>{{ '+' if fill.wallet_amount > 0 else '' }}{{ fill.wallet_amount | money }}</dd></div>
+    <div><dt>Cash journal</dt><dd>#{{ fill.journal_id }}</dd></div>
+  </dl>
+  {% if fill.reason %}<p>{{ fill.reason }}</p>{% endif %}
+</section>
+{% endblock %}

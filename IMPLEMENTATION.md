@@ -29,10 +29,11 @@
 - [x] Apply the shared integer-cent fee policy to historical replay fills and enforce buying power with fees included. AC-06, AC-16 (single-instrument replay)
 - [x] Add historical start-date selection, manual step and browser play/pause at selectable speeds. Stop at the end of the dataset and suspend playback in hidden tabs. AC-04, AC-18 (replay controls slice)
 - [x] Replay up to 10 instruments with one wallet, per-instrument marks and next-open execution across differing data calendars. Copy an active workspace with its pinned data, fills and pending order. AC-04, AC-06, AC-18 (multi-instrument and copy slices)
-- [ ] Add in-place snapshot restore/reset with confirmation, corporate actions, and replay integration with the shared ledger. AC-06, AC-08, AC-12, AC-16, AC-18
+- [x] Post balanced replay opening and fill journals atomically, backfill existing workspaces, show owner-scoped replay receipts, and reconcile replay and synthetic cash through one operator command. AC-08, AC-16 (cash accounting)
+- [ ] Add in-place snapshot restore/reset with confirmation, corporate actions, FIFO lots and scheduled settlement in historical replay. AC-06, AC-08, AC-12, AC-16, AC-18
 - [x] Require an actual account buy fill as well as a passed quiz for the first guided lesson. AC-17 (first trade)
-- **P1 remains open.** Seven synthetic instruments, basic spot orders, the cash subledger, the verified first trade, and multi-instrument replay are usable. General scenario workspaces and shared replay accounting are outstanding.
-- **P1 verification:** 22 tests including migration, settlement, mixed replay calendars, shared wallet math, and independent workspace copies. Earlier verification included JavaScript syntax checks, sample import, database reconciliation, and a browser walkthrough of chart and replay controls. Full keyboard and assistive-technology checks remain open.
+- **P1 remains open.** Seven synthetic instruments, basic spot orders, balanced cash journals, the verified first trade, and multi-instrument replay are usable. General scenario workspaces and full replay securities settlement are outstanding.
+- **P1 verification:** 23 tests including cash-journal backfill and immutability, settlement, mixed replay calendars, shared wallet math, and independent workspace copies. Earlier verification included JavaScript syntax checks, sample import, database reconciliation, and a browser walkthrough of chart and replay controls. Full keyboard and assistive-technology checks remain open.
 
 ## P2 — execution and market tools
 

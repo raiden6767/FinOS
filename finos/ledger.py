@@ -26,6 +26,19 @@ def journal_cash(connection, user_id):
     ).fetchone()[0]
 
 
+def post_replay_cash(connection, workspace_id, amount, order_id=None):
+    connection.execute(
+        "INSERT INTO replay_cash_journals (workspace_id, order_id, wallet_amount, clearing_amount) "
+        "VALUES (?, ?, ?, ?)", (workspace_id, order_id, amount, -amount),
+    )
+
+
+def replay_journal_cash(connection, workspace_id):
+    return connection.execute(
+        "SELECT COALESCE(SUM(wallet_amount), 0) FROM replay_cash_journals WHERE workspace_id = ?", (workspace_id,),
+    ).fetchone()[0]
+
+
 def reconcile(connection):
     """Compare posted cash and net filled quantities with current account state."""
     with connection:
@@ -64,15 +77,26 @@ def reconcile(connection):
             "JOIN users u ON u.id = t.user_id LEFT JOIN spot_settlement_releases r USING (trade_id) "
             "WHERE r.trade_id IS NULL AND s.due_session <= u.stage + u.session_closed"
         ).fetchall()
-    return cash_errors, position_errors, lot_errors, fill_errors, settlement_errors
+        replay_errors = connection.execute(
+            "WITH balances AS (SELECT workspace_id, SUM(wallet_amount) AS cash FROM replay_cash_journals "
+            "GROUP BY workspace_id), fills AS (SELECT workspace_id, "
+            "SUM((CASE side WHEN 'buy' THEN -fill_total ELSE fill_total END) - fee) AS cash "
+            "FROM replay_orders GROUP BY workspace_id) "
+            "SELECT w.id FROM replay_workspaces w LEFT JOIN balances b ON b.workspace_id = w.id "
+            "LEFT JOIN fills f ON f.workspace_id = w.id WHERE b.cash IS NULL OR b.cash < 0 "
+            "OR b.cash != w.starting_cash + COALESCE(f.cash, 0) "
+            "OR EXISTS (SELECT 1 FROM replay_orders o LEFT JOIN replay_cash_journals j ON j.order_id = o.id "
+            "WHERE o.workspace_id = w.id AND o.filled_units > 0 AND j.id IS NULL)"
+        ).fetchall()
+    return cash_errors, position_errors, lot_errors, fill_errors, settlement_errors, replay_errors
 
 
 def register_ledger_cli(app):
     @app.cli.command("reconcile")
     def reconcile_command():
         """Check persisted cash and net filled units."""
-        cash, positions, lots, fills, settlements = reconcile(get_db())
-        if cash or positions or lots or fills or settlements:
+        cash, positions, lots, fills, settlements, replay = reconcile(get_db())
+        if cash or positions or lots or fills or settlements or replay:
             for row in cash:
                 click.echo(f"Cash mismatch for account {row['id']}.", err=True)
             for row in positions:
@@ -83,5 +107,7 @@ def register_ledger_cli(app):
                 click.echo(f"Cash journal mismatch for fill {row['id']}.", err=True)
             for row in settlements:
                 click.echo(f"Overdue settlement for fill {row['id']}.", err=True)
+            for row in replay:
+                click.echo(f"Cash journal mismatch for replay workspace {row['id']}.", err=True)
             raise click.ClickException("Reconciliation failed.")
-        click.echo("Cash, positions, FIFO lots and settlement reconcile.")
+        click.echo("Synthetic cash, positions, FIFO lots, settlement and replay cash reconcile.")
