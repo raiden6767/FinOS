@@ -711,3 +711,5 @@ html { scrollbar-gutter: stable; overflow-x: clip; }
 .spark.big polyline { vector-effect: non-scaling-stroke; stroke-width: 2px; }
 .terminal > h2 { margin: 0; padding: 1rem 1.25rem .4rem; }
 .terminal > form.watch-actions { padding: .55rem 1.25rem 0; }
+.order-side label span.is-disabled { opacity: .45; cursor: not-allowed; }
+.sell-hint { color: var(--muted); }
