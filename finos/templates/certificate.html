@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block title %}Certificate · Learn · FinOS{% endblock %}
+{% block content %}
+<section class="terminal spotlight certificate" aria-label="Certificate of completion">
+  <p class="muted">FinOS Learn</p><h1>Certificate of completion</h1>
+  <p>This certifies that</p><p class="cert-name">{{ g.user.username }}</p>
+  <p>passed all {{ lessons_total }} lessons and quizzes on markets, orders, options, short selling and risk.</p>
+  <p class="muted">{{ date }} · practice environment, no real money</p>
+</section>
+{% endblock %}

@@ -12,6 +12,7 @@
 <div class="trade-layout">
   <section class="terminal quote-panel" aria-labelledby="quote-heading">
     <header class="terminal-heading"><h2 id="quote-heading">Synthetic price history</h2><span>{{ asset.kind }} · USD</span></header>
+    <figure class="live-strip"><svg class="live-line" data-live-line="{{ asset.symbol }}" viewBox="0 0 200 40" preserveAspectRatio="none" role="img" aria-label="Live price ticks since you opened this page"><polyline points=""/></svg><figcaption data-live-caption>Collecting live ticks…</figcaption></figure>
     <div class="quote-value">{{ price | money }}</div>
     <p class="chart-note">{{ stage_name }} · Simulated date <time datetime="{{ bars[-1].date }}">{{ bars[-1].date }}</time></p>
     {% set chart_label = asset.symbol ~ ' synthetic daily prices' %}

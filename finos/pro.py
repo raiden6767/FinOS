@@ -135,7 +135,7 @@ def leaderboard():
         return redirect(url_for("login"))
     connection = get_db()
     rows = []
-    for user in connection.execute("SELECT id, username, cash, stage FROM users ORDER BY id").fetchall():
+    for user in connection.execute("SELECT id, username, cash, stage FROM users WHERE archived = 0 ORDER BY id").fetchall():
         held = sum(total_cents(ASSETS[p["symbol"]].price(user["stage"]), p["units"]) for p in
                    connection.execute("SELECT symbol, units FROM positions WHERE user_id = ?", (user["id"],)))
         equity = user["cash"] + held + extra_equity(connection, user["id"], user["stage"])

@@ -60,6 +60,15 @@ class DerivsTest(unittest.TestCase):
         self.assertIn(b"Realized", r.data)
         self.clean()
 
+    def test_live_fills_stay_near_session_price_and_reconcile(self):
+        self.app.config["LIVE_FILLS"] = True
+        self.register("dv8")
+        order = base.FinOSTest.order.__get__(self)("AAPL")
+        self.post("/markets/AAPL", side="buy", order_type="market", units="2", **order)
+        price = self.q("SELECT price FROM trades")[0][0]
+        self.assertLessEqual(abs(price - 19000), 19000 * 0.0015 + 1)
+        self.clean()
+
     def test_deposit_withdraw_reconcile(self):
         self.register("dv2")
         self.post("/funding", action="deposit", amount="500.00")
@@ -196,3 +205,22 @@ class DerivsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ResetTest(unittest.TestCase):
+    setUp, hidden, post, register = (base.FinOSTest.__dict__[n] for n in ("setUp", "hidden", "post", "register"))
+
+    def test_reset_archives_and_restarts(self):
+        self.register("rs1")
+        order = base.FinOSTest.order.__get__(self)("AAPL")
+        self.post("/markets/AAPL", side="buy", order_type="market", units="2", **order)
+        self.assertIn(b"Type RESET", self.post("/portfolio/reset", confirm="no").data)
+        self.assertEqual(self.post("/portfolio/reset", confirm="reset").status_code, 200)
+        with self.app.app_context():
+            db = get_db()
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM users WHERE archived = 0").fetchone()[0], 1)
+            fresh = db.execute("SELECT id, cash, stage FROM users WHERE archived = 0").fetchone()
+            self.assertEqual((fresh["cash"], fresh["stage"]), (1_000_000, 0))
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM positions WHERE user_id = ?", (fresh["id"],)).fetchone()[0], 0)
+            self.assertTrue(all(not e for e in reconcile(db)))
+        self.assertNotIn(b"~1~rs1", self.client.get("/leaderboard").data)

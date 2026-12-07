@@ -1,0 +1,101 @@
+"""Account settings, recovery codes, password change, data export and account deletion."""
+
+import json
+import secrets
+
+from flask import Blueprint, flash, g, redirect, render_template, request, session, url_for
+from werkzeug.security import check_password_hash, generate_password_hash
+
+from .db import get_db
+
+account = Blueprint("account", __name__)
+ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+
+def new_recovery_code(connection, user_id):
+    """Store a hashed one-time recovery code and return it to show once."""
+    code = "-".join("".join(secrets.choice(ALPHABET) for _ in range(4)) for _ in range(3))
+    connection.execute("UPDATE users SET recovery_hash = ? WHERE id = ?", (generate_password_hash(code), user_id))
+    return code
+
+
+@account.before_request
+def require_account():
+    if request.endpoint != "account.forgot" and g.user is None:
+        return redirect(url_for("login"))
+
+
+@account.route("/settings", methods=["GET", "POST"])
+def settings():
+    connection, user = get_db(), g.user
+    if request.method == "POST":
+        action = request.form.get("action")
+        if not check_password_hash(user["password_hash"], request.form.get("password", "")[:128]):
+            flash("Your current password was not right.", "error")
+            return redirect(url_for("account.settings"), code=303)
+        if action == "password":
+            new = request.form.get("new_password", "")
+            if not 10 <= len(new) <= 128:
+                flash("Use a new password of 10 to 128 characters.", "error")
+                return redirect(url_for("account.settings"), code=303)
+            with connection:
+                connection.execute("UPDATE users SET password_hash = ? WHERE id = ?", (generate_password_hash(new), user["id"]))
+            flash("Password changed.", "success")
+        elif action == "recovery":
+            with connection:
+                code = new_recovery_code(connection, user["id"])
+            flash(f"Your new recovery code is {code}. Save it now; it is only shown once and replaces the old one.", "success")
+        elif action == "delete":
+            if request.form.get("confirm", "").strip().upper() != "DELETE":
+                flash("Type DELETE to confirm.", "error")
+                return redirect(url_for("account.settings"), code=303)
+            with connection:
+                connection.execute("UPDATE users SET username = ?, archived = 1, recovery_hash = NULL WHERE id = ?",
+                                   (f"~{user['id']}~{user['username']}", user["id"]))
+            session.clear()
+            flash("Your account was closed and removed from the leaderboard.", "success")
+            return redirect(url_for("home"), code=303)
+        return redirect(url_for("account.settings"), code=303)
+    return render_template("settings.html", has_code=bool(user["recovery_hash"]))
+
+
+@account.get("/settings/export.json")
+def export_all():
+    connection, uid = get_db(), g.user["id"]
+    rows = lambda sql: [dict(r) for r in connection.execute(sql, (uid,))]  # noqa: E731
+    data = {"username": g.user["username"], "cash_cents": g.user["cash"], "stage": g.user["stage"],
+            "positions": rows("SELECT symbol, units FROM positions WHERE user_id = ?"),
+            "trades": rows("SELECT executed_at, side, symbol, units, price, total, fee FROM trades WHERE user_id = ? ORDER BY id"),
+            "shorts": rows("SELECT symbol, units, entry_price, collateral FROM short_positions WHERE user_id = ?"),
+            "options": rows("SELECT underlying, kind, strike, expiry_stage, contracts FROM option_positions WHERE user_id = ?"),
+            "alerts": rows("SELECT * FROM price_alerts WHERE user_id = ?"),
+            "journal": rows("SELECT title, thesis, intended_risk, exit_plan, notes, review, tags FROM trading_journal WHERE user_id = ?"),
+            "lessons": rows("SELECT slug, best, total, attempts FROM lesson_progress WHERE user_id = ?")}
+    return app_response(json.dumps(data, indent=2, default=str))
+
+
+def app_response(body):
+    from flask import Response  # noqa: PLC0415
+    return Response(body, mimetype="application/json", headers={"Content-Disposition": "attachment; filename=finos-data.json"})
+
+
+@account.route("/forgot", methods=["GET", "POST"])
+def forgot():
+    if request.method == "POST":
+        connection = get_db()
+        username = request.form.get("username", "").strip().lower()
+        user = connection.execute("SELECT * FROM users WHERE username = ? AND archived = 0", (username,)).fetchone() if username else None
+        new = request.form.get("new_password", "")
+        ok = bool(user and user["recovery_hash"] and 10 <= len(new) <= 128
+                  and check_password_hash(user["recovery_hash"], request.form.get("code", "").strip().upper()))
+        if not ok:
+            flash("That username, recovery code and new password did not work. Codes look like ABCD-EFGH-JKMN.", "error")
+            return redirect(url_for("account.forgot"), code=303)
+        with connection:
+            connection.execute("UPDATE users SET password_hash = ? WHERE id = ?", (generate_password_hash(new), user["id"]))
+            code = new_recovery_code(connection, user["id"])
+        session.clear()
+        session["user_id"] = user["id"]
+        flash(f"Password reset. Your new recovery code is {code}. Save it now; it is only shown once.", "success")
+        return redirect(url_for("markets"), code=303)
+    return render_template("forgot.html")

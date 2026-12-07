@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block title %}Goals · FinOS{% endblock %}
+{% block content %}
+<div class="section-heading"><div><h1>Goals</h1><p>Badges worked out from what you have done. {{ done }} of {{ items | length }} earned.</p></div></div>
+<div class="overview-grid">
+{% for name, text, ok, lesson in items %}
+  <section class="terminal spotlight" aria-label="{{ name }}"><h2>{{ name }}</h2><p>{{ text }}</p>
+    <span class="chip {{ 'gain' if ok else '' }}">{{ 'Earned' if ok else 'Not yet' }}</span>
+    {% if lesson and not ok %}<p class="muted"><a href="{{ url_for('learn.lesson', slug=lesson) }}">Learn how</a></p>{% endif %}</section>
+{% endfor %}
+</div>
+{% endblock %}

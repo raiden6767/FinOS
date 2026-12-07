@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block title %}Reset password · FinOS{% endblock %}
+{% block content %}
+<section class="panel narrow auth beam"><h1>Reset your password</h1>
+  <p class="muted">Enter your username and the recovery code you saved when you registered.</p>
+  <form method="post" class="stack">{{ csrf() }}
+    <label>Username <input name="username" autocomplete="username" required maxlength="24"></label>
+    <label>Recovery code <input name="code" autocomplete="off" required maxlength="20" placeholder="ABCD-EFGH-JKMN"></label>
+    <label>New password <input type="password" name="new_password" autocomplete="new-password" required minlength="10" maxlength="128"></label>
+    <button type="submit">Reset password</button></form>
+  <p><a href="{{ url_for('login') }}">Back to sign in</a></p></section>
+{% endblock %}
