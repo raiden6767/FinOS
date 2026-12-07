@@ -43,12 +43,14 @@
 ## P2 — execution and market tools
 
 - [x] Save, remove and reorder synthetic watchlist instruments per account. Sort the main market list by simulated stage gains or losses. §§5, 6 (market discovery slice)
-- [ ] Add multiple named watchlists, imported catalog favorites, full screeners, simulated depth and trade tape. §§5, 6
+- [x] Show finite synthetic bid/ask depth and consume account-scoped liquidity at the best prices first. Keep per-level fee and settlement receipts. AC-06, AC-08
+- [ ] Add multiple named watchlists, imported catalog favorites, full screeners, trade tape and cross-account order-book participants. §§5, 6
 - [x] Submit synthetic stage-quote limit orders with fee-aware cash or settled-share reservations, scoped cancellation, fills at the limit or better, and expiry at session close. AC-07–09 (limit slice)
 - [x] Replace open limits atomically when amending price or quantity. A failed amendment preserves the original reservation, and a successful amendment gets new queue priority. AC-07–09
 - [x] Add stop-market and stop-limit behavior at scenario boundaries, gap handling with funding checks, and a combined, paginated order history with status filters. AC-06–09 (stop and order history slices)
-- [ ] Add remaining conditional order types, depth matching, partial spot fills, and time in force. AC-06–09
-- **P2 verification:** 34 regression tests, including watchlist isolation, limit matching, duplicate submissions, reservations, cancellation, expiry, amendment priority, and stop behavior at gaps. The P2 exit gate remains open.
+- [x] Support partial fills in the depth ticket. Apply IOC and atomic FOK to modeled liquidity and available resources. AC-06–09 (depth slice)
+- [ ] Add remaining conditional order types, resting depth-book orders with time priority, DAY/GTC and remaining execution rules. AC-06–09
+- **P2 verification:** 35 regression tests, including finite liquidity consumption, IOC and FOK, watchlist isolation, reservations, cancellation, amendment priority, and stop behavior at gaps. The P2 exit gate remains open.
 - [ ] Borrow availability, short sale/cover, restricted proceeds and margin response. AC-10
 - [ ] Position P&L, cash and exposure reporting, and concurrency tests. AC-08, AC-16
 

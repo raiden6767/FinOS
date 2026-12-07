@@ -29,6 +29,7 @@ MIGRATIONS = (
     (18, ROOT / "migrations" / "018_spot_limits.sql"),
     (19, ROOT / "migrations" / "019_spot_amendments.sql"),
     (20, ROOT / "migrations" / "020_spot_stops.sql"),
+    (21, ROOT / "migrations" / "021_spot_depth.sql"),
 )
 
 

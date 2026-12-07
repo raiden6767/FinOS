@@ -5,7 +5,7 @@
 <p>Limit and stop orders reserve cash or settled shares. The scenario checks its displayed quote when a stage advances.</p>
 <form class="filters" method="get">
   <label>Status<select name="status">
-    {% for value, label in [('', 'All orders'), ('open', 'Open'), ('filled', 'Filled'), ('cancelled', 'Cancelled'), ('expired', 'Expired')] %}
+    {% for value, label in [('', 'All orders'), ('open', 'Open'), ('filled', 'Filled'), ('partial', 'Partially filled'), ('cancelled', 'Cancelled'), ('expired', 'Expired')] %}
       <option value="{{ value }}"{% if status == value %} selected{% endif %}>{{ label }}</option>
     {% endfor %}
   </select></label>
@@ -29,6 +29,7 @@
             <button class="secondary" type="submit">Replace order</button>
           </form>
         </details>{% endif %}
+      {% elif order.order_type == 'depth' %}<a href="{{ url_for('depth_receipt', order_id=order.id) }}">Receipt<span class="sr-only"> for depth order {{ order.id }}</span></a>
       {% elif order.fill_id %}<a href="{{ url_for('fill_receipt', fill_id=order.fill_id) }}">Receipt<span class="sr-only"> for order {{ order.id }}</span></a>{% endif %}</td></tr>
   {% else %}<tr><td colspan="7">{{ 'No orders match this status.' if status else 'No orders submitted yet.' }}</td></tr>{% endfor %}</tbody></table>
 </div>

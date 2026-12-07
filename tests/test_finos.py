@@ -357,6 +357,40 @@ class FinOSTest(unittest.TestCase):
         self.assertEqual(self.rows("SELECT price FROM trades WHERE side = 'sell'"), [(17000,)])
         self.assertEqual(self.app.test_cli_runner().invoke(args=["reconcile"]).exit_code, 0)
 
+    def test_depth_ioc_and_fok_consume_only_committed_liquidity(self):
+        self.register()
+        path = "/markets/AAPL/depth"
+
+        def depth_payload(tif, units):
+            page = self.client.get(path)
+            return {"tif": tif, "units": units, "side": "buy",
+                    **{key: self.hidden(page, key) for key in ("order_key", "stage")}}
+
+        failed = self.post(path, **depth_payload("FOK", "25"))
+        self.assertIn(b"No liquidity was consumed", failed.data)
+        self.assertEqual(self.rows("SELECT id FROM trades"), [])
+        self.assertEqual(self.rows("SELECT cash FROM users"), [(1000000,)])
+        self.assertIn(b"Synthetic order book", self.client.get(path).data)
+
+        payload = depth_payload("IOC", "30")
+        partial = self.post(path, **payload)
+        self.assertIn(b"IOC", partial.data)
+        self.assertIn(b"Partial", partial.data)
+        self.assertIn(b"Executed levels", partial.data)
+        self.post(path, **payload)
+        self.assertEqual(self.rows("SELECT status, filled_units FROM spot_depth_orders ORDER BY id"),
+                         [("cancelled", 0), ("partial", 24000)])
+        self.assertEqual(self.rows("SELECT units, price FROM trades ORDER BY id"),
+                         [(4000, 19048), (8000, 19096), (12000, 19144)])
+        self.assertIn(b"No liquidity was consumed", self.post(path, **depth_payload("IOC", "1")).data)
+        self.assertIn(b"/orders/depth/2", self.client.get("/orders?status=partial").data)
+        self.assertEqual(self.app.test_cli_runner().invoke(args=["reconcile"]).exit_code, 0)
+        self.post("/portfolio/advance", stage="0")
+        self.assertIn(b"Executed levels", self.post(path, **depth_payload("FOK", "1")).data)
+        self.client = self.app.test_client()
+        self.register("other")
+        self.assertEqual(self.client.get("/orders/depth/2").status_code, 404)
+
 
 if __name__ == "__main__":
     unittest.main()

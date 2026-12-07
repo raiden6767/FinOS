@@ -10,6 +10,7 @@ from flask import (
 )
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from .book import book_levels, execute_depth_order
 from .catalog import register_cli, search_catalog
 from .content import ASSETS, LESSONS, MARKET_STAGES
 from .db import close_db, get_db as db, migrate
@@ -324,7 +325,7 @@ def create_app(config=None):
     def spot_orders():
         status = request.args.get("status", "")
         page = request.args.get("page", 1, type=int)
-        if status not in ("", "open", "filled", "cancelled", "expired") or not 1 <= page <= 100_000:
+        if status not in ("", "open", "filled", "partial", "cancelled", "expired") or not 1 <= page <= 100_000:
             abort(400, "Invalid order history page or status.")
         items = db().execute(
             "WITH combined AS (SELECT o.id AS id, o.submitted_at, o.symbol, o.side, o.units, o.stop_price, "
@@ -332,12 +333,70 @@ def create_app(config=None):
             "FROM spot_limits o LEFT JOIN spot_limits r ON r.replaces_id = o.id WHERE o.user_id = ? "
             "UNION ALL SELECT t.id, t.executed_at, t.symbol, t.side, t.units, NULL, NULL, 'filled', 'market', "
             "NULL, NULL, t.id, NULL FROM trades t WHERE t.user_id = ? "
-            "AND NOT EXISTS (SELECT 1 FROM spot_limits WHERE fill_id = t.id)) "
+            "AND NOT EXISTS (SELECT 1 FROM spot_limits WHERE fill_id = t.id) "
+            "AND NOT EXISTS (SELECT 1 FROM spot_depth_fills WHERE fill_id = t.id) "
+            "UNION ALL SELECT d.id, d.submitted_at, d.symbol, d.side, d.units, NULL, NULL, d.status, 'depth', "
+            "NULL, NULL, NULL, NULL FROM spot_depth_orders d WHERE d.user_id = ?) "
             "SELECT * FROM combined WHERE (? = '' OR status = ?) "
             "ORDER BY status = 'open' DESC, submitted_at DESC, id DESC, order_type LIMIT 51 OFFSET ?",
-            (g.user["id"], g.user["id"], status, status, (page - 1) * 50),
+            (g.user["id"], g.user["id"], g.user["id"], status, status, (page - 1) * 50),
         ).fetchall()
         return render_template("spot_orders.html", orders=items[:50], status=status, page=page, has_next=len(items) > 50)
+
+    @app.route("/markets/<symbol>/depth", methods=["GET", "POST"])
+    @signed_in
+    def depth_ticket(symbol):
+        asset = ASSETS.get(symbol)
+        if asset is None:
+            abort(404)
+        connection = db()
+        user_id = g.user["id"]
+        if request.method == "POST":
+            side, tif = request.form.get("side"), request.form.get("tif")
+            key = request.form.get("order_key", "")
+            if side not in ("buy", "sell") or tif not in ("IOC", "FOK") or not re.fullmatch("[0-9a-f]{32}", key):
+                abort(400, "Choose a side and time in force.")
+            try:
+                units = parse_units(request.form.get("units", "").strip())
+            except ValueError as error:
+                flash(str(error), "error")
+                return redirect(url_for("depth_ticket", symbol=symbol), code=303)
+            with connection:
+                connection.execute("BEGIN IMMEDIATE")
+                existing = connection.execute(
+                    "SELECT id FROM spot_depth_orders WHERE user_id = ? AND order_key = ?", (user_id, key),
+                ).fetchone()
+                if existing:
+                    return redirect(url_for("depth_receipt", order_id=existing["id"]), code=303)
+                account = spot_wallet(connection, user_id)
+                if account["session_closed"] or request.form.get("stage") != str(account["stage"]):
+                    abort(409, "The synthetic session changed. Reopen the depth ticket.")
+                order_id = execute_depth_order(connection, account, user_id, asset, side, units, tif, key, fee_bps,
+                                               app.config["SPOT_SCHEDULED_SETTLEMENT"])
+            return redirect(url_for("depth_receipt", order_id=order_id), code=303)
+        with connection:
+            connection.execute("BEGIN")
+            account = spot_wallet(connection, user_id)
+            asks = book_levels(connection, user_id, asset, account["stage"], "buy")
+            bids = book_levels(connection, user_id, asset, account["stage"], "sell")
+            cash = available_cash(connection, user_id, account["cash"])
+            units = sellable_units(connection, user_id, symbol, held_units(connection, user_id, symbol))
+        return render_template("depth_ticket.html", asset=asset, asks=asks, bids=bids, account=account,
+                               cash=cash, units=units, order_key=secrets.token_hex(16), fee_bps=fee_bps)
+
+    @app.get("/orders/depth/<int:order_id>")
+    @signed_in
+    def depth_receipt(order_id):
+        connection = db()
+        order = connection.execute("SELECT * FROM spot_depth_orders WHERE id = ? AND user_id = ?",
+                                   (order_id, g.user["id"])).fetchone()
+        if order is None:
+            abort(404)
+        fills = connection.execute(
+            "SELECT t.* FROM spot_depth_fills f JOIN trades t ON t.id = f.fill_id WHERE f.order_id = ? ORDER BY f.level",
+            (order_id,),
+        ).fetchall()
+        return render_template("depth_receipt.html", order=order, fills=fills, fees=sum(row["fee"] for row in fills))
 
     @app.post("/orders/<int:order_id>/amend")
     @signed_in

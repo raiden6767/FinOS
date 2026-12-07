@@ -19,6 +19,7 @@
   </section>
   <section class="panel order-ticket">
     <div class="section-heading"><h2>Order ticket</h2><a href="{{ url_for('spot_orders') }}">Orders</a></div>
+    <p><a href="{{ url_for('depth_ticket', symbol=asset.symbol) }}">Trade with synthetic market depth</a></p>
     <dl class="ticket-balances">
       <div><dt>Buying power</dt><dd>{{ available | money }}</dd></div>
       <div><dt>Available to sell</dt><dd>{{ sellable | quantity }}</dd></div>
