@@ -22,7 +22,7 @@ from .history import cents, register_history_cli
 from .indicators import METRICS, OVERLAYS, calculate
 from .inventory import spot_costs
 from .ledger import journal_cash, net_funding, post_cash, register_ledger_cli
-from .market_series import daily_bars
+from .market_series import daily_bars, session_change
 from .advanced import activate_brackets, advanced, extras
 from .derivs import derivs, extra_equity, settle_derivatives
 from .insights import insights
@@ -129,7 +129,7 @@ def create_app(config=None):
         stage = g.user["stage"] if g.get("user") else 0
 
         def change(asset):
-            return 100 * (asset.price(stage) - asset.price(stage - 1)) / asset.price(stage - 1) if stage else 0.0
+            return session_change(asset, stage)
 
         def spark(asset, width=96, height=28):
             closes = [bar["close"] for bar in daily_bars(asset, stage)]
@@ -269,10 +269,7 @@ def create_app(config=None):
             and query.casefold() in f"{asset.symbol} {asset.name}".casefold()
         ]
         stage = g.user["stage"]
-        changes = {
-            asset.symbol: 100 * (asset.price(stage) - asset.price(stage - 1)) / asset.price(stage - 1)
-            for asset in selected if stage
-        }
+        changes = {asset.symbol: session_change(asset, stage) for asset in selected}
         if not watching and sort in ("gainers", "losers"):
             direction = -1 if sort == "gainers" else 1
             selected.sort(key=lambda asset: (direction * changes.get(asset.symbol, 0), asset.symbol))

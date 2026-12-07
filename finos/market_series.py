@@ -12,7 +12,7 @@ BANDS = {"Forex": (9940, 10040, 2, 12), "Bond": (9850, 10100, 5, 25)}
 
 def daily_bars(asset, stage):
     random = Random(asset.symbol)
-    low_band, high_band, wick_lo, wick_hi = BANDS.get(asset.kind, (9400, 10200, 10, 75))
+    low_band, high_band, wick_lo, wick_hi = BANDS.get(asset.kind, (9650, 10350, 10, 75))
     initial = asset.price(0)
     close = initial
     bars = []
@@ -27,3 +27,9 @@ def daily_bars(asset, stage):
             "low": max(1, min(opening, close) - wick), "close": close,
         })
     return bars
+
+
+def session_change(asset, stage):
+    """Percent move since the previous session close; the opening session compares with the prior day's close."""
+    previous = asset.price(stage - 1) if stage else daily_bars(asset, 0)[-2]["close"]
+    return 100 * (asset.price(stage) - previous) / previous if previous else 0.0
