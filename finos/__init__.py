@@ -27,6 +27,10 @@ def total_cents(price, units):
     return (price * units + 500) // 1000
 
 
+def execution_fee(total, basis_points):
+    return (total * basis_points + 5000) // 10000
+
+
 def parse_units(value):
     if not re.fullmatch(r"[0-9]{1,5}(?:\.[0-9]{1,3})?", value):
         raise ValueError("Enter a positive quantity with up to three decimal places.")
@@ -46,9 +50,13 @@ def create_app(config=None):
         SESSION_COOKIE_SAMESITE="Lax",
         SESSION_COOKIE_SECURE=os.environ.get("FINOS_HTTPS") == "1",
         MAX_CONTENT_LENGTH=16_384,
+        SPOT_FEE_BPS=10,
     )
     if config:
         app.config.update(config)
+    fee_bps = app.config["SPOT_FEE_BPS"]
+    if type(fee_bps) is not int or not 0 <= fee_bps <= 1000:
+        raise ValueError("SPOT_FEE_BPS must be an integer between 0 and 1000.")
     Path(app.config["DATABASE"]).parent.mkdir(parents=True, exist_ok=True)
 
     app.teardown_appcontext(close_db)
@@ -226,7 +234,7 @@ def create_app(config=None):
         return render_template(
             "ticket.html", asset=asset, price=asset.price(stage),
             holding=position["units"] if position else 0, order_id=secrets.token_hex(16),
-            bars=bars, stage_name=MARKET_STAGES[stage],
+            bars=bars, stage_name=MARKET_STAGES[stage], fee_bps=fee_bps,
         )
 
     @app.post("/markets/<symbol>")
@@ -255,6 +263,7 @@ def create_app(config=None):
                     raise ValueError("The practice market moved. Review the new quote and try again.")
                 price = asset.price(wallet["stage"])
                 total = total_cents(price, units)
+                fee = execution_fee(total, fee_bps)
                 if total == 0:
                     raise ValueError("The order total must be at least one cent.")
                 position = connection.execute(
@@ -262,17 +271,17 @@ def create_app(config=None):
                 ).fetchone()
                 held = position["units"] if position else 0
                 if side == "buy":
-                    if wallet["cash"] < total:
+                    if wallet["cash"] < total + fee:
                         raise ValueError("Your wallet cannot cover this order. Try a smaller quantity.")
                     held += units
-                    cash = wallet["cash"] - total
+                    cash_delta = -total - fee
                 else:
                     if held < units:
                         raise ValueError("You can only sell units you own.")
                     held -= units
-                    cash = wallet["cash"] + total
+                    cash_delta = total - fee
 
-                connection.execute("UPDATE users SET cash = ? WHERE id = ?", (cash, user_id))
+                connection.execute("UPDATE users SET cash = cash + ? WHERE id = ?", (cash_delta, user_id))
                 if held:
                     connection.execute(
                         "INSERT INTO positions VALUES (?, ?, ?) "
@@ -282,18 +291,37 @@ def create_app(config=None):
                 else:
                     connection.execute("DELETE FROM positions WHERE user_id = ? AND symbol = ?", (user_id, symbol))
                 trade_id = connection.execute(
-                    "INSERT INTO trades (user_id, order_id, symbol, side, units, price, total) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                    (user_id, order_id, symbol, side, units, price, total),
+                    "INSERT INTO trades (user_id, order_id, symbol, side, units, price, total, fee) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    (user_id, order_id, symbol, side, units, price, total, fee),
                 ).lastrowid
-                post_cash(connection, user_id, -total if side == "buy" else total, trade_id)
+                post_cash(connection, user_id, cash_delta, trade_id)
                 if side == "sell":
-                    allocate_sale(connection, trade_id, user_id, symbol, units, total)
+                    allocate_sale(connection, trade_id, user_id, symbol, units, cash_delta)
         except ValueError as error:
             flash(str(error), "error")
             return redirect(url_for("ticket", symbol=symbol), code=303)
         flash(f"{side.capitalize()} filled for {quantity(units)} {symbol} at {money(price)} per unit.", "success")
         return redirect(url_for("portfolio"), code=303)
+
+    @app.get("/fills/<int:fill_id>")
+    @signed_in
+    def fill_receipt(fill_id):
+        connection = db()
+        fill = connection.execute("SELECT * FROM trades WHERE id = ? AND user_id = ?",
+                                  (fill_id, g.user["id"])).fetchone()
+        if fill is None:
+            abort(404)
+        journal = connection.execute(
+            "SELECT j.id, e.amount FROM cash_journals j JOIN cash_entries e ON e.journal_id = j.id "
+            "WHERE j.trade_id = ? AND j.user_id = ? AND j.posted = 1 AND e.account = 'wallet'",
+            (fill_id, g.user["id"]),
+        ).fetchone()
+        allocations = connection.execute(
+            "SELECT m.*, b.executed_at FROM spot_lot_matches m JOIN trades b ON b.id = m.buy_id "
+            "WHERE m.sell_id = ? AND b.user_id = ? ORDER BY m.buy_id", (fill_id, g.user["id"]),
+        ).fetchall()
+        return render_template("fill.html", fill=fill, journal=journal, allocations=allocations)
 
     @app.get("/portfolio")
     @signed_in

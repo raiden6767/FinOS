@@ -23,10 +23,11 @@
 - [x] Validate and store local 1D USD equity/ETF OHLCV with immutable import keys, strict price precision, repeat import detection and batch provenance. AC-04, AC-05 (ingestion only)
 - [x] Add owner-scoped single-instrument historical replay with separate wallets, a persisted manual clock, pinned datasets, next-open fills and a prior-volume cap. Verify no future bars, repeated request handling, cancelled and partial orders, and cross-account authorization. AC-04, AC-06, AC-09, AC-18 (daily replay slice)
 - [x] Attribute synthetic spot sales to FIFO purchase lots, migrate past sales, show realized and unrealized P&L, and reconcile lot allocations. AC-08, AC-12, AC-16 (synthetic spot slice)
-- [ ] Add multi-instrument workspaces, replay snapshots/reset, automated playback, corporate actions, replay integration with the shared ledger, settlement schedules and fees. AC-06, AC-08, AC-12, AC-16, AC-18
+- [x] Charge and preview synthetic spot fees, include them in buying power and FIFO accounting, and expose immutable owner-scoped fill receipts with journal references. AC-06, AC-08, AC-16 (immediate spot fills)
+- [ ] Add multi-instrument workspaces, replay snapshots/reset, automated playback, corporate actions, replay integration with the shared ledger, scheduled settlement and replay fees. AC-06, AC-08, AC-12, AC-16, AC-18
 - [x] Require an actual account buy fill as well as a passed quiz for the first guided lesson. AC-17 (first trade)
 - **P1 remains open.** Seven synthetic instruments, basic spot orders, the cash subledger, the verified first trade, and a single-instrument replay are usable. General scenario workspaces and full securities settlement are outstanding.
-- **P1 verification:** 16 tests including FIFO partial sales and migration, JavaScript syntax checks, sample import and database reconciliation. The replay browser check verified chart style switching, keyboard OHLCV inspection, motion pause and next-open partial fills. An earlier P1 trade ticket render was reviewed at 360, 768, 1024 and 1440 px. Full keyboard and assistive-technology checks remain open.
+- **P1 verification:** 17 tests including fee-aware FIFO, receipt ownership, duplicate fills and migration, JavaScript syntax checks, sample import and database reconciliation. The replay browser check verified chart style switching, keyboard OHLCV inspection, motion pause and next-open partial fills. An earlier P1 trade ticket render was reviewed at 360, 768, 1024 and 1440 px. Full keyboard and assistive-technology checks remain open.
 
 ## P2 — execution and market tools
 

@@ -17,7 +17,7 @@
       <div><dt>Buying power</dt><dd>{{ g.user.cash | money }}</dd></div>
       <div><dt>Units held</dt><dd>{{ holding | quantity }}</dd></div>
     </dl>
-    <form method="post" class="stack" data-trade data-price="{{ price }}" data-cash="{{ g.user.cash }}" data-holding="{{ holding }}">
+    <form method="post" class="stack" data-trade data-price="{{ price }}" data-cash="{{ g.user.cash }}" data-holding="{{ holding }}" data-fee-bps="{{ fee_bps }}">
       {{ csrf() }}
       <input type="hidden" name="stage" value="{{ g.user.stage }}">
       <input type="hidden" name="order_id" value="{{ order_id }}">
@@ -32,9 +32,10 @@
       <small id="quantity-hint">Enter 0.001 to 10,000 units, with up to three decimal places.</small>
       <div class="order-estimate" hidden>
         <div>Order total <output data-total></output></div>
+        <div>Estimated fee <output data-fee></output></div>
         <div>Cash after order <output data-after></output></div>
       </div>
-      <noscript><p>Multiply the quote by your quantity to work out the order total.</p></noscript>
+      <small>Simulated fee {{ '%.2f%%' | format(fee_bps / 100) }} of order value, rounded to the nearest cent.</small>
       <button type="submit">Place practice order</button>
     </form>
   </section>
