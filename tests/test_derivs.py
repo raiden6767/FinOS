@@ -58,6 +58,23 @@ class DerivsTest(unittest.TestCase):
         self.assertEqual(self.q("SELECT COUNT(*) FROM option_positions")[0][0], 4)
         self.clean()
 
+    def test_vertical_spread_caps_risk_and_settles(self):
+        self.register("dv6")
+        before = self.q("SELECT cash FROM users")[0][0]
+        self.post("/options/spread", underlying="AAPL", kind="call", expiry="1", contracts="2", width="1")
+        lo, hi, qty = self.q("SELECT low_strike, high_strike, contracts FROM option_spreads")[0]
+        debit = before - self.q("SELECT cash FROM users")[0][0]
+        self.assertGreater(debit, 0)
+        self.assertLessEqual(debit, (hi - lo) * 100 * qty)  # never pay more than the max payout
+        self.client.get("/options?symbol=AAPL")
+        self.post("/portfolio/advance", stage="0")
+        self.assertEqual(self.q("SELECT COUNT(*) FROM option_spreads")[0][0], 0)
+        self.post("/options/spread", underlying="AAPL", kind="put", expiry="2", contracts="1", width="2")
+        sid = self.q("SELECT id FROM option_spreads")[0][0]
+        self.post("/options/spread", underlying="AAPL", kind="put", expiry="2", contracts="1", action="close", id=str(sid))
+        self.assertEqual(self.q("SELECT COUNT(*) FROM option_spreads")[0][0], 0)
+        self.clean()
+
     def test_short_margin_and_cover(self):
         self.register("dv4")
         self.post("/shorts", action="short", symbol="BTC", units="0.05")

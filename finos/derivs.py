@@ -60,6 +60,21 @@ def options_value(connection, user_id, stage):
     return total
 
 
+def spread_edges(asset, row, stage):
+    """Bid and ask per share for a vertical debit spread (long inner leg, short outer leg)."""
+    kind, lo, hi, exp = row["kind"], row["low_strike"], row["high_strike"], row["expiry_stage"]
+    (lb, la), (hb, ha) = quote(asset, kind, lo, exp, stage), quote(asset, kind, hi, exp, stage)
+    if kind == "call":      # bull call spread: buy the low strike, sell the high strike
+        return max(0, lb - ha), max(1, la - hb)
+    (lb, la), (hb, ha) = quote(asset, kind, lo, exp, stage), quote(asset, kind, hi, exp, stage)
+    return max(0, hb - la), max(1, ha - lb)  # bear put spread: buy the high strike, sell the low strike
+
+
+def spreads_value(connection, user_id, stage):
+    return sum(spread_edges(ASSETS[r["underlying"]], r, stage)[0] * MULTIPLIER * r["contracts"]
+               for r in connection.execute("SELECT * FROM option_spreads WHERE user_id = ?", (user_id,)))
+
+
 def short_liability(connection, user_id, stage):
     return sum(total_cents(ASSETS[r["symbol"]].price(stage), r["units"]) for r in
                connection.execute("SELECT symbol, units FROM short_positions WHERE user_id = ?", (user_id,)))
@@ -67,7 +82,8 @@ def short_liability(connection, user_id, stage):
 
 def extra_equity(connection, user_id, stage):
     try:
-        return options_value(connection, user_id, stage) - short_liability(connection, user_id, stage)
+        return (options_value(connection, user_id, stage) + spreads_value(connection, user_id, stage)
+                - short_liability(connection, user_id, stage))
     except sqlite3.OperationalError:  # tables do not exist yet while early migrations backfill baselines
         return 0
 
@@ -89,6 +105,16 @@ def settle_derivatives(connection, user_id, stage):
             post_entry(connection, user_id, payout, "option", f"Expiry {row['underlying']} {row['kind']} {row['strike']}")
         connection.execute("DELETE FROM option_positions WHERE id = ?", (row["id"],))
         notes.append(f"{row['underlying']} {row['kind']} expired " + (f"in the money (+${payout / 100:,.2f})" if payout else "worthless"))
+    for row in connection.execute("SELECT * FROM option_spreads WHERE user_id = ? AND expiry_stage <= ?",
+                                  (user_id, stage)).fetchall():
+        spot = ASSETS[row["underlying"]].price(stage)
+        width = row["high_strike"] - row["low_strike"]
+        inner = spot - row["low_strike"] if row["kind"] == "call" else row["high_strike"] - spot
+        payout = min(width, max(0, inner)) * MULTIPLIER * row["contracts"]
+        if payout:
+            post_entry(connection, user_id, payout, "option", f"Expiry {row['underlying']} {row['kind']} spread")
+        connection.execute("DELETE FROM option_spreads WHERE id = ?", (row["id"],))
+        notes.append(f"{row['underlying']} {row['kind']} spread expired " + (f"(+${payout / 100:,.2f})" if payout else "worthless"))
     for row in connection.execute("SELECT * FROM short_positions WHERE user_id = ?", (user_id,)).fetchall():
         price = ASSETS[row["symbol"]].price(stage)
         if price * 100 >= row["entry_price"] * LIQUIDATE_AT:
@@ -184,7 +210,12 @@ def options():
     for row in connection.execute("SELECT * FROM option_positions WHERE user_id = ? ORDER BY id", (g.user["id"],)):
         bid, _ = quote(ASSETS[row["underlying"]], row["kind"], row["strike"], row["expiry_stage"], stage)
         positions.append({**dict(row), "bid": bid, "value": bid * MULTIPLIER * row["contracts"], "expiry": MARKET_STAGES[row["expiry_stage"]]})
-    return render_template("options.html", asset=asset, chain=chain, positions=positions, assets=optionable(stage),
+    spreads = []
+    for row in connection.execute("SELECT * FROM option_spreads WHERE user_id = ? ORDER BY id", (g.user["id"],)):
+        bid = spread_edges(ASSETS[row["underlying"]], row, stage)[0]
+        spreads.append({**dict(row), "value": bid * MULTIPLIER * row["contracts"], "expiry": MARKET_STAGES[row["expiry_stage"]],
+                        "max_gain": (row["high_strike"] - row["low_strike"]) * MULTIPLIER * row["contracts"]})
+    return render_template("options.html", asset=asset, chain=chain, positions=positions, spreads=spreads, assets=optionable(stage),
                            multiplier=MULTIPLIER, spot=asset.price(stage) if asset else 0, stage=stage)
 
 
@@ -232,6 +263,57 @@ def option_strategy():
         flash(f"Opened a {name} on {asset.symbol}: {qty} x 2 legs for ${total / 100:,.2f}.", "success")
     except ValueError as error:
         flash(str(error) or "Invalid strategy order.", "error")
+    return redirect(url_for("derivs.options", symbol=asset.symbol if asset else None), code=303)
+
+
+@derivs.post("/options/spread")
+def option_spread():
+    """Open or close a vertical debit spread. Risk is capped at the premium paid, so no margin is held back."""
+    if (r := guard()):
+        return r
+    connection, uid, f = get_db(), g.user["id"], request.form
+    asset = ASSETS.get(f.get("underlying", ""))
+    try:
+        kind, action = f.get("kind"), f.get("action", "open")
+        expiry, qty, width = int(f.get("expiry", "0")), int(f.get("contracts", "0")), int(f.get("width", "1"))
+        if asset is None or asset.kind not in VOL or kind not in ("call", "put") or not 1 <= qty <= 100 or width not in (1, 2):
+            raise ValueError("Choose a valid spread and a quantity from 1 to 100.")
+        with connection:
+            connection.execute("BEGIN IMMEDIATE")
+            acct, available = account(connection)
+            stage = acct["stage"]
+            if acct["session_closed"] or not stage < expiry < len(MARKET_STAGES):
+                raise ValueError("That expiry is not available to trade.")
+            if action == "close":
+                row = connection.execute("SELECT * FROM option_spreads WHERE id = ? AND user_id = ?",
+                                         (int(f.get("id", "0")), uid)).fetchone()
+                if not row:
+                    raise ValueError("Spread not found.")
+                proceeds = spread_edges(ASSETS[row["underlying"]], row, stage)[0] * MULTIPLIER * row["contracts"]
+                if proceeds:
+                    post_entry(connection, uid, proceeds, "option", f"Close {row['underlying']} {row['kind']} spread")
+                connection.execute("DELETE FROM option_spreads WHERE id = ?", (row["id"],))
+                flash(f"Closed the spread for ${proceeds / 100:,.2f}.", "success")
+            else:
+                ladder = strikes(asset, stage)
+                mid = len(ladder) // 2
+                lo, hi = (ladder[mid], ladder[min(mid + width, len(ladder) - 1)]) if kind == "call" else (
+                    ladder[max(mid - width, 0)], ladder[mid])
+                if lo >= hi:
+                    raise ValueError("No strikes available for that spread.")
+                row = {"kind": kind, "low_strike": lo, "high_strike": hi, "expiry_stage": expiry}
+                cost = spread_edges(asset, row, stage)[1] * MULTIPLIER * qty
+                if cost > available:
+                    raise ValueError("Your buying power cannot cover that debit.")
+                post_entry(connection, uid, -cost, "option", f"Open {qty} {asset.symbol} {kind} spread {lo}/{hi}")
+                connection.execute(
+                    "INSERT INTO option_spreads (user_id, underlying, kind, low_strike, high_strike, expiry_stage, contracts) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (user_id, underlying, kind, low_strike, high_strike, expiry_stage) "
+                    "DO UPDATE SET contracts = contracts + excluded.contracts", (uid, asset.symbol, kind, lo, hi, expiry, qty))
+                flash(f"Opened {qty} {kind} spread {lo / 100:,.2f}/{hi / 100:,.2f} on {asset.symbol} for ${cost / 100:,.2f}. Max loss is the debit.", "success")
+            snapshot(connection, uid)
+    except ValueError as error:
+        flash(str(error) or "Invalid spread order.", "error")
     return redirect(url_for("derivs.options", symbol=asset.symbol if asset else None), code=303)
 
 
