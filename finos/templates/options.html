@@ -34,6 +34,17 @@
 </section>
 {% else %}<p class="muted">No later session to expire into. Options need at least one more session.</p>{% endfor %}
 {% endif %}
+<section class="terminal spotlight" aria-label="How option payoffs look"><h2>How payoffs look at expiry</h2>
+  <p class="muted lede">Profit on the vertical axis, the share price at expiry on the horizontal axis. The kink is the strike.</p>
+  <div class="payoffs">{% for name, path, note in [
+    ('Long call', 'M4 52H40L76 8', 'Loss limited to the premium. Gains grow as the price rises.'),
+    ('Long put', 'M4 8L40 52H76', 'Loss limited to the premium. Gains grow as the price falls.'),
+    ('Straddle', 'M4 8L40 52L76 8', 'Gains on a big move either way. Loses the premium if the price stays put.'),
+    ('Bull call spread', 'M4 46H26L54 18H76', 'Cheaper than a call, but the gain is capped at the upper strike.'),
+    ('Written call', 'M4 30H40L76 52', 'You keep the premium, but losses grow as the price rises. Collateral is held back.')] %}
+    <figure><svg viewBox="0 0 80 60" role="img" aria-label="{{ name }} payoff"><path class="axis" d="M4 30H76"/><path class="pay" d="{{ path }}"/></svg><figcaption><strong>{{ name }}</strong><span>{{ note }}</span></figcaption></figure>{% endfor %}</div>
+  <ul class="glossary"><li><strong>Strike</strong> The price you can buy (call) or sell (put) at.</li><li><strong>Premium</strong> What an option costs. Bid is what you receive, ask is what you pay.</li><li><strong>Collateral</strong> Cash held back while you owe an option you wrote.</li><li><strong>Cash-settled</strong> At expiry you receive or pay the difference. No shares change hands.</li></ul>
+</section>
 <section class="terminal spotlight" aria-label="Your options"><h2>Your options</h2>
   <div class="table-wrap" tabindex="0" role="region" aria-label="Positions"><table>
     <thead><tr><th scope="col">Contract</th><th scope="col">Expires</th><th scope="col" class="number">Qty</th><th scope="col" class="number">Bid</th><th scope="col" class="number">Value</th><th scope="col">Close</th></tr></thead>

@@ -25,7 +25,7 @@ from .inventory import spot_costs
 from .ledger import journal_cash, net_funding, post_cash, register_ledger_cli
 from .market_series import daily_bars, session_change
 from .advanced import activate_brackets, advanced, extras
-from .derivs import derivs, extra_equity, settle_derivatives
+from .derivs import derivs, extra_equity, risk_summary, settle_derivatives
 from .insights import insights
 from .pro import check_alerts, pro
 from .ipo import allocate_ipos, ipo
@@ -406,6 +406,8 @@ def create_app(config=None):
                     raise ValueError("The practice market moved. Review the new quote and try again.")
                 price = asset.price(wallet["stage"])
                 delayed = app.config["SPOT_SCHEDULED_SETTLEMENT"]
+                if side == "buy" and not request.form.get("confirm") and total_cents(limit_price or price, units) * 4 > wallet["cash"]:
+                    raise ValueError("This order is over 25% of your cash. Tick the large-order confirmation box and submit again.")
                 if limit_price is None:
                     execute_fill(connection, wallet, user_id, order_id, asset, side, units, price, fee_bps, delayed)
                     if side == "buy" and request.form.get("bracket_take") and request.form.get("bracket_stop"):
@@ -432,8 +434,30 @@ def create_app(config=None):
         except ValueError as error:
             flash(str(error), "error")
             return redirect(url_for("ticket", symbol=symbol), code=303)
-        flash(f"{side.capitalize()} filled for {quantity(units)} {symbol} at {money(price)} per unit.", "success")
+        note = ""
+        if side == "sell":
+            gain = connection.execute(
+                "SELECT SUM(m.proceeds - m.cost) FROM spot_lot_matches m JOIN trades t ON t.id = m.sell_id "
+                "WHERE t.user_id = ? AND t.order_id = ?", (user_id, order_id)).fetchone()[0]
+            if gain is not None:
+                note = f" Realized {'gain' if gain >= 0 else 'loss'} on the lots sold: {money(abs(gain))}."
+        flash(f"{side.capitalize()} filled for {quantity(units)} {symbol} at {money(price)} per unit.{note}", "success")
         return redirect(url_for("portfolio"), code=303)
+
+    @app.get("/export/trades.csv")
+    @signed_in
+    def export_trades():
+        import csv, io  # noqa: PLC0415, E401
+        out = io.StringIO()
+        writer = csv.writer(out)
+        writer.writerow(["executed_at_utc", "side", "symbol", "units", "price_usd", "total_usd", "realized_pnl_usd"])
+        for t in db().execute(
+            "SELECT t.*, (SELECT SUM(m.proceeds - m.cost) FROM spot_lot_matches m WHERE m.sell_id = t.id) AS realized "
+            "FROM trades t WHERE t.user_id = ? ORDER BY t.id", (g.user["id"],)):
+            writer.writerow([t["executed_at"], t["side"], t["symbol"], t["units"] / 1000, t["price"] / 100, t["total"] / 100,
+                             "" if t["realized"] is None else t["realized"] / 100])
+        return app.response_class(out.getvalue(), mimetype="text/csv",
+                                  headers={"Content-Disposition": "attachment; filename=finos-trades.csv"})
 
     @app.get("/orders")
     @signed_in
@@ -633,10 +657,12 @@ def create_app(config=None):
         equity = wallet["cash"] + holdings_total + extra_equity(db(), user_id, wallet["stage"])
         basis = STARTING_CASH + net_funding(db(), user_id)
         largest_holding = max(holdings, key=lambda holding: holding[2], default=None)
-        from .derivs import open_positions  # noqa: PLC0415
+        from .derivs import open_positions, short_collateral  # noqa: PLC0415
+        derivative_rows_ = open_positions(db(), user_id, wallet["stage"])
+        extra_collateral = short_collateral(db(), user_id)
         return render_template(
             "portfolio.html", wallet=wallet, holdings=holdings, holdings_total=holdings_total,
-            derivative_rows=open_positions(db(), user_id, wallet["stage"]),
+            derivative_rows=derivative_rows_,
             equity=equity, change=equity - basis, trades=trades, stages=MARKET_STAGES,
             realized=realized, unrealized=unrealized,
             unsettled_cash=unsettled_cash, held_cash=held_cash,
@@ -645,6 +671,7 @@ def create_app(config=None):
                  "close": row["cash"] + row["marked_holdings"]}
                 for index, row in enumerate(history)
             ],
+            risk=risk_summary(holdings, derivative_rows_, equity, wallet, extra_collateral),
             trade_count=trade_count, return_pct=(equity - basis) / basis,
             largest_symbol=largest_holding[0].symbol if largest_holding else None,
             largest_weight=largest_holding[2] / equity if largest_holding else 0,

@@ -9,7 +9,7 @@ class AdvancedTest(unittest.TestCase):
 
     def buy(self, symbol, units):
         r = self.client.get(f"/markets/{symbol}")
-        self.post(f"/markets/{symbol}", side="buy", order_type="market", units=units, stage="0", order_id=self.hidden(r, "order_id"))
+        self.post(f"/markets/{symbol}", side="buy", order_type="market", units=units, stage="0", confirm="1", order_id=self.hidden(r, "order_id"))
 
     def rows(self):
         with self.app.app_context():
@@ -63,7 +63,7 @@ class BracketTest(unittest.TestCase):
     def test_bracket_places_oco_after_crypto_buy(self):
         self.register("brk1")
         r = self.client.get("/markets/BTC")
-        self.post("/markets/BTC", side="buy", order_type="market", units="0.1", stage="0", order_id=self.hidden(r, "order_id"),
+        self.post("/markets/BTC", side="buy", order_type="market", units="0.1", stage="0", confirm="1", order_id=self.hidden(r, "order_id"),
                   bracket_take="75000", bracket_stop="60000")
         with self.app.app_context():
             from finos.db import get_db

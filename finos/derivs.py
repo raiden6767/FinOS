@@ -17,6 +17,7 @@ MULTIPLIER = 100          # shares per option contract
 VOL = {"Stock": 0.35, "ETF": 0.2}
 RATE = 0.04
 SHORT_MARGIN = 150        # percent of short notional held back as collateral
+MARGIN_WARN = 120        # flag a short once the price is this percent of entry
 LIQUIDATE_AT = 140        # auto-cover when the price reaches this percent of entry
 MAX_DEPOSIT = 10_000_000  # $100,000 per deposit
 
@@ -99,6 +100,22 @@ def extra_equity(connection, user_id, stage):
                 - short_liability(connection, user_id, stage) - writes_liability(connection, user_id, stage))
     except sqlite3.OperationalError:  # tables do not exist yet while early migrations backfill baselines
         return 0
+
+
+def risk_summary(holdings, derivative_rows, equity, wallet, collateral):
+    """Exposure by asset class, concentration and collateral for the portfolio risk panel."""
+    classes = {}
+    for asset, _, value, _ in holdings:
+        classes[asset.kind] = classes.get(asset.kind, 0) + value
+    for kind, _, _, value, _, _ in derivative_rows:
+        key = "Shorts (liability)" if kind == "Short" else "Options and spreads"
+        classes[key] = classes.get(key, 0) + value
+    classes["Cash"] = wallet["cash"]
+    top = max(((a.symbol, v) for a, _, v, _ in holdings), key=lambda t: t[1], default=None)
+    weight = top[1] / equity if top and equity > 0 else 0
+    return {"classes": sorted(classes.items(), key=lambda kv: -abs(kv[1])), "equity": equity, "collateral": collateral,
+            "top": top[0] if top else None, "weight": weight, "concentrated": weight > 0.4,
+            "gross": sum(abs(v) for k, v in classes.items() if k != "Cash")}
 
 
 def open_positions(connection, user_id, stage):
@@ -518,8 +535,15 @@ def shorts():
         action, symbol = request.form.get("action"), request.form.get("symbol", "")
         asset = ASSETS.get(symbol)
         try:
+            if action == "toggle":
+                with connection:
+                    connection.execute("UPDATE users SET shorts_enabled = 1 - shorts_enabled WHERE id = ?", (uid,))
+                flash("Short selling turned " + ("off" if g.user["shorts_enabled"] else "on") + " for your account.", "success")
+                return redirect(url_for("derivs.shorts"), code=303)
             if asset is None or action not in ("short", "cover"):
                 raise ValueError("Choose an instrument and an action.")
+            if action == "short" and not g.user["shorts_enabled"]:
+                raise ValueError("Short selling is turned off for your account. Turn it on below to open shorts.")
             if asset.kind == "Fund" and action == "short":
                 raise ValueError("Mutual funds cannot be sold short.")
             units = parse_units(request.form.get("units", "").strip())
@@ -561,7 +585,8 @@ def shorts():
                         release = held["collateral"] * units // held["units"]
                         connection.execute("UPDATE short_positions SET units = units - ?, collateral = collateral - ? WHERE id = ?",
                                            (units, release, held["id"]))
-                    flash(f"Covered {units / 1000:g} {symbol} for ${cost / 100:,.2f}.", "success")
+                    gain = total_cents(held["entry_price"], units) - cost
+                    flash(f"Covered {units / 1000:g} {symbol} for ${cost / 100:,.2f}. Realized {'gain' if gain >= 0 else 'loss'}: ${abs(gain) / 100:,.2f} (sold at ${held['entry_price'] / 100:,.2f}, bought back at ${price / 100:,.2f}).", "success")
                 snapshot(connection, uid)
         except ValueError as error:
             flash(str(error), "error")
@@ -571,8 +596,9 @@ def shorts():
     for r_ in connection.execute("SELECT * FROM short_positions WHERE user_id = ? ORDER BY id", (uid,)):
         price = ASSETS[r_["symbol"]].price(stage)
         rows.append({**dict(r_), "price": price, "pnl": total_cents(r_["entry_price"], r_["units"]) - total_cents(price, r_["units"]),
-                     "stop": r_["entry_price"] * LIQUIDATE_AT // 100})
-    return render_template("shorts.html", rows=rows, assets=[a for a in ASSETS.values() if a.listed(stage) and a.kind != "Fund"], margin=SHORT_MARGIN)
+                     "stop": r_["entry_price"] * LIQUIDATE_AT // 100,
+                     "warn": price * 100 >= r_["entry_price"] * MARGIN_WARN})
+    return render_template("shorts.html", rows=rows, assets=[a for a in ASSETS.values() if a.listed(stage) and a.kind != "Fund"], margin=SHORT_MARGIN, enabled=bool(g.user["shorts_enabled"]))
 
 
 # ---- chart wall ----------------------------------------------------------------------------------------------

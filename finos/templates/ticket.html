@@ -57,6 +57,7 @@
         <div>Buying power after order <output data-after></output></div>
       </div>
       <small>Simulated fee {{ '%.2f%%' | format(fee_bps / 100) }} of order value, rounded to the nearest cent.</small>
+      <label class="check"><input type="checkbox" name="confirm" value="1"> Confirm large order (needed when a buy is over 25% of your cash)</label>
       <button type="submit">Place practice order</button>
     </form>
     {% if sellable and asset.kind != 'Fund' %}

@@ -40,7 +40,7 @@ class FinOSTest(unittest.TestCase):
     def order(self, symbol):
         page = self.client.get(f"/markets/{symbol}")
         self.assertEqual(page.status_code, 200)
-        return {name: self.hidden(page, name) for name in ("order_id", "stage")}
+        return {**{name: self.hidden(page, name) for name in ("order_id", "stage")}, "confirm": "1"}
 
     def rows(self, sql):
         connection = sqlite3.connect(self.path)
@@ -163,7 +163,7 @@ class FinOSTest(unittest.TestCase):
             ticket = client.get("/markets/AAPL")
             data = {key: self.hidden(ticket, key) for key in ("csrf", "stage", "order_id")}
             barrier.wait()
-            return client.post("/markets/AAPL", data={**data, "side": "buy", "units": "40"},
+            return client.post("/markets/AAPL", data={**data, "side": "buy", "units": "40", "confirm": "1"},
                                follow_redirects=True).data
 
         with ThreadPoolExecutor(max_workers=2) as workers:

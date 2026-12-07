@@ -34,6 +34,32 @@ class DerivsTest(unittest.TestCase):
         self.assertEqual(self.q("SELECT COUNT(*) FROM short_positions")[0][0], 0)
         self.clean()
 
+    def test_large_order_needs_confirmation_and_shorts_toggle_csv_risk(self):
+        self.register("dv9")
+        order = base.FinOSTest.order.__get__(self)("AAPL")
+        order.pop("confirm")
+        r = self.post("/markets/AAPL", side="buy", order_type="market", units="40", **order)
+        self.assertIn(b"over 25% of your cash", r.data)
+        self.assertEqual(self.q("SELECT COUNT(*) FROM trades")[0][0], 0)
+        r = self.post("/markets/AAPL", side="buy", order_type="market", units="40", confirm="1", **order)
+        self.assertEqual(self.q("SELECT COUNT(*) FROM trades")[0][0], 1)
+        csv = self.client.get("/export/trades.csv")
+        self.assertEqual(csv.mimetype, "text/csv")
+        self.assertIn(b"AAPL", csv.data)
+        page = self.client.get("/portfolio").data
+        self.assertIn(b"Exposure by asset class", page)
+        self.assertIn(b"Concentrated", page)
+        self.post("/shorts", action="toggle")
+        r = self.post("/shorts", action="short", symbol="UNG", units="1")
+        self.assertIn(b"turned off", r.data)
+        self.assertEqual(self.q("SELECT COUNT(*) FROM short_positions")[0][0], 0)
+        self.post("/shorts", action="toggle")
+        self.post("/shorts", action="short", symbol="UNG", units="1")
+        self.assertEqual(self.q("SELECT COUNT(*) FROM short_positions")[0][0], 1)
+        r = self.post("/shorts", action="cover", symbol="UNG", units="1")
+        self.assertIn(b"Realized", r.data)
+        self.clean()
+
     def test_deposit_withdraw_reconcile(self):
         self.register("dv2")
         self.post("/funding", action="deposit", amount="500.00")
