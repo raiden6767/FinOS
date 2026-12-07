@@ -1,0 +1,138 @@
+import re
+import sqlite3
+import tempfile
+import unittest
+from pathlib import Path
+
+from finos import create_app
+from finos.content import ASSETS
+
+
+class FinOSTest(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.path = Path(directory.name) / "test.sqlite3"
+        self.app = create_app({"TESTING": True, "DATABASE": self.path})
+        self.client = self.app.test_client()
+
+    def hidden(self, response, name):
+        match = re.search(rf'name="{name}" value="([^"]+)"', response.get_data(as_text=True))
+        self.assertIsNotNone(match, name)
+        return match.group(1)
+
+    def post(self, path, **fields):
+        with self.client.session_transaction() as session:
+            fields["csrf"] = session["csrf"]
+        return self.client.post(path, data=fields, follow_redirects=True)
+
+    def register(self, username="learner"):
+        self.assertEqual(self.client.get("/register").status_code, 200)
+        response = self.post("/register", username=username, password="secure-dummy-pass")
+        self.assertIn(b"Place your first trade", response.data)
+        return response
+
+    def order(self, symbol):
+        page = self.client.get(f"/markets/{symbol}")
+        self.assertEqual(page.status_code, 200)
+        return {name: self.hidden(page, name) for name in ("order_id", "stage")}
+
+    def rows(self, sql):
+        connection = sqlite3.connect(self.path)
+        try:
+            return connection.execute(sql).fetchall()
+        finally:
+            connection.close()
+
+    def test_account_auth_and_persistence(self):
+        self.assertTrue(self.client.get("/portfolio").location.endswith("/login"))
+        self.register()
+        self.assertEqual(self.rows("SELECT username, cash FROM users"), [("learner", 1_000_000)])
+        self.assertNotEqual(self.rows("SELECT password_hash FROM users")[0][0], "secure-dummy-pass")
+        self.assertEqual(self.post("/register", username="LEARNER", password="secure-dummy-pass").status_code, 409)
+        self.post("/logout")
+        self.client.get("/login")
+        self.assertEqual(self.post("/login", username="learner", password="wrong").status_code, 401)
+        self.assertIn(b"$10,000.00", self.post("/login", username="learner", password="secure-dummy-pass").data)
+        new_app = create_app({"TESTING": True, "DATABASE": self.path})
+        self.assertEqual(new_app.test_client().get("/").status_code, 200)
+        self.assertEqual(len(self.rows("SELECT id FROM users")), 1)
+
+    def test_asset_filters_and_quote_labels(self):
+        self.register()
+        page = self.client.get("/markets?kind=Crypto&q=bitcoin")
+        self.assertIn(b"Synthetic price", page.data)
+        self.assertIn(b"Bitcoin", page.data)
+        self.assertNotIn(b"Ethereum", page.data)
+        self.assertNotIn(b"Apple", page.data)
+        self.assertEqual(self.client.get("/markets/UNKNOWN").status_code, 404)
+
+    def test_fractional_buy_duplicate_and_sell(self):
+        self.register()
+        fields = self.order("AAPL")
+        buy = self.post("/markets/AAPL", side="buy", units="1.001", **fields)
+        self.assertIn(b"Buy filled", buy.data)
+        self.assertIn(b"already filled", self.post("/markets/AAPL", side="buy", units="1.001", **fields).data)
+        self.assertEqual(self.rows("SELECT units FROM positions"), [(1001,)])
+        self.assertEqual(self.rows("SELECT price, total FROM trades"), [(19000, 19019)])
+        self.assertEqual(self.rows("SELECT cash FROM users"), [(980981,)])
+        sell = self.post("/markets/AAPL", side="sell", units="1.001", **self.order("AAPL"))
+        self.assertIn(b"Sell filled", sell.data)
+        self.assertEqual(self.rows("SELECT units FROM positions"), [])
+        self.assertEqual(self.rows("SELECT cash FROM users"), [(1_000_000,)])
+
+    def test_invalid_orders_leave_wallet_and_ledger_unchanged(self):
+        self.register()
+        self.assertIn(b"cannot cover", self.post("/markets/BTC", side="buy", units="1", **self.order("BTC")).data)
+        self.assertIn(b"only sell units", self.post("/markets/BTC", side="sell", units="1", **self.order("BTC")).data)
+        for invalid in ("0", "-1", "1e1", "0.0001", "99999", "NaN"):
+            page = self.post("/markets/AAPL", side="buy", units=invalid, **self.order("AAPL"))
+            self.assertIn(b"Enter a", page.data)
+        self.assertEqual(self.rows("SELECT cash FROM users"), [(1_000_000,)])
+        self.assertEqual(self.rows("SELECT id FROM trades"), [])
+
+    def test_price_advance_revalues_holdings_and_rejects_stale_quote(self):
+        self.register()
+        self.post("/markets/AAPL", side="buy", units="2", **self.order("AAPL"))
+        stale = self.order("AAPL")
+        self.assertIn(b"Rally", self.post("/portfolio/advance", stage="0").data)
+        self.post("/portfolio/advance", stage="0")
+        self.assertEqual(self.rows("SELECT stage FROM users"), [(1,)])
+        value = 1_000_000 + 2 * (ASSETS["AAPL"].price(1) - ASSETS["AAPL"].price(0))
+        self.assertIn(f"${value / 100:,.2f}".encode(), self.client.get("/portfolio").data)
+        self.assertIn(b"Review the new quote", self.post("/markets/AAPL", side="buy", units="2", **stale).data)
+        self.assertEqual(self.rows("SELECT units FROM positions"), [(2000,)])
+        self.post("/portfolio/advance", stage="1")
+        self.post("/portfolio/advance", stage="2")
+        self.assertEqual(self.post("/portfolio/advance", stage="3").status_code, 400)
+        self.assertEqual(self.rows("SELECT stage FROM users"), [(3,)])
+
+    def test_lesson_progress_and_account_isolation(self):
+        self.register()
+        self.assertIn(b"Try again", self.post("/learn/first-trade", answer="0").data)
+        self.assertIn(b"0 of 3", self.client.get("/learn").data)
+        self.assertIn(b"Lesson completed", self.post("/learn/first-trade", answer="1").data)
+        self.post("/learn/first-trade", answer="1")
+        self.assertIn(b"1 of 3", self.client.get("/learn").data)
+        self.post("/markets/AAPL", side="buy", units="1", **self.order("AAPL"))
+        self.post("/portfolio/advance", stage="0")
+        self.client = self.app.test_client()
+        self.register("another")
+        self.assertIn(b"0 of 3", self.client.get("/learn").data)
+        page = self.client.get("/portfolio")
+        self.assertIn(b"Opening", page.data)
+        self.assertIn(b"$10,000.00", page.data)
+        self.assertNotIn(b"AAPL", page.data)
+
+    def test_csrf_and_security_headers(self):
+        self.register()
+        for invalid in ({}, {"csrf": "wrong"}, {"csrf": "é"}):
+            self.assertEqual(self.client.post("/logout", data=invalid).status_code, 400)
+        page = self.client.get("/portfolio")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("frame-ancestors 'none'", page.headers["Content-Security-Policy"])
+        self.assertEqual(page.headers["Cache-Control"], "no-store")
+
+
+if __name__ == "__main__":
+    unittest.main()
