@@ -713,3 +713,12 @@ html { scrollbar-gutter: stable; overflow-x: clip; }
 .terminal > form.watch-actions { padding: .55rem 1.25rem 0; }
 .order-side label span.is-disabled { opacity: .45; cursor: not-allowed; }
 .sell-hint { color: var(--muted); }
+.crumb-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
+.crumb-row .back { margin: 0; }
+dl.metrics { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 2rem; max-width: 34rem; margin: .75rem 0; }
+dl.metrics dt, dl.metrics dd { margin: 0; padding: .5rem 0; border-bottom: 1px solid var(--line); }
+dl.metrics dt { color: var(--muted); }
+dl.metrics dd { text-align: right; font-family: var(--mono); }
+dl.metrics { border: 0; border-radius: 0; background: none; box-shadow: none; padding: 0; }
+dl.metrics dt { font: 500 .92rem var(--font); letter-spacing: 0; text-transform: none; }
+dl.metrics dd { font-size: 1rem; font-weight: 600; letter-spacing: 0; }
