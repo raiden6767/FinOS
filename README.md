@@ -22,6 +22,18 @@ python3 -m venv .venv
 
 Open http://127.0.0.1:5000 and create an account. SQLite creates `instance/finos.sqlite3` on startup. The database stores users, balances, holdings, fills, lesson progress, and market stages. A fresh installation starts with an empty database.
 
+## Import the sample instrument identities
+
+Stop the local server if you want to take a backup before updating. Copy the SQLite database with SQLite's backup API or close every FinOS process before copying its files. FinOS applies pending schema migrations on startup and preserves existing accounts.
+
+```powershell
+.\.venv\Scripts\python.exe -m flask --app finos import-instruments data/samples/instruments.csv --source-url https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data --retrieved-on 2026-12-07 --permission-note "Manually authored sample of public ticker and issuer identifiers" --dry-run
+```
+
+Remove `--dry-run` to commit the validated batch. The CSV contains three manually authored equity identities and no quotes or financial data. The command works locally with an operator-supplied CSV, records provenance and checksum, and rejects the entire file when validation fails.
+
+See [PRD.md](PRD.md) for the master specification and [IMPLEMENTATION.md](IMPLEMENTATION.md) for verified status.
+
 ## Practice flow
 
 1. Register and open the first lesson.

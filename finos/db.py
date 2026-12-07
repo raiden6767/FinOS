@@ -1,0 +1,53 @@
+"""SQLite connections and forward-only transactional migrations."""
+
+import sqlite3
+from pathlib import Path
+
+from flask import current_app, g
+
+ROOT = Path(__file__).parent
+MIGRATIONS = (
+    (1, ROOT / "schema.sql"),
+    (2, ROOT / "migrations" / "002_catalog.sql"),
+)
+
+
+def get_db():
+    if "db" not in g:
+        connection = sqlite3.connect(current_app.config["DATABASE"], timeout=5)
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA foreign_keys = ON")
+        connection.execute("PRAGMA busy_timeout = 5000")
+        g.db = connection
+    return g.db
+
+
+def close_db(_error):
+    connection = g.pop("db", None)
+    if connection is not None:
+        connection.close()
+
+
+def migrate(connection):
+    connection.execute("PRAGMA journal_mode = WAL")
+    with connection:
+        connection.execute("BEGIN IMMEDIATE")
+        connection.execute(
+            "CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, "
+            "applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"
+        )
+        applied = {row[0] for row in connection.execute("SELECT version FROM schema_migrations")}
+        if applied - {version for version, _ in MIGRATIONS}:
+            raise RuntimeError("This database requires a newer version of FinOS.")
+        for version, path in MIGRATIONS:
+            if version in applied:
+                continue
+            statement = ""
+            for line in path.read_text(encoding="utf-8").splitlines(keepends=True):
+                statement += line
+                if sqlite3.complete_statement(statement):
+                    connection.execute(statement)
+                    statement = ""
+            if statement.strip():
+                raise RuntimeError(f"Migration {version} contains an incomplete statement.")
+            connection.execute("INSERT INTO schema_migrations (version) VALUES (?)", (version,))
