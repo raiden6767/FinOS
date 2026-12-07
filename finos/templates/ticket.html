@@ -3,10 +3,29 @@
 {% block content %}
 <a class="back" href="{{ url_for('markets') }}">← Markets</a>
 <h1>{{ asset.symbol }} <span class="subtle">{{ asset.name }}</span></h1>
-<div class="split">
-  <section class="panel">
+<div class="trade-layout">
+  <section class="terminal quote-panel" aria-labelledby="quote-heading">
+    <header class="terminal-heading"><h2 id="quote-heading">Synthetic price history</h2><span>{{ asset.kind }} · USD</span></header>
+    <div class="quote-value">{{ price | money }}</div>
+    {% if quotes | length > 1 %}
+      <svg class="market-chart" viewBox="0 0 {{ points[-1][0] + 24 }} 120" preserveAspectRatio="none" aria-hidden="true">
+        <path class="chart-grid" d="M0 24H{{ points[-1][0] + 24 }}M0 60H{{ points[-1][0] + 24 }}M0 96H{{ points[-1][0] + 24 }}"/>
+        <polyline points="{% for x, y in points %}{{ x }},{{ y }} {% endfor %}"/>
+      </svg>
+    {% endif %}
+    <dl class="chart-quotes">
+      {% for stage, quote in quotes %}
+        <div><dt>{{ stage }}</dt><dd>{{ quote | money }}</dd></div>
+      {% endfor %}
+    </dl>
+    {% if quotes | length == 1 %}<p class="chart-note">Advance the market in <a href="{{ url_for('portfolio') }}">Portfolio</a> to see more prices.</p>{% endif %}
+  </section>
+  <section class="panel order-ticket">
     <h2>Market order</h2>
-    <p>Your order fills at the displayed synthetic quote if the market stage stays the same.</p>
+    <dl class="ticket-balances">
+      <div><dt>Buying power</dt><dd>{{ g.user.cash | money }}</dd></div>
+      <div><dt>Units held</dt><dd>{{ holding | quantity }}</dd></div>
+    </dl>
     <form method="post" class="stack" data-trade data-price="{{ price }}" data-cash="{{ g.user.cash }}" data-holding="{{ holding }}">
       {{ csrf() }}
       <input type="hidden" name="stage" value="{{ g.user.stage }}">
@@ -22,14 +41,5 @@
       <button type="submit">Place practice order</button>
     </form>
   </section>
-  <aside class="panel">
-    <h2>Before you trade</h2>
-    <dl>
-      <dt>Synthetic quote per unit</dt><dd>{{ price | money }}</dd>
-      <dt>Available cash</dt><dd>{{ g.user.cash | money }}</dd>
-      <dt>Units you own</dt><dd>{{ holding | quantity }}</dd>
-    </dl>
-    <a href="{{ url_for('lesson', slug='position-size') }}">Learn about position size</a>
-  </aside>
 </div>
 {% endblock %}
