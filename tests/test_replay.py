@@ -43,7 +43,7 @@ class ReplayTest(unittest.TestCase):
         self.register(self.client, "replay_student")
 
     def import_bars(self, bars):
-        import_history(get_db(), HEADER + bars, "https://example.com/history", "2020-01-10", "Test fixture", False)
+        import_history(get_db(), HEADER + bars, "https://example.com/history", "2020-01-31", "Test fixture", False)
 
     def post(self, client, path, **fields):
         with client.session_transaction() as session:
@@ -66,6 +66,27 @@ class ReplayTest(unittest.TestCase):
         payload = {"as_of": as_of, "side": side, "units": units, "order_key": key}
         self.assertEqual(self.post(self.client, workspace + "/order", **payload).status_code, 303)
         self.assertEqual(self.post(self.client, workspace + "/order", **payload).status_code, 303)
+
+
+    def test_backtest_report_is_saved_and_owner_scoped(self):
+        with self.app.app_context():
+            self.import_bars("".join(
+                f"TEST,XNYS,equity,2020-01-{day:02},100,140,90,{100 + day},10000\n"
+                for day in range(8, 18)
+            ).encode())
+        self.assertIn(b"Run backtest", self.client.get("/labs/").data)
+        response = self.post(self.client, "/labs/backtests", instrument="1", start="2020-01-02",
+                             end="2020-01-17", fast="2", slow="3")
+        self.assertEqual(response.status_code, 303)
+        report = self.client.get(response.location)
+        self.assertIn(b"Holdout period", report.data)
+        self.assertIn(b"Source import batches 1, 2", report.data)
+        other = self.app.test_client()
+        self.register(other, "other_lab_user")
+        self.assertEqual(other.get(response.location).status_code, 404)
+        with self.app.app_context():
+            connection = get_db()
+            self.assertEqual(connection.execute("SELECT cash FROM users ORDER BY id").fetchall()[0][0], 1_000_000)
 
     def test_next_open_partial_fill_and_future_isolation(self):
         workspace = self.start()

@@ -21,6 +21,7 @@ from .indicators import METRICS, OVERLAYS, calculate
 from .inventory import spot_costs
 from .ledger import journal_cash, post_cash, register_ledger_cli
 from .market_series import daily_bars
+from .labs import labs
 from .replay import replay
 from .settlement import pending_cash, release_due
 from .spot import (
@@ -69,6 +70,7 @@ def create_app(config=None):
     register_history_cli(app)
     register_dividend_cli(app)
     app.register_blueprint(replay)
+    app.register_blueprint(labs)
     app.register_blueprint(watchlist)
     register_ledger_cli(app)
 
