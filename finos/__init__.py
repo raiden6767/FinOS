@@ -21,9 +21,10 @@ from .equity import equity_history, mark_equity
 from .history import cents, register_history_cli
 from .indicators import METRICS, OVERLAYS, calculate
 from .inventory import spot_costs
-from .ledger import journal_cash, post_cash, register_ledger_cli
+from .ledger import journal_cash, net_funding, post_cash, register_ledger_cli
 from .market_series import daily_bars
 from .advanced import advanced, extras
+from .derivs import derivs, extra_equity, settle_derivatives
 from .insights import insights
 from .pro import check_alerts, pro
 from .ipo import allocate_ipos, ipo
@@ -87,6 +88,7 @@ def create_app(config=None):
     app.register_blueprint(insights)
     app.register_blueprint(pro)
     app.register_blueprint(advanced)
+    app.register_blueprint(derivs)
     register_ledger_cli(app)
     register_backup_cli(app)
     register_admin_cli(app)
@@ -604,11 +606,12 @@ def create_app(config=None):
         ]
         holdings_total = sum(value for _, _, value, _ in holdings)
         unrealized = sum(value - cost for _, _, value, cost in holdings)
-        equity = wallet["cash"] + holdings_total
+        equity = wallet["cash"] + holdings_total + extra_equity(db(), user_id, wallet["stage"])
+        basis = STARTING_CASH + net_funding(db(), user_id)
         largest_holding = max(holdings, key=lambda holding: holding[2], default=None)
         return render_template(
             "portfolio.html", wallet=wallet, holdings=holdings, holdings_total=holdings_total,
-            equity=equity, change=equity - STARTING_CASH, trades=trades, stages=MARKET_STAGES,
+            equity=equity, change=equity - basis, trades=trades, stages=MARKET_STAGES,
             realized=realized, unrealized=unrealized,
             unsettled_cash=unsettled_cash, held_cash=held_cash,
             history=history, bars=[
@@ -616,7 +619,7 @@ def create_app(config=None):
                  "close": row["cash"] + row["marked_holdings"]}
                 for index, row in enumerate(history)
             ],
-            trade_count=trade_count, return_pct=(equity - STARTING_CASH) / STARTING_CASH,
+            trade_count=trade_count, return_pct=(equity - basis) / basis,
             largest_symbol=largest_holding[0].symbol if largest_holding else None,
             largest_weight=largest_holding[2] / equity if largest_holding else 0,
         )
@@ -637,10 +640,11 @@ def create_app(config=None):
                 release_due(connection, g.user["id"], int(stage) + 1)
                 listed = allocate_ipos(connection, g.user["id"], int(stage) + 1)
                 triggered = check_alerts(connection, g.user["id"], int(stage) + 1)
+                notes = settle_derivatives(connection, g.user["id"], int(stage) + 1)
                 fills = match_spot_orders(connection, g.user["id"], int(stage) + 1, app.config["SPOT_SCHEDULED_SETTLEMENT"])
                 mark_equity(connection, g.user["id"], "advance")
         if moved:
-            flash(f"The market moved. Resting orders filled: {fills}." + (f" IPO allocations received: {listed}." if listed else "") + (f" Alerts triggered: {', '.join(triggered)}." if triggered else ""), "success")
+            flash(f"The market moved. Resting orders filled: {fills}." + (f" IPO allocations received: {listed}." if listed else "") + (f" Alerts triggered: {', '.join(triggered)}." if triggered else "") + (f" {'; '.join(notes)}." if notes else ""), "success")
         return redirect(url_for("portfolio"), code=303)
 
     @app.post("/portfolio/close-session")

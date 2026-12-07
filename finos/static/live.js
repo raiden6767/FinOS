@@ -33,7 +33,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // Command palette
   if (!document.body.dataset.auth) return;
   const pages = [["Overview", "/overview"], ["Markets", "/markets"], ["Portfolio", "/portfolio"], ["IPO calendar", "/ipo"],
-    ["Alerts", "/alerts"], ["Analytics", "/analytics"], ["Leaderboard", "/leaderboard"], ["Funding", "/funding"],
+    ["Alerts", "/alerts"], ["Options", "/options"], ["Short selling", "/shorts"], ["Analytics", "/analytics"], ["Leaderboard", "/leaderboard"], ["Funding", "/funding"],
     ["Replay", "/replay"], ["Labs", "/labs"]];
   const box = document.createElement("div");
   box.className = "palette";

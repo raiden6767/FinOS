@@ -1,0 +1,306 @@
+"""Funding, listed options (long only, cash-settled) and margin short selling, journaled through the cash ledger."""
+
+import math
+import re
+import sqlite3
+from decimal import Decimal
+
+from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
+
+from .content import ASSETS, MARKET_STAGES
+from .db import get_db
+from .fees import total_cents
+from .ledger import net_funding, post_entry
+
+derivs = Blueprint("derivs", __name__)
+MULTIPLIER = 100          # shares per option contract
+VOL = {"Stock": 0.35, "ETF": 0.2}
+RATE = 0.04
+SHORT_MARGIN = 150        # percent of short notional held back as collateral
+LIQUIDATE_AT = 140        # auto-cover when the price reaches this percent of entry
+MAX_DEPOSIT = 10_000_000  # $100,000 per deposit
+
+
+# ---- pricing -------------------------------------------------------------------------------------------------
+def _cdf(x):
+    return 0.5 * (1 + math.erf(x / math.sqrt(2)))
+
+
+def bs_price(kind, spot, strike, years, vol, rate=RATE):
+    if years <= 0:
+        return max(0.0, spot - strike) if kind == "call" else max(0.0, strike - spot)
+    d1 = (math.log(spot / strike) + (rate + vol * vol / 2) * years) / (vol * math.sqrt(years))
+    d2 = d1 - vol * math.sqrt(years)
+    if kind == "call":
+        return spot * _cdf(d1) - strike * math.exp(-rate * years) * _cdf(d2)
+    return strike * math.exp(-rate * years) * _cdf(-d2) - spot * _cdf(-d1)
+
+
+def quote(asset, kind, strike, expiry, stage):
+    """Bid and ask per share, in cents, with a small spread around the model value."""
+    theo = bs_price(kind, asset.price(stage), strike, (expiry - stage) * 30 / 365, VOL[asset.kind])
+    return max(0, round(theo * 0.98 - 1)), max(2, round(theo * 1.02 + 1))
+
+
+def strikes(asset, stage):
+    spot = asset.price(stage)
+    return sorted({max(asset.tick, round(spot * m / asset.tick) * asset.tick) for m in (.9, .95, 1, 1.05, 1.1)})
+
+
+def optionable(stage):
+    return [a for a in ASSETS.values() if a.kind in VOL and a.listed(stage)]
+
+
+# ---- equity and settlement hooks ----------------------------------------------------------------------------
+def options_value(connection, user_id, stage):
+    total = 0
+    for row in connection.execute("SELECT * FROM option_positions WHERE user_id = ?", (user_id,)):
+        bid, _ = quote(ASSETS[row["underlying"]], row["kind"], row["strike"], row["expiry_stage"], stage)
+        total += bid * MULTIPLIER * row["contracts"]
+    return total
+
+
+def short_liability(connection, user_id, stage):
+    return sum(total_cents(ASSETS[r["symbol"]].price(stage), r["units"]) for r in
+               connection.execute("SELECT symbol, units FROM short_positions WHERE user_id = ?", (user_id,)))
+
+
+def extra_equity(connection, user_id, stage):
+    try:
+        return options_value(connection, user_id, stage) - short_liability(connection, user_id, stage)
+    except sqlite3.OperationalError:  # tables do not exist yet while early migrations backfill baselines
+        return 0
+
+
+def short_collateral(connection, user_id):
+    return connection.execute("SELECT COALESCE(SUM(collateral), 0) FROM short_positions WHERE user_id = ?",
+                              (user_id,)).fetchone()[0]
+
+
+def settle_derivatives(connection, user_id, stage):
+    """Cash-settle expiring options and liquidate shorts that breached maintenance margin."""
+    notes = []
+    for row in connection.execute("SELECT * FROM option_positions WHERE user_id = ? AND expiry_stage <= ?",
+                                  (user_id, stage)).fetchall():
+        spot = ASSETS[row["underlying"]].price(stage)
+        intrinsic = max(0, spot - row["strike"]) if row["kind"] == "call" else max(0, row["strike"] - spot)
+        payout = intrinsic * MULTIPLIER * row["contracts"]
+        if payout:
+            post_entry(connection, user_id, payout, "option", f"Expiry {row['underlying']} {row['kind']} {row['strike']}")
+        connection.execute("DELETE FROM option_positions WHERE id = ?", (row["id"],))
+        notes.append(f"{row['underlying']} {row['kind']} expired " + (f"in the money (+${payout / 100:,.2f})" if payout else "worthless"))
+    for row in connection.execute("SELECT * FROM short_positions WHERE user_id = ?", (user_id,)).fetchall():
+        price = ASSETS[row["symbol"]].price(stage)
+        if price * 100 >= row["entry_price"] * LIQUIDATE_AT:
+            cost = total_cents(price, row["units"])
+            post_entry(connection, user_id, -cost, "short", f"Margin call cover {row['symbol']}")
+            connection.execute("DELETE FROM short_positions WHERE id = ?", (row["id"],))
+            notes.append(f"{row['symbol']} short liquidated by margin call")
+    return notes
+
+
+# ---- helpers -------------------------------------------------------------------------------------------------
+def account(connection):
+    from .spot import available_cash  # noqa: PLC0415
+    row = connection.execute("SELECT cash, stage, session_closed FROM users WHERE id = ?", (g.user["id"],)).fetchone()
+    return row, available_cash(connection, g.user["id"], row["cash"])
+
+
+def snapshot(connection, uid, event="fill"):
+    from .equity import mark_equity  # noqa: PLC0415
+    mark_equity(connection, uid, event)
+
+
+def guard():
+    return redirect(url_for("login")) if g.user is None else None
+
+
+def cents(raw):
+    raw = raw.strip()
+    if not re.fullmatch(r"[0-9]{1,9}(\.[0-9]{1,2})?", raw):
+        raise ValueError("Enter a positive USD amount with up to two decimals.")
+    value = int(Decimal(raw) * 100)
+    if value < 1:
+        raise ValueError("Enter a positive USD amount.")
+    return value
+
+
+# ---- funding -------------------------------------------------------------------------------------------------
+@derivs.route("/funding", methods=["GET", "POST"])
+def funding():
+    if (r := guard()):
+        return r
+    connection, uid = get_db(), g.user["id"]
+    if request.method == "POST":
+        action = request.form.get("action")
+        try:
+            amount = cents(request.form.get("amount", ""))
+            with connection:
+                connection.execute("BEGIN IMMEDIATE")
+                acct, available = account(connection)
+                if action == "deposit":
+                    if amount > MAX_DEPOSIT:
+                        raise ValueError("Deposits are limited to $100,000 at a time.")
+                    post_entry(connection, uid, amount, "transfer", "Deposit")
+                    flash(f"Deposited ${amount / 100:,.2f} of practice cash.", "success")
+                elif action == "withdraw":
+                    if amount > available:
+                        raise ValueError("You can only withdraw cash that is not reserved for orders, IPOs or short margin.")
+                    post_entry(connection, uid, -amount, "transfer", "Withdrawal")
+                    flash(f"Withdrew ${amount / 100:,.2f}.", "success")
+                else:
+                    abort(400)
+                snapshot(connection, uid)
+        except ValueError as error:
+            flash(str(error), "error")
+        return redirect(url_for("derivs.funding"), code=303)
+    acct, available = account(connection)
+    history = connection.execute(
+        "SELECT j.created_at, j.memo, e.amount FROM cash_journals j JOIN cash_entries e ON e.journal_id = j.id "
+        "AND e.account = 'wallet' WHERE j.user_id = ? AND j.kind = 'transfer' ORDER BY j.id DESC LIMIT 20", (uid,)).fetchall()
+    return render_template("funding.html", cash=acct["cash"], available=available, net=net_funding(connection, uid),
+                           history=history, presets=(100000, 500000, 1000000, 5000000))
+
+
+# ---- options -------------------------------------------------------------------------------------------------
+@derivs.get("/options")
+def options():
+    if (r := guard()):
+        return r
+    connection, stage = get_db(), g.user["stage"]
+    symbol = request.args.get("symbol", "")
+    asset = ASSETS.get(symbol)
+    chain = []
+    if asset and asset in optionable(stage):
+        for expiry in range(stage + 1, len(MARKET_STAGES)):
+            rows = []
+            for strike in strikes(asset, stage):
+                c, p = quote(asset, "call", strike, expiry, stage), quote(asset, "put", strike, expiry, stage)
+                rows.append({"strike": strike, "call": c, "put": p})
+            chain.append({"expiry": expiry, "name": MARKET_STAGES[expiry], "rows": rows})
+    else:
+        asset = None
+    positions = []
+    for row in connection.execute("SELECT * FROM option_positions WHERE user_id = ? ORDER BY id", (g.user["id"],)):
+        bid, _ = quote(ASSETS[row["underlying"]], row["kind"], row["strike"], row["expiry_stage"], stage)
+        positions.append({**dict(row), "bid": bid, "value": bid * MULTIPLIER * row["contracts"], "expiry": MARKET_STAGES[row["expiry_stage"]]})
+    return render_template("options.html", asset=asset, chain=chain, positions=positions, assets=optionable(stage),
+                           multiplier=MULTIPLIER, spot=asset.price(stage) if asset else 0, stage=stage)
+
+
+@derivs.post("/options/trade")
+def option_trade():
+    if (r := guard()):
+        return r
+    connection, uid = get_db(), g.user["id"]
+    f = request.form
+    asset = ASSETS.get(f.get("underlying", ""))
+    try:
+        kind, action = f.get("kind"), f.get("action")
+        strike, expiry = int(f.get("strike", "0")), int(f.get("expiry", "0"))
+        qty = int(f.get("contracts", "0"))
+        if (asset is None or asset.kind not in VOL or kind not in ("call", "put") or action not in ("buy", "sell")
+                or not 1 <= qty <= 100):
+            raise ValueError("Choose a valid contract and a quantity from 1 to 100.")
+        with connection:
+            connection.execute("BEGIN IMMEDIATE")
+            acct, available = account(connection)
+            stage = acct["stage"]
+            if acct["session_closed"] or not stage < expiry < len(MARKET_STAGES) or strike not in strikes(asset, stage) and action == "buy":
+                raise ValueError("That contract is not available to trade.")
+            bid, ask = quote(asset, kind, strike, expiry, stage)
+            held = connection.execute(
+                "SELECT id, contracts FROM option_positions WHERE user_id = ? AND underlying = ? AND kind = ? AND strike = ? "
+                "AND expiry_stage = ?", (uid, asset.symbol, kind, strike, expiry)).fetchone()
+            if action == "buy":
+                cost = ask * MULTIPLIER * qty
+                if cost > available:
+                    raise ValueError("Your buying power cannot cover that premium.")
+                post_entry(connection, uid, -cost, "option", f"Buy {qty} {asset.symbol} {kind} {strike}")
+                if held:
+                    connection.execute("UPDATE option_positions SET contracts = contracts + ? WHERE id = ?", (qty, held["id"]))
+                else:
+                    connection.execute("INSERT INTO option_positions (user_id, underlying, kind, strike, expiry_stage, contracts) "
+                                       "VALUES (?, ?, ?, ?, ?, ?)", (uid, asset.symbol, kind, strike, expiry, qty))
+                flash(f"Bought {qty} {asset.symbol} {kind}(s) for ${cost / 100:,.2f}.", "success")
+            else:
+                if not held or held["contracts"] < qty:
+                    raise ValueError("You can only sell contracts you own.")
+                proceeds = bid * MULTIPLIER * qty
+                if proceeds:
+                    post_entry(connection, uid, proceeds, "option", f"Sell {qty} {asset.symbol} {kind} {strike}")
+                if held["contracts"] == qty:
+                    connection.execute("DELETE FROM option_positions WHERE id = ?", (held["id"],))
+                else:
+                    connection.execute("UPDATE option_positions SET contracts = contracts - ? WHERE id = ?", (qty, held["id"]))
+                flash(f"Sold {qty} contract(s) for ${proceeds / 100:,.2f}.", "success")
+            snapshot(connection, uid)
+    except ValueError as error:
+        flash(str(error) or "Invalid option order.", "error")
+    return redirect(url_for("derivs.options", symbol=asset.symbol if asset else None), code=303)
+
+
+# ---- short selling -------------------------------------------------------------------------------------------
+@derivs.route("/shorts", methods=["GET", "POST"])
+def shorts():
+    if (r := guard()):
+        return r
+    from . import parse_units  # noqa: PLC0415
+    connection, uid = get_db(), g.user["id"]
+    if request.method == "POST":
+        action, symbol = request.form.get("action"), request.form.get("symbol", "")
+        asset = ASSETS.get(symbol)
+        try:
+            if asset is None or action not in ("short", "cover"):
+                raise ValueError("Choose an instrument and an action.")
+            units = parse_units(request.form.get("units", "").strip())
+            with connection:
+                connection.execute("BEGIN IMMEDIATE")
+                acct, available = account(connection)
+                stage = acct["stage"]
+                if acct["session_closed"] or not asset.listed(stage):
+                    raise ValueError("That instrument is not available to trade.")
+                price = asset.price(stage)
+                held = connection.execute("SELECT * FROM short_positions WHERE user_id = ? AND symbol = ?", (uid, symbol)).fetchone()
+                if action == "short":
+                    held_long = connection.execute("SELECT units FROM positions WHERE user_id = ? AND symbol = ?", (uid, symbol)).fetchone()
+                    if held_long:
+                        raise ValueError("Sell your long position before shorting the same instrument.")
+                    proceeds = total_cents(price, units)
+                    collateral = proceeds * SHORT_MARGIN // 100
+                    if proceeds == 0 or collateral - proceeds > available:
+                        raise ValueError("Short selling needs cash for 50% initial margin. Try a smaller size.")
+                    post_entry(connection, uid, proceeds, "short", f"Short {symbol}")
+                    if held:
+                        avg = (held["entry_price"] * held["units"] + price * units) // (held["units"] + units)
+                        connection.execute("UPDATE short_positions SET units = units + ?, entry_price = ?, collateral = collateral + ? WHERE id = ?",
+                                           (units, avg, collateral, held["id"]))
+                    else:
+                        connection.execute("INSERT INTO short_positions (user_id, symbol, units, entry_price, collateral) VALUES (?, ?, ?, ?, ?)",
+                                           (uid, symbol, units, price, collateral))
+                    flash(f"Shorted {units / 1000:g} {symbol} at ${price / 100:,.2f}. Auto-cover at ${price * LIQUIDATE_AT / 10000:,.2f}.", "success")
+                else:
+                    if not held or held["units"] < units:
+                        raise ValueError("You can only cover units you are short.")
+                    cost = total_cents(price, units)
+                    if cost > acct["cash"]:
+                        raise ValueError("Not enough cash to cover.")
+                    post_entry(connection, uid, -cost, "short", f"Cover {symbol}")
+                    if held["units"] == units:
+                        connection.execute("DELETE FROM short_positions WHERE id = ?", (held["id"],))
+                    else:
+                        release = held["collateral"] * units // held["units"]
+                        connection.execute("UPDATE short_positions SET units = units - ?, collateral = collateral - ? WHERE id = ?",
+                                           (units, release, held["id"]))
+                    flash(f"Covered {units / 1000:g} {symbol} for ${cost / 100:,.2f}.", "success")
+                snapshot(connection, uid)
+        except ValueError as error:
+            flash(str(error), "error")
+        return redirect(url_for("derivs.shorts"), code=303)
+    stage = g.user["stage"]
+    rows = []
+    for r_ in connection.execute("SELECT * FROM short_positions WHERE user_id = ? ORDER BY id", (uid,)):
+        price = ASSETS[r_["symbol"]].price(stage)
+        rows.append({**dict(r_), "price": price, "pnl": total_cents(r_["entry_price"], r_["units"]) - total_cents(price, r_["units"]),
+                     "stop": r_["entry_price"] * LIQUIDATE_AT // 100})
+    return render_template("shorts.html", rows=rows, assets=[a for a in ASSETS.values() if a.listed(stage)], margin=SHORT_MARGIN)

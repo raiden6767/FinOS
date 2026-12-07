@@ -40,7 +40,7 @@ class FoundationTest(unittest.TestCase):
             self.assertEqual(connection.execute("SELECT cash FROM users").fetchone()[0], 987)
             self.assertEqual([row[0] for row in connection.execute(
                 "SELECT version FROM schema_migrations ORDER BY version",
-            )], list(range(1, 33)))
+            )], list(range(1, 35)))
             baseline = connection.execute("SELECT event, cash, marked_holdings FROM spot_equity_snapshots").fetchone()
             self.assertEqual(tuple(baseline), ("baseline", 987, 0))
             self.assertEqual([row[0] for row in connection.execute(

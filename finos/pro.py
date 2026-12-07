@@ -10,7 +10,9 @@ from flask import Blueprint, abort, flash, g, redirect, render_template, request
 from .content import ASSETS, MARKET_STAGES
 from .db import get_db
 from .equity import equity_history
+from .derivs import extra_equity
 from .fees import total_cents
+from .ledger import net_funding
 
 pro = Blueprint("pro", __name__)
 START = 1_000_000
@@ -117,8 +119,9 @@ def analytics():
         "JOIN cash_entries e ON e.journal_id = j.id AND e.account = 'wallet' LEFT JOIN trades t ON t.id = j.trade_id "
         "WHERE j.user_id = ? AND j.posted = 1 ORDER BY j.id DESC LIMIT 25", (user_id,)).fetchall()
     equity = values[-1] if values else START
+    basis = START + net_funding(connection, user_id)
     return render_template(
-        "analytics.html", line=polyline(values), equity=equity, pnl=equity - START, drawdown=drawdown, sharpe=sharpe,
+        "analytics.html", line=polyline(values), equity=equity, pnl=equity - basis, drawdown=drawdown, sharpe=sharpe,
         allocation=sorted(((k, v, 100 * v / total) for k, v in allocation.items() if v), key=lambda x: -x[1]),
         trades=len(sells), win_rate=(100 * len(wins) / len(sells)) if sells else None,
         best=max(sells, key=lambda r: r["pnl"], default=None), worst=min(sells, key=lambda r: r["pnl"], default=None),
@@ -135,8 +138,9 @@ def leaderboard():
     for user in connection.execute("SELECT id, username, cash, stage FROM users ORDER BY id").fetchall():
         held = sum(total_cents(ASSETS[p["symbol"]].price(user["stage"]), p["units"]) for p in
                    connection.execute("SELECT symbol, units FROM positions WHERE user_id = ?", (user["id"],)))
-        equity = user["cash"] + held
-        rows.append({"id": user["id"], "name": user["username"], "equity": equity, "ret": 100 * (equity - START) / START,
+        equity = user["cash"] + held + extra_equity(connection, user["id"], user["stage"])
+        basis = START + net_funding(connection, user["id"])
+        rows.append({"id": user["id"], "name": user["username"], "equity": equity, "ret": 100 * (equity - basis) / basis,
                      "stage": MARKET_STAGES[user["stage"]]})
     rows.sort(key=lambda r: -r["equity"])
     return render_template("leaderboard.html", rows=rows[:25], me=g.user["id"], total=len(rows))

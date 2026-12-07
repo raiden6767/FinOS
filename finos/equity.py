@@ -5,12 +5,17 @@ from .fees import total_cents
 
 
 def mark_equity(connection, user_id, event):
+    from .derivs import extra_equity  # noqa: PLC0415  (derivs imports db, which imports this module)
     account = connection.execute("SELECT cash, stage FROM users WHERE id = ?", (user_id,)).fetchone()
     holdings = connection.execute("SELECT symbol, units FROM positions WHERE user_id = ?", (user_id,))
     value = sum(total_cents(ASSETS[row["symbol"]].price(account["stage"]), row["units"]) for row in holdings)
+    value += extra_equity(connection, user_id, account["stage"])
+    cash = account["cash"]
+    if value < 0:  # short liabilities exceed holdings: fold the excess into cash so cash + holdings stays true equity
+        cash, value = max(0, cash + value), 0
     connection.execute(
         "INSERT INTO spot_equity_snapshots (user_id, stage, event, cash, marked_holdings) VALUES (?, ?, ?, ?, ?)",
-        (user_id, account["stage"], event, account["cash"], value),
+        (user_id, account["stage"], event, cash, value),
     )
 
 

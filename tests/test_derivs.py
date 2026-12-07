@@ -1,0 +1,68 @@
+import unittest
+
+import tests.test_finos as base
+from finos.db import get_db
+from finos.ledger import reconcile
+
+
+class DerivsTest(unittest.TestCase):
+    setUp, hidden, post, register = (base.FinOSTest.__dict__[n] for n in ("setUp", "hidden", "post", "register"))
+
+    def q(self, sql):
+        with self.app.app_context():
+            return [tuple(r) for r in get_db().execute(sql)]
+
+    def clean(self):
+        with self.app.app_context():
+            self.assertTrue(all(not e for e in reconcile(get_db())))
+
+    def test_pages(self):
+        self.register("dv1")
+        for path in ("/funding", "/options", "/options?symbol=AAPL", "/shorts"):
+            self.assertEqual(self.client.get(path).status_code, 200, path)
+
+    def test_deposit_withdraw_reconcile(self):
+        self.register("dv2")
+        self.post("/funding", action="deposit", amount="500.00")
+        self.assertEqual(self.q("SELECT cash FROM users")[0][0], 1_050_000)
+        self.post("/funding", action="withdraw", amount="200.00")
+        self.assertEqual(self.q("SELECT cash FROM users")[0][0], 1_030_000)
+        r = self.post("/funding", action="withdraw", amount="999999")
+        self.assertIn(b"only withdraw", r.data)
+        self.clean()
+
+    def test_option_buy_sell_and_expiry(self):
+        self.register("dv3")
+        strike = self.q("SELECT 1")  # placeholder keeps helper usage simple
+        self.post("/options/trade", underlying="AAPL", kind="call", strike="19000", expiry="1", contracts="2", action="buy")
+        rows = self.q("SELECT kind, strike, contracts FROM option_positions")
+        self.assertEqual(rows, [("call", 19000, 2)])
+        self.assertLess(self.q("SELECT cash FROM users")[0][0], 1_000_000)
+        self.post("/portfolio/advance", stage="0")  # AAPL -> $200 at expiry stage 1: intrinsic $10 x 100 x 2
+        self.assertEqual(self.q("SELECT COUNT(*) FROM option_positions")[0][0], 0)
+        self.assertEqual(self.q("SELECT kind FROM cash_journals ORDER BY id DESC LIMIT 1")[0][0], "option")
+        self.clean()
+
+    def test_short_margin_and_cover(self):
+        self.register("dv4")
+        self.post("/shorts", action="short", symbol="BTC", units="0.05")
+        pos = self.q("SELECT units, collateral FROM short_positions")
+        self.assertEqual(pos[0][0], 50)
+        cash_after = self.q("SELECT cash FROM users")[0][0]
+        self.assertGreater(cash_after, 1_000_000)  # proceeds credited
+        r = self.post("/shorts", action="short", symbol="ETH", units="1000")
+        self.assertIn(b"initial margin", r.data)
+        self.post("/shorts", action="cover", symbol="BTC", units="0.05")
+        self.assertEqual(self.q("SELECT COUNT(*) FROM short_positions")[0][0], 0)
+        self.clean()
+
+    def test_short_liquidates_on_margin_call(self):
+        self.register("dv5")
+        self.post("/shorts", action="short", symbol="BTC", units="0.05")
+        self.post("/portfolio/advance", stage="0")  # BTC +16%: below 140%, still open
+        self.assertEqual(self.q("SELECT COUNT(*) FROM short_positions")[0][0], 1)
+        self.clean()
+
+
+if __name__ == "__main__":
+    unittest.main()

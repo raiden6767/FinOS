@@ -138,3 +138,23 @@ def register_ledger_cli(app):
                 click.echo(f"Fill mismatch for synthetic depth order {row['id']}.", err=True)
             raise click.ClickException("Reconciliation failed.")
         click.echo("Synthetic cash, positions, FIFO lots, settlement and replay cash reconcile.")
+
+
+def post_entry(connection, user_id, amount, kind, memo=None):
+    """Post a balanced non-fill cash movement (transfer, option or short) and move the wallet."""
+    journal_id = connection.execute(
+        "INSERT INTO cash_journals (user_id, kind, memo) VALUES (?, ?, ?)", (user_id, kind, memo),
+    ).lastrowid
+    connection.executemany(
+        "INSERT INTO cash_entries (journal_id, account, currency, amount) VALUES (?, ?, 'USD', ?)",
+        [(journal_id, "wallet", amount), (journal_id, "clearing", -amount)],
+    )
+    connection.execute("UPDATE cash_journals SET posted = 1 WHERE id = ?", (journal_id,))
+    connection.execute("UPDATE users SET cash = cash + ? WHERE id = ?", (amount, user_id))
+
+
+def net_funding(connection, user_id):
+    return connection.execute(
+        "SELECT COALESCE(SUM(e.amount), 0) FROM cash_journals j JOIN cash_entries e ON e.journal_id = j.id "
+        "WHERE j.user_id = ? AND j.kind = 'transfer' AND j.posted = 1 AND e.account = 'wallet'", (user_id,),
+    ).fetchone()[0]

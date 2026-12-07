@@ -15,7 +15,8 @@ def wallet(connection, user_id):
 
 
 def reserved_cash(connection, user_id, except_order=None):
-    return connection.execute(
+    from .derivs import short_collateral  # noqa: PLC0415
+    return short_collateral(connection, user_id) + connection.execute(
         "SELECT COALESCE(SUM(reserved_cash), 0) FROM spot_limits WHERE user_id = ? AND status = 'open' "
         "AND (? IS NULL OR id != ?)", (user_id, except_order, except_order),
     ).fetchone()[0] + connection.execute(

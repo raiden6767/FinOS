@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block title %}Funding · FinOS{% endblock %}
+{% block content %}
+<div class="section-heading"><div><h1>Funding</h1><p>Add or remove practice cash. Funding is excluded from your return, so deposits do not look like profit.</p></div></div>
+<div class="overview-grid">
+  <section class="terminal spotlight" aria-label="Balances"><h2>Balances</h2>
+    <div class="sector"><span>Cash</span><strong class="number">{{ cash | money }}</strong></div>
+    <div class="sector"><span>Available to trade or withdraw</span><strong class="number">{{ available | money }}</strong></div>
+    <div class="sector"><span>Net funding</span><strong class="number">{{ net | money }}</strong></div>
+  </section>
+  <section class="terminal spotlight" aria-label="Deposit"><h2>Deposit</h2>
+    <form method="post" class="stack">{{ csrf() }}<input type="hidden" name="action" value="deposit">
+      <label>Amount (USD)<input name="amount" inputmode="decimal" required placeholder="e.g. 5000.00"></label>
+      <button type="submit">Deposit</button>
+    </form>
+    <div class="quick">{% for p in presets %}<form method="post">{{ csrf() }}<input type="hidden" name="action" value="deposit"><input type="hidden" name="amount" value="{{ p // 100 }}"><button class="secondary" type="submit">+{{ p | money }}</button></form>{% endfor %}</div>
+  </section>
+  <section class="terminal spotlight" aria-label="Withdraw"><h2>Withdraw</h2>
+    <form method="post" class="stack">{{ csrf() }}<input type="hidden" name="action" value="withdraw">
+      <label>Amount (USD)<input name="amount" inputmode="decimal" required placeholder="e.g. 1000.00"></label>
+      <button class="secondary" type="submit">Withdraw</button>
+    </form>
+  </section>
+  <section class="terminal spotlight wide" aria-label="Transfers"><h2>Transfers</h2>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Transfers"><table>
+      <thead><tr><th scope="col">Date</th><th scope="col">Type</th><th scope="col" class="number">Amount</th></tr></thead>
+      <tbody>{% for h in history %}<tr><td>{{ h.created_at }}</td><td>{{ h.memo }}</td><td class="number">{{ h.amount | money }}</td></tr>{% else %}<tr><td colspan="3">No transfers yet.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+</div>
+{% endblock %}
