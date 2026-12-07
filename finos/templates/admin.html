@@ -36,6 +36,25 @@
   </form>
 </section>
 <section class="panel">
+  <h2>Historical price batches</h2>
+  {% if batches %}
+  <ul>{% for batch in batches %}
+    <li>Batch {{ batch.id }} · {{ batch.row_count }} bars · retrieved {{ batch.retrieved_on }}
+      <a href="{{ url_for('admin.rollback_history', batch_id=batch.id) }}">Review rollback</a>
+    </li>
+  {% endfor %}</ul>
+  {% else %}<p>No active historical batches.</p>{% endif %}
+  {% if archived %}
+  <details>
+    <summary>Rolled-back batch metadata</summary>
+    <ul>{% for batch in archived %}
+      <li>Batch {{ batch.id }} · {{ batch.row_count }} bars · rolled back {{ batch.archived_at }} UTC<br>
+      <small>SHA-256 {{ batch.sha256 }}</small></li>
+    {% endfor %}</ul>
+  </details>
+  {% endif %}
+</section>
+<section class="panel">
   <h2>Recent administrative activity</h2>
   {% if events %}
   <div class="table-wrap" role="region" aria-label="Recent administrative activity" tabindex="0">

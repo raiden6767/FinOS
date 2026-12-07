@@ -72,8 +72,10 @@ def import_history(connection, data, source_url, retrieved_on, permission_note, 
         if dry_run:
             return f"Validated {len(bars)} historical bars. SHA-256: {checksum}"
         batch_id = connection.execute(
-            "INSERT INTO historical_batches (source_url, permission_note, retrieved_on, sha256, row_count) "
-            "VALUES (?, ?, ?, ?, ?)", (source_url, permission_note, retrieved_on, checksum, len(bars)),
+            "INSERT INTO historical_batches (id, source_url, permission_note, retrieved_on, sha256, row_count) "
+            "SELECT MAX(COALESCE((SELECT MAX(id) FROM historical_batches), 0), "
+            "COALESCE((SELECT MAX(id) FROM historical_batch_archive), 0)) + 1, ?, ?, ?, ?, ?",
+            (source_url, permission_note, retrieved_on, checksum, len(bars)),
         ).lastrowid
         connection.executemany(
             "INSERT INTO historical_daily_bars VALUES (?, ?, ?, ?, ?, ?, ?, ?)",

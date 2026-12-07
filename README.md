@@ -292,3 +292,11 @@ original file bytes. Committed CLI imports appear in the Admin audit
 log under Local CLI. Dry runs and duplicate imports leave the audit log
 unchanged. Confirm that historical prices are unadjusted before importing
 matching cash dividends.
+
+In **Admin → Historical price batches**, open **Review rollback** to
+remove a batch’s price rows. FinOS blocks removal when a replay
+workspace or checkpoint depends on the batch. For an eligible batch,
+the audit log and archived source metadata retain the original batch
+identity. Saved backtest reports remain readable, and reimporting a
+removed file creates a new batch ID. This workflow applies to daily
+price imports.

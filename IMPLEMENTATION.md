@@ -97,7 +97,8 @@
 - [x] Show spot practice session equity and unsettled proceeds, and estimate hypothetical tax from FIFO gains with configurable rates, holding periods, and sale dates. §7 (spot session and tax exercise slice)
 - [x] Restrict the Admin dashboard to local administrator roles. Preview and import identity, daily OHLCV, and dividend CSVs with signed preview binding, coverage, and immutable audit entries for dashboard imports and role changes. §§4, 12 (admin import slice)
 - [x] Accept strict JSON alongside CSV for identity, daily OHLCV and dividend datasets, retain original file digests and audit successful CLI imports. §§4, 12 (formats and audit slice)
-- [ ] Add settings, import rollback, admin health, and curriculum/scenario editors. §§4, 7, 10, 12
+- [x] Roll back unpinned daily historical price batches with one transaction, archived provenance and an audit entry. Preserve replay dependencies and assign a new ID if a dataset is reimported. §4 (historical rollback slice)
+- [ ] Add settings, identity/dividend rollback, admin health, and curriculum/scenario editors. §§4, 7, 10, 12
 - [ ] Explicit opt-in final review, evidence validation, deterministic fallback and deletion. AC-20, AC-21
 - [x] Throttle sign-in before password hashing using atomic, expiring client and account budgets. Verify concurrent requests, expiry and restart behavior. §12
 - [x] Create and restore verified SQLite copies with the online backup API. Test recovery of committed WAL data, sign-in, ledger reconciliation and preservation of existing files. §12 (backup and restore slice)
@@ -114,4 +115,4 @@
 - Sample catalog includes three equity identities, with zero imported historical price records. The separate seven-instrument synthetic trading fixture remains the executable universe.
 - Historical datasets, broad market coverage and redistribution permissions remain open. No live feeds, brokerage connection or custody are in scope.
 - The inherited wallet starts at USD 10,000. The proposed INR default, broader asset coverage and AI provider remain open.
-- The local CSV tools support instrument identities and daily USD equity/ETF bars. Adjustment-aware replay and import rollback UI remain open. Importing an identity does not make it tradable. Historical tests use isolated fixtures, and the repo bundles no historical price dataset.
+- The local CSV tools support instrument identities and daily USD equity/ETF bars. Adjustment-aware replay and rollback of identity/dividend imports remain open. Importing an identity does not make it tradable. Historical tests use isolated fixtures, and the repo bundles no historical price dataset.
