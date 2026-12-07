@@ -20,10 +20,11 @@
 - [x] Render a device-scaled Canvas line chart with an accessible OHLC table, a simulated date, deterministic data and tests that verify no future scenario bar is included. AC-04, AC-05 (synthetic slice)
 - [x] Add immutable balanced USD cash journals for account opening and fills, backfill existing accounts, and reconcile current cash. AC-08, AC-16 (cash slice)
 - [x] Verify concurrent orders cannot double-spend and provide local reconciliation of posted cash and net fill quantities. AC-08, AC-16 (current spot model)
+- [x] Validate and store local 1D USD equity/ETF OHLCV with immutable import keys, strict price precision, repeat import detection and batch provenance. AC-04, AC-05 (ingestion only)
 - [ ] Add securities lot accounting, fees, settlement and historical replay. AC-04, AC-06, AC-08, AC-12, AC-16
 - [x] Require an actual account buy fill as well as a passed quiz for the first guided lesson. AC-17 (first trade)
 - **P1 remains open.** Seven synthetic instruments, basic spot orders, the cash subledger, and the verified first trade are usable. Workspace isolation across multiple scenarios, historical replay, and the full ledger are outstanding.
-- **P1 verification:** 12 tests, JavaScript syntax checks, sample import, and database reconciliation.
+- **P1 verification:** 13 tests, JavaScript syntax checks, sample import, database reconciliation, and screenshots of the rendered trade ticket at 360, 768, 1024 and 1440 px. Full keyboard and assistive-technology checks remain open.
 
 ## P2 — execution and market tools
 
@@ -69,4 +70,4 @@
 - Sample catalog includes three equity identities, with zero imported historical price records. The separate seven-instrument synthetic trading fixture remains the executable universe.
 - Historical datasets, broad market coverage and redistribution permissions remain open. No live feeds, brokerage connection or custody are in scope.
 - The inherited wallet starts at USD 10,000. The proposed INR default, broader asset coverage and AI provider remain open.
-- The P0 CSV tool supports local identity files. JSON, OHLC validation, import rollback UI and historical data are future slices. Importing an identity does not make it tradable.
+- The local CSV tools support instrument identities and daily USD equity/ETF bars. JSON, adjustment-aware replay and import rollback UI remain open. Importing an identity does not make it tradable. Historical tests use isolated fixtures, and the repo bundles no historical price dataset.

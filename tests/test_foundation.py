@@ -38,7 +38,7 @@ class FoundationTest(unittest.TestCase):
             self.assertEqual(connection.execute("SELECT cash FROM users").fetchone()[0], 987)
             self.assertEqual([row[0] for row in connection.execute(
                 "SELECT version FROM schema_migrations ORDER BY version",
-            )], [1, 2, 3])
+            )], [1, 2, 3, 4])
             self.assertEqual([row[0] for row in connection.execute(
                 "SELECT amount FROM cash_entries WHERE account = 'wallet' ORDER BY journal_id",
             )], [19987, -19000])
@@ -96,3 +96,35 @@ class FoundationTest(unittest.TestCase):
             for bar in recovery:
                 self.assertLessEqual(bar["low"], min(bar["open"], bar["close"]))
                 self.assertGreaterEqual(bar["high"], max(bar["open"], bar["close"]))
+
+    def test_history_import_keeps_provenance_and_rejects_conflicting_batches(self):
+        app = create_app(self.config)
+        catalog = self.path.with_suffix(".csv")
+        catalog.write_text("symbol,name,venue,currency,asset_class\nABC,ABC Corporation,XNYS,USD,equity\n",
+                           encoding="utf-8")
+        self.assertEqual(self.import_file(app, catalog).exit_code, 0)
+        history = self.path.with_suffix(".bars.csv")
+        header = "symbol,venue,asset_class,date,open,high,low,close,volume\n"
+        first = "ABC,XNYS,equity,2019-12-30,10.01,10.56,9.50,10.34,500\n"
+        second = "ABC,XNYS,equity,2019-12-31,10.34,11.00,10.10,10.92,700\n"
+
+        def run(*extra):
+            return app.test_cli_runner().invoke(args=[
+                "import-history", str(history), "--source-url", "https://example.com/history",
+                "--retrieved-on", "2020-01-01", "--permission-note", "Test data", *extra,
+            ])
+
+        history.write_text(header + first, encoding="utf-8")
+        self.assertIn("Validated 1", run("--dry-run").output)
+        with app.app_context():
+            self.assertEqual(get_db().execute("SELECT COUNT(*) FROM historical_daily_bars").fetchone()[0], 0)
+        self.assertIn("Imported 1", run().output)
+        self.assertIn("Already imported 1", run().output)
+        history.write_text(header + second + first, encoding="utf-8")
+        self.assertNotEqual(run().exit_code, 0)
+        history.write_text(header + second.replace("11.00", "10.11"), encoding="utf-8")
+        self.assertNotEqual(run().exit_code, 0)
+        with app.app_context():
+            self.assertEqual(get_db().execute("SELECT COUNT(*) FROM historical_batches").fetchone()[0], 1)
+            bar = get_db().execute("SELECT close_cents, volume FROM historical_daily_bars").fetchone()
+            self.assertEqual(tuple(bar), (1034, 500))
