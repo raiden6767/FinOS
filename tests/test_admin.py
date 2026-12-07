@@ -125,3 +125,57 @@ class AdminTest(unittest.TestCase):
         for invalid in (b'{"symbol":"TEST"}', b'[{"symbol":"TEST","symbol":"DUP"}]',
                         b'[{"symbol":true,"name":"Test","venue":"XNYS","currency":"USD","asset_class":"equity"}]'):
             self.assertEqual(self.upload("identities", invalid, filename="invalid.json").status_code, 422)
+
+    def import_sample(self, kind, data):
+        preview = self.upload(kind, data)
+        self.assertEqual(preview.status_code, 200)
+        self.assertEqual(self.upload(kind, data, "commit", self.token(preview)).status_code, 303)
+
+    def submit_rollback(self, batch_id, confirm="rollback", include_csrf=True):
+        with self.client.session_transaction() as session:
+            token = session["csrf"] if include_csrf else ""
+        return self.client.post(f"/admin/history/{batch_id}/rollback", data=dict(confirm=confirm, csrf=token))
+
+    def test_roll_back_unpinned_batch_and_reimport_with_new_identifier(self):
+        self.role()
+        self.import_sample("identities", IDENTITIES)
+        self.import_sample("history", HISTORY)
+        review = self.client.get("/admin/history/1/rollback")
+        self.assertEqual(review.status_code, 200)
+        self.assertIn(b"Roll back this batch", review.data)
+        self.assertEqual(self.submit_rollback(1, confirm="").status_code, 400)
+        self.assertEqual(self.submit_rollback(1, include_csrf=False).status_code, 400)
+        self.assertEqual(self.submit_rollback(1).status_code, 303)
+        self.assertEqual(self.submit_rollback(1).status_code, 404)
+        self.import_sample("history", HISTORY)
+        with self.app.app_context():
+            connection = get_db()
+            active = connection.execute("SELECT id, sha256 FROM historical_batches").fetchone()
+            archived = connection.execute("SELECT id, sha256 FROM historical_batch_archive").fetchone()
+            self.assertEqual((active["id"], archived["id"]), (2, 1))
+            self.assertEqual(active["sha256"], archived["sha256"])
+            self.assertEqual(connection.execute("SELECT batch_id FROM historical_daily_bars").fetchone()[0], 2)
+            self.assertEqual(connection.execute(
+                "SELECT COUNT(*) FROM admin_audit WHERE action = 'dataset rollback'",
+            ).fetchone()[0], 1)
+        self.assertIn(b"Rolled-back batch metadata", self.client.get("/admin/").data)
+
+    def test_older_history_pinned_by_workspace_cannot_be_removed(self):
+        self.role()
+        self.import_sample("identities", IDENTITIES)
+        self.import_sample("history", HISTORY)
+        self.import_sample("history", HISTORY.replace(b"2020-01-02", b"2020-01-03"))
+        with self.client.session_transaction() as session:
+            csrf = session["csrf"]
+        response = self.client.post("/replay", data=dict(instrument_id="1", csrf=csrf))
+        self.assertEqual(response.status_code, 303)
+        for batch in (1, 2):
+            review = self.client.get(f"/admin/history/{batch}/rollback")
+            self.assertIn(b"rollback is unavailable", review.data)
+            self.assertEqual(self.submit_rollback(batch).status_code, 409)
+        with self.app.app_context():
+            connection = get_db()
+            self.assertEqual(connection.execute("SELECT COUNT(*) FROM historical_daily_bars").fetchone()[0], 2)
+            self.assertEqual(connection.execute("SELECT COUNT(*) FROM historical_batch_archive").fetchone()[0], 0)
+        self.role("--revoke")
+        self.assertEqual(self.submit_rollback(1).status_code, 403)
