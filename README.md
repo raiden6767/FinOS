@@ -135,3 +135,15 @@ with constant parameters and a continuous dividend yield. Greeks are
 unavailable at expiry or zero volatility. The implied-volatility solver
 requires a premium strictly inside model bounds and caps volatility at
 500% per year. [Option pricing and Greeks](https://formal-applied-math.github.io/formal-mathfin/m/MathFin.Models.BlackScholes.DividendsGreeks.html)
+
+### Seeded Monte Carlo
+
+In **Labs**, open **Run a Monte Carlo simulation** to compare 100–1,000
+paths over 1–120 months. Enter a starting USD balance, annual expected
+return, annual volatility and seed. The model compounds independent
+lognormal monthly returns with constant parameters. The report charts
+the median and 10th–90th percentile band and counts paths that finish
+with less than their starting balance. Repeat the inputs and seed in the
+same runtime to reproduce a run. Saved inputs and results are private to
+the signed-in account. The model excludes flows, costs and taxes and
+illustrates assumptions rather than predicting market returns.

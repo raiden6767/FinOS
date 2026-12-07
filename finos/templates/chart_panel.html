@@ -1,11 +1,11 @@
-<div class="chart-shell" data-chart>
+<div class="chart-shell" data-chart{% if percentile_chart %} data-percentile-chart{% endif %}>
   <div class="chart-toolbar" hidden>
     <label>Chart <select data-chart-mode>
-      <option value="line">Line</option><option value="area">Area</option>
+      <option value="line">{{ 'Percentile band' if percentile_chart else 'Line' }}</option>{% if not percentile_chart %}<option value="area">Area</option>{% endif %}
       {% if not equity_chart %}<option value="candles">Candles</option><option value="ohlc">OHLC</option>{% endif %}
     </select></label>
     <label>Range <select data-chart-range>
-      <option value="0">{{ 'All snapshots' if equity_chart else 'All bars' }}</option><option value="20">Last 20</option><option value="10">Last 10</option>
+      <option value="0">{{ 'All months' if percentile_chart else 'All snapshots' if equity_chart else 'All bars' }}</option><option value="20">Last 20</option><option value="10">Last 10</option>
     </select></label>
     {% if indicator_overlays %}<label>Overlay <select data-chart-overlay>
       <option value="">None</option>
@@ -14,7 +14,7 @@
   </div>
   <canvas class="market-chart" data-series="{{ bars | tojson | forceescape }}" role="img"
           tabindex="0" aria-label="{{ chart_label }}" aria-describedby="chart-instructions"></canvas>
-  <p class="chart-instructions" id="chart-instructions">Point to a {{ 'snapshot' if equity_chart else 'bar' }} or focus the chart and use the arrow keys to inspect it.</p>
+  <p class="chart-instructions" id="chart-instructions">Point to a {{ 'month' if percentile_chart else 'snapshot' if equity_chart else 'bar' }} or focus the chart and use the arrow keys to inspect it.</p>
   <output class="chart-readout" data-chart-readout aria-live="polite"></output>
 </div>
 <script defer src="{{ url_for('static', filename='chart.js') }}"></script>

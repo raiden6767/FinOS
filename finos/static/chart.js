@@ -1,6 +1,7 @@
 const chart = document.querySelector("[data-chart]");
 
 if (chart) {
+  const percentileChart = chart.hasAttribute("data-percentile-chart");
   const canvas = chart.querySelector("canvas");
   const toolbar = chart.querySelector(".chart-toolbar");
   const mode = chart.querySelector("[data-chart-mode]");
@@ -37,8 +38,8 @@ if (chart) {
     const top = 16, left = 12, bottom = height - 32;
     const overlays = overlayFields();
     const overlayValues = bars.flatMap(bar => overlays.map(key => bar.indicators[key])).filter(value => value !== null);
-    const high = Math.max(...bars.map(bar => detailed ? bar.high : bar.close), ...overlayValues);
-    const low = Math.min(...bars.map(bar => detailed ? bar.low : bar.close), ...overlayValues);
+    const high = Math.max(...bars.map(bar => detailed || percentileChart ? bar.high : bar.close), ...overlayValues);
+    const low = Math.min(...bars.map(bar => detailed || percentileChart ? bar.low : bar.close), ...overlayValues);
     const padding = Math.max((high - low) * .12, 1);
     context.font = "12px system-ui";
     const labelWidth = Math.max(context.measureText(format(high + padding)).width,
@@ -93,6 +94,17 @@ if (chart) {
           if (index === 0) context.moveTo(x(index), y(bar.close));
           else context.lineTo(x(index), y(bar.close));
         });
+      }
+      if (percentileChart && bars.length > 1) {
+        context.beginPath();
+        context.moveTo(x(0), y(bars[0].high));
+        bars.forEach((bar, index) => context.lineTo(x(index), y(bar.high)));
+        for (let index = bars.length - 1; index >= 0; index--) {
+          context.lineTo(x(index), y(bars[index].low));
+        }
+        context.closePath();
+        context.fillStyle = color("--chart-fill");
+        context.fill();
       }
       if (mode.value === "area" && bars.length > 1) {
         const gradient = context.createLinearGradient(0, top, 0, bottom);
@@ -157,7 +169,9 @@ if (chart) {
     if (selected === next) return;
     selected = next;
     const bar = bars[next];
-    const prices = bar.open === undefined
+    const prices = percentileChart
+      ? [["10th percentile", bar.low], ["Median", bar.close], ["90th percentile", bar.high]]
+      : bar.open === undefined
       ? [["Equity", bar.close]]
       : [["Open", bar.open], ["High", bar.high], ["Low", bar.low], ["Close", bar.close]];
     const labels = { sma: "SMA", ema: "EMA", wma: "WMA", band_low: "Lower band", band_high: "Upper band" };
