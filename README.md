@@ -4,6 +4,8 @@ FinOS is a beginner-friendly paper-trading and financial education app. Each acc
 
 ## Run locally
 
+**Windows:** Install Python 3.10 or newer and double-click `run.cmd`. It creates a local virtual environment and installs Flask on first use. Open http://127.0.0.1:5000 and keep the command window open. From PowerShell, run `.\run.cmd --check` to run the test suite instead of starting the server.
+
 Use Python 3.10 or newer. From the repository directory on Windows (PowerShell):
 
 ```powershell
@@ -36,7 +38,7 @@ For licensed daily USD equity or ETF candles, first import the identities and th
 
 ## Historical replay
 
-Open **Replay**, choose an imported instrument, and start a workspace with its own $10,000 virtual wallet. Every workspace pins the imported batches available at creation. You see bars only up to the current simulated date. Advance one session at a time and queue one market order at a time.
+Open **Replay**, choose an imported instrument, and start a workspace with its own $10,000 virtual wallet. A requested start date selects the first available session on or after that date. Every workspace pins the imported batches available at creation. You see bars only up to the current simulated date. Advance manually or use **Play** and **Pause** with a selectable speed. Playback waits while the tab is hidden and stops at the end of the dataset. You can queue one market order at a time.
 
 The replay model uses the next recorded open and caps each order to 1% of the prior visible session’s volume, rounded down to whole shares. It fills only what available cash or holdings can cover, including a 0.10% simulated fee, and cancels any remainder. Fees appear in the replay order table. Replay cash and holdings derive from workspace fills, so they stay separate from the original synthetic wallet. Multi-instrument replay, corporate actions, and shared ledger settlement are pending.
 

@@ -201,6 +201,9 @@ legend { margin-bottom: .4rem; font-weight: 600; }
 .chart-instructions, .chart-readout { display: block; margin: 0; padding: 0 1rem .5rem; color: var(--muted); font-size: .8rem; }
 .chart-readout { min-height: 2.1rem; font-variant-numeric: tabular-nums; }
 .order-reason { display: block; max-width: 27ch; }
+.replay-controls, .replay-playback { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; }
+.replay-playback label { font-size: .82rem; color: var(--muted); }
+.replay-playback select { min-height: 2.75rem; }
 .quote-panel { box-shadow: 0 24px 56px -46px var(--green); }
 .quote-value { animation: quote-in 360ms ease-out both; }
 .landing-intro { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: clamp(1rem, 4vw, 3rem); align-items: center; margin: 1rem 0 2.5rem; }

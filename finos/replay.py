@@ -2,6 +2,7 @@
 
 import re
 import secrets
+from datetime import date
 
 from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, url_for
 
@@ -42,19 +43,27 @@ def index():
     connection = get_db()
     if request.method == "POST":
         instrument = request.form.get("instrument_id", "")
+        start = request.form.get("start_date", "")
         if not re.fullmatch("[0-9]{1,18}", instrument):
             abort(400, "Choose an instrument with imported daily price data.")
+        if start:
+            try:
+                if date.fromisoformat(start).isoformat() != start:
+                    raise ValueError
+            except ValueError:
+                abort(400, "Enter a valid calendar start date.")
         with connection:
             connection.execute("BEGIN IMMEDIATE")
-            date = connection.execute(
-                "SELECT MIN(trade_date) AS first, MAX(batch_id) AS ceiling FROM historical_daily_bars "
-                "WHERE instrument_id = ?", (int(instrument),),
+            coverage = connection.execute(
+                "SELECT MIN(CASE WHEN trade_date >= ? THEN trade_date END) AS first, "
+                "MAX(batch_id) AS ceiling FROM historical_daily_bars WHERE instrument_id = ?",
+                (start, int(instrument)),
             ).fetchone()
-            if date["first"] is None:
-                abort(400, "This instrument has no imported daily price data.")
+            if coverage["first"] is None:
+                abort(400, "There is no imported session on or after the selected start date.")
             workspace_id = connection.execute(
                 "INSERT INTO replay_workspaces (user_id, instrument_id, as_of, batch_ceiling, starting_cash) "
-                "VALUES (?, ?, ?, ?, ?)", (g.user["id"], int(instrument), date["first"], date["ceiling"], STARTING_CASH),
+                "VALUES (?, ?, ?, ?, ?)", (g.user["id"], int(instrument), coverage["first"], coverage["ceiling"], STARTING_CASH),
             ).lastrowid
         return redirect(url_for(".detail", workspace_id=workspace_id), code=303)
     instruments = connection.execute(

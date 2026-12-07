@@ -10,8 +10,10 @@
       <label>Instrument <select name="instrument_id" required>
         {% for item in instruments %}<option value="{{ item.id }}">{{ item.symbol }} · {{ item.venue }} · {{ item.name }}</option>{% endfor %}
       </select></label>
-      <button type="submit">Start at first session</button>
+      <label>Start date <input type="date" name="start_date"></label>
+      <button type="submit">Create replay</button>
     </form>
+    <p>Leave the date blank to start at the first imported session.</p>
   {% else %}
     <p>No historical prices are installed. Import a sourced daily price CSV using <code>import-history</code> to enable replay.</p>
   {% endif %}
