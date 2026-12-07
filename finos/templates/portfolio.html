@@ -7,6 +7,10 @@
   <div class="stat"><dt class="stat-title">Available cash</dt><dd class="stat-value">{{ wallet.cash | money }}</dd></div>
   <div class="stat"><dt class="stat-title">Holdings value</dt><dd class="stat-value">{{ holdings_total | money }}</dd></div>
 </dl>
+<dl class="pnl-strip" aria-label="Profit and loss">
+  <div><dt>Realized P&amp;L</dt><dd class="{{ 'gain' if realized > 0 else 'loss' if realized < 0 else '' }}">{{ '+' if realized > 0 else '' }}{{ realized | money }}</dd></div>
+  <div><dt>Unrealized P&amp;L</dt><dd class="{{ 'gain' if unrealized > 0 else 'loss' if unrealized < 0 else '' }}">{{ '+' if unrealized > 0 else '' }}{{ unrealized | money }}</dd></div>
+</dl>
 <section class="panel market-progress" aria-labelledby="market-heading">
  <div class="scenario">
   <div>
@@ -47,9 +51,10 @@
   <h2>Holdings</h2>
   {% if holdings %}
   <div class="panel table-wrap" tabindex="0" role="region" aria-label="Holdings">
-    <table><thead><tr><th scope="col">Instrument</th><th scope="col" class="number">Units</th><th scope="col" class="number">Synthetic quote</th><th scope="col" class="number">Market value</th></tr></thead>
-    <tbody>{% for asset, units, value in holdings %}
-      <tr><th scope="row"><a href="{{ url_for('ticket', symbol=asset.symbol) }}">{{ asset.symbol }}</a></th><td class="number">{{ units | quantity }}</td><td class="number">{{ asset.price(wallet.stage) | money }}</td><td class="number">{{ value | money }}</td></tr>
+    <table><thead><tr><th scope="col">Instrument</th><th scope="col" class="number">Units</th><th scope="col" class="number">Synthetic quote</th><th scope="col" class="number">Market value</th><th scope="col" class="number">FIFO basis</th><th scope="col" class="number">Unrealized P&amp;L</th></tr></thead>
+    <tbody>{% for asset, units, value, cost in holdings %}
+      {% set change = value - cost %}
+      <tr><th scope="row"><a href="{{ url_for('ticket', symbol=asset.symbol) }}">{{ asset.symbol }}</a></th><td class="number">{{ units | quantity }}</td><td class="number">{{ asset.price(wallet.stage) | money }}</td><td class="number">{{ value | money }}</td><td class="number">{{ cost | money }}</td><td class="number {{ 'gain' if change > 0 else 'loss' if change < 0 else '' }}">{{ '+' if change > 0 else '' }}{{ change | money }}</td></tr>
     {% endfor %}</tbody></table>
   </div>
   {% else %}<p class="panel">Your holdings will appear here after you buy an instrument.</p>{% endif %}
@@ -58,9 +63,9 @@
   <h2>Recent trades</h2>
   {% if trades %}
   <div class="panel table-wrap" tabindex="0" role="region" aria-label="Recent trades">
-    <table><thead><tr><th scope="col">Date (UTC)</th><th scope="col">Order</th><th scope="col" class="number">Units</th><th scope="col" class="number">Fill price</th><th scope="col" class="number">Total</th></tr></thead>
+    <table><thead><tr><th scope="col">Date (UTC)</th><th scope="col">Order</th><th scope="col" class="number">Units</th><th scope="col" class="number">Fill price</th><th scope="col" class="number">Total</th><th scope="col" class="number">Realized P&amp;L</th></tr></thead>
     <tbody>{% for trade in trades %}
-      <tr><td>{{ trade.executed_at }}</td><th scope="row">{{ trade.side | capitalize }} {{ trade.symbol }}</th><td class="number">{{ trade.units | quantity }}</td><td class="number">{{ trade.price | money }}</td><td class="number">{{ trade.total | money }}</td></tr>
+      <tr><td>{{ trade.executed_at }}</td><th scope="row">{{ trade.side | capitalize }} {{ trade.symbol }}</th><td class="number">{{ trade.units | quantity }}</td><td class="number">{{ trade.price | money }}</td><td class="number">{{ trade.total | money }}</td><td class="number">{% if trade.realized is not none %}{{ '+' if trade.realized > 0 else '' }}{{ trade.realized | money }}{% else %}—{% endif %}</td></tr>
     {% endfor %}</tbody></table>
   </div>
   {% else %}<p class="panel">Your filled orders will appear here.</p>{% endif %}

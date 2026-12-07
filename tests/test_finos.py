@@ -177,6 +177,25 @@ class FinOSTest(unittest.TestCase):
         self.assertEqual(self.rows("SELECT cash FROM users"), [(240000,)])
         self.assertEqual(self.app.test_cli_runner().invoke(args=["reconcile"]).exit_code, 0)
 
+    def test_fifo_sale_spans_lots_and_keeps_remaining_basis(self):
+        self.register()
+        self.post("/markets/AAPL", side="buy", units="1", **self.order("AAPL"))
+        self.post("/portfolio/advance", stage="0")
+        self.post("/markets/AAPL", side="buy", units="1", **self.order("AAPL"))
+        self.post("/portfolio/advance", stage="1")
+        sale = self.post("/markets/AAPL", side="sell", units="1.5", **self.order("AAPL"))
+        self.assertIn(b"Sell filled", sale.data)
+        self.assertIn("−$35.00".encode(), sale.data)
+        self.assertIn("−$15.00".encode(), sale.data)
+        self.assertIn(b"$9,950.00", sale.data)
+        self.assertEqual(self.rows("SELECT units, cost, proceeds FROM spot_lot_matches ORDER BY buy_id"),
+                         [(1000, 19000, 17000), (500, 10000, 8500)])
+        self.assertEqual(self.app.test_cli_runner().invoke(args=["reconcile"]).exit_code, 0)
+        self.post("/markets/AAPL", side="sell", units="0.5", **self.order("AAPL"))
+        self.assertEqual(self.rows("SELECT SUM(cost), SUM(proceeds) FROM spot_lot_matches"), [(39000, 34000)])
+        self.assertEqual(self.rows("SELECT units FROM positions"), [])
+        self.assertEqual(self.app.test_cli_runner().invoke(args=["reconcile"]).exit_code, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

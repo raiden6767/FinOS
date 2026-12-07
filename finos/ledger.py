@@ -44,18 +44,30 @@ def reconcile(connection):
             "LEFT JOIN positions p ON p.user_id = k.user_id AND p.symbol = k.symbol "
             "WHERE COALESCE(n.qty, 0) != COALESCE(p.units, 0)"
         ).fetchall()
-    return cash_errors, position_errors
+        lot_errors = connection.execute(
+            "WITH sales AS (SELECT sell_id, SUM(units) AS units, SUM(proceeds) AS proceeds "
+            "FROM spot_lot_matches GROUP BY sell_id), purchases AS (SELECT buy_id, SUM(units) AS units, "
+            "SUM(cost) AS cost FROM spot_lot_matches GROUP BY buy_id) "
+            "SELECT t.id FROM trades t LEFT JOIN sales s ON s.sell_id = t.id "
+            "LEFT JOIN purchases p ON p.buy_id = t.id "
+            "WHERE (t.side = 'sell' AND (COALESCE(s.units, 0) != t.units OR COALESCE(s.proceeds, 0) != t.total)) "
+            "OR (t.side = 'buy' AND p.buy_id IS NOT NULL "
+            "AND (p.units > t.units OR p.cost != t.total * p.units / t.units))"
+        ).fetchall()
+    return cash_errors, position_errors, lot_errors
 
 
 def register_ledger_cli(app):
     @app.cli.command("reconcile")
     def reconcile_command():
         """Check persisted cash and net filled units."""
-        cash, positions = reconcile(get_db())
-        if cash or positions:
+        cash, positions, lots = reconcile(get_db())
+        if cash or positions or lots:
             for row in cash:
                 click.echo(f"Cash mismatch for account {row['id']}.", err=True)
             for row in positions:
                 click.echo(f"Position mismatch for account {row['user_id']} ({row['symbol']}).", err=True)
+            for row in lots:
+                click.echo(f"Lot allocation mismatch for fill {row['id']}.", err=True)
             raise click.ClickException("Reconciliation failed.")
-        click.echo("Cash and positions reconcile.")
+        click.echo("Cash, positions and FIFO lots reconcile.")
