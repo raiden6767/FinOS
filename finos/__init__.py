@@ -14,6 +14,7 @@ from .catalog import register_cli, search_catalog
 from .content import ASSETS, LESSONS, MARKET_STAGES
 from .db import close_db, get_db as db, migrate
 from .history import register_history_cli
+from .inventory import allocate_sale, spot_costs
 from .ledger import journal_cash, post_cash, register_ledger_cli
 from .market_series import daily_bars
 from .replay import replay
@@ -286,6 +287,8 @@ def create_app(config=None):
                     (user_id, order_id, symbol, side, units, price, total),
                 ).lastrowid
                 post_cash(connection, user_id, -total if side == "buy" else total, trade_id)
+                if side == "sell":
+                    allocate_sale(connection, trade_id, user_id, symbol, units, total)
         except ValueError as error:
             flash(str(error), "error")
             return redirect(url_for("ticket", symbol=symbol), code=303)
@@ -307,22 +310,32 @@ def create_app(config=None):
                 "SELECT symbol, units FROM positions WHERE user_id = ? ORDER BY symbol", (user_id,),
             ).fetchall()
             trades = connection.execute(
-                "SELECT * FROM trades WHERE user_id = ? ORDER BY id DESC LIMIT 20", (user_id,),
+                "SELECT t.*, (SELECT SUM(m.proceeds - m.cost) FROM spot_lot_matches m "
+                "WHERE m.sell_id = t.id) AS realized FROM trades t WHERE t.user_id = ? ORDER BY t.id DESC LIMIT 20",
+                (user_id,),
             ).fetchall()
             trade_count = connection.execute(
                 "SELECT COUNT(*) FROM trades WHERE user_id = ?", (user_id,),
             ).fetchone()[0]
+            costs = spot_costs(connection, user_id)
+            realized = connection.execute(
+                "SELECT COALESCE(SUM(m.proceeds - m.cost), 0) FROM spot_lot_matches m "
+                "JOIN trades t ON t.id = m.sell_id WHERE t.user_id = ?", (user_id,),
+            ).fetchone()[0]
         holdings = [
             (ASSETS[row["symbol"]], row["units"],
-             total_cents(ASSETS[row["symbol"]].price(wallet["stage"]), row["units"]))
+             total_cents(ASSETS[row["symbol"]].price(wallet["stage"]), row["units"]),
+             costs[row["symbol"]])
             for row in positions
         ]
-        holdings_total = sum(value for _, _, value in holdings)
+        holdings_total = sum(value for _, _, value, _ in holdings)
+        unrealized = sum(value - cost for _, _, value, cost in holdings)
         equity = wallet["cash"] + holdings_total
         largest_holding = max(holdings, key=lambda holding: holding[2], default=None)
         return render_template(
             "portfolio.html", wallet=wallet, holdings=holdings, holdings_total=holdings_total,
             equity=equity, change=equity - STARTING_CASH, trades=trades, stages=MARKET_STAGES,
+            realized=realized, unrealized=unrealized,
             trade_count=trade_count, return_pct=(equity - STARTING_CASH) / STARTING_CASH,
             largest_symbol=largest_holding[0].symbol if largest_holding else None,
             largest_weight=largest_holding[2] / equity if largest_holding else 0,

@@ -29,6 +29,8 @@ class FoundationTest(unittest.TestCase):
             legacy.execute("INSERT INTO users (username, password_hash, cash) VALUES ('existing', 'test', 987)")
             legacy.execute("INSERT INTO trades (user_id, order_id, symbol, side, units, price, total) "
                            "VALUES (1, 'old', 'AAPL', 'buy', 1000, 19000, 19000)")
+            legacy.execute("INSERT INTO trades (user_id, order_id, symbol, side, units, price, total) "
+                           "VALUES (1, 'old-sell', 'AAPL', 'sell', 500, 19000, 9500)")
         legacy.close()
         create_app(self.config)
         with create_app(self.config).app_context():
@@ -38,10 +40,14 @@ class FoundationTest(unittest.TestCase):
             self.assertEqual(connection.execute("SELECT cash FROM users").fetchone()[0], 987)
             self.assertEqual([row[0] for row in connection.execute(
                 "SELECT version FROM schema_migrations ORDER BY version",
-            )], [1, 2, 3, 4, 5])
+            )], [1, 2, 3, 4, 5, 6])
             self.assertEqual([row[0] for row in connection.execute(
                 "SELECT amount FROM cash_entries WHERE account = 'wallet' ORDER BY journal_id",
-            )], [19987, -19000])
+            )], [10487, -19000, 9500])
+            match = connection.execute("SELECT buy_id, sell_id, units, cost, proceeds FROM spot_lot_matches").fetchone()
+            self.assertEqual(tuple(match), (1, 2, 500, 9500, 9500))
+            with self.assertRaises(sqlite3.IntegrityError):
+                connection.execute("DELETE FROM spot_lot_matches")
             with self.assertRaises(sqlite3.IntegrityError):
                 connection.execute("UPDATE cash_entries SET amount = 0")
 
