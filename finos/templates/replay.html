@@ -4,9 +4,14 @@
 <a class="back" href="{{ url_for('replay.index') }}">← Historical replay</a>
 <div class="section-heading"><h1>{{ workspace.symbol }} <span class="subtle">{{ workspace.name }} · {{ workspace.venue }}</span></h1>
   {% if has_next %}
-    <form action="{{ url_for('replay.step', workspace_id=workspace.id) }}" method="post">{{ csrf() }}
+    <form class="replay-controls" action="{{ url_for('replay.step', workspace_id=workspace.id) }}" method="post" data-replay-step="{{ workspace.id }}">{{ csrf() }}
       <input type="hidden" name="as_of" value="{{ workspace.as_of }}"><button type="submit">Advance one session</button>
+      <div class="replay-playback" data-playback hidden>
+        <label>Playback speed <select data-replay-speed><option value="5000">Every 5 seconds</option><option value="2000">Every 2 seconds</option><option value="1000">Every second</option></select></label>
+        <button type="button" class="secondary" data-replay-toggle>Play</button>
+      </div>
     </form>
+    <script defer src="{{ url_for('static', filename='replay.js') }}"></script>
   {% else %}<span>End of imported history</span>{% endif %}
 </div>
 <dl class="metrics">

@@ -7,6 +7,7 @@
 - [x] Inspect the existing GitHub tree, keep the Flask application factory, and preserve the existing account, trade and lesson flows. §§1, 11, 15
 - [x] Centralize SQLite connection settings and versioned transactional migrations, including an upgrade from the original schema. §§11, 12
 - [x] Establish shared design tokens and locally persisted light/dark themes with a keyboard-operable control. §3
+- [x] Provide a Windows launcher that bootstraps Flask and supports running the tests with `run.cmd --check`. §11
 - [x] Retain password hashing, CSRF checks, rotated sign-in sessions, and per-account data isolation. AC-01, AC-24 (partial security matrix)
 - [x] Import a local identity-only CSV with strict validation, normalized venue and asset class, dry run, atomic upsert, checksum, retrieval date, and permission notes. Duplicate symbols are allowed across venues. AC-02 (identity import slice)
 - [ ] Complete four-width browser and assistive-technology checks, part of P8. AC-22
@@ -26,10 +27,11 @@
 - [x] Charge and preview synthetic spot fees, include them in buying power and FIFO accounting, and expose immutable owner-scoped fill receipts with journal references. AC-06, AC-08, AC-16 (immediate spot fills)
 - [x] Settle synthetic stock and ETF fills in the next session, block sale of unsettled shares and spending of unsettled proceeds, and release final deliveries once at session close. AC-08, AC-16, AC-23 (synthetic spot settlement)
 - [x] Apply the shared integer-cent fee policy to historical replay fills and enforce buying power with fees included. AC-06, AC-16 (single-instrument replay)
-- [ ] Add multi-instrument workspaces, replay snapshots/reset, automated playback, corporate actions, and replay integration with the shared ledger. AC-06, AC-08, AC-12, AC-16, AC-18
+- [x] Add historical start-date selection, manual step and browser play/pause at selectable speeds. Stop at the end of the dataset and suspend playback in hidden tabs. AC-04, AC-18 (replay controls slice)
+- [ ] Add multi-instrument workspaces, replay snapshots/reset, corporate actions, and replay integration with the shared ledger. AC-06, AC-08, AC-12, AC-16, AC-18
 - [x] Require an actual account buy fill as well as a passed quiz for the first guided lesson. AC-17 (first trade)
 - **P1 remains open.** Seven synthetic instruments, basic spot orders, the cash subledger, the verified first trade, and a single-instrument replay are usable. General scenario workspaces and full securities settlement are outstanding.
-- **P1 verification:** 19 tests including fee-aware FIFO, receipt ownership, duplicate fills, migration, idempotent settlement and replay-fee boundaries, plus JavaScript syntax checks, sample import and database reconciliation. The replay browser check verified chart style switching, keyboard OHLCV inspection, motion pause and next-open partial fills. An earlier P1 trade ticket render was reviewed at 360, 768, 1024 and 1440 px. Full keyboard and assistive-technology checks remain open.
+- **P1 verification:** 20 tests including fee-aware FIFO, receipt ownership, duplicate fills, migration, idempotent settlement, replay-fee boundaries and start-date selection, plus JavaScript syntax checks, sample import and database reconciliation. The replay browser check verified chart style switching, keyboard OHLCV inspection, motion pause and next-open partial fills. An earlier P1 trade ticket render was reviewed at 360, 768, 1024 and 1440 px. Full keyboard and assistive-technology checks remain open.
 
 ## P2 — execution and market tools
 

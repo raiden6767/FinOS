@@ -98,3 +98,12 @@ class ReplayTest(unittest.TestCase):
         self.assertIn(b"Cancelled", page)
         self.assertNotIn(b"2020-01-04", page)
         self.assertIn(b"$10,000.00", page)
+
+    def test_replay_can_start_on_next_available_session(self):
+        response = self.post(self.client, "/replay", instrument_id="1", start_date="2020-01-04")
+        self.assertEqual(response.status_code, 303)
+        page = self.client.get(response.location).data
+        self.assertIn(b' datetime="2020-01-07"', page)
+        self.assertIn(b"End of imported history", page)
+        self.assertEqual(self.post(self.client, "/replay", instrument_id="1", start_date="2020-99-99").status_code, 400)
+        self.assertEqual(self.post(self.client, "/replay", instrument_id="1", start_date="2020-02-01").status_code, 400)
