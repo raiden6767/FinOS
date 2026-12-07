@@ -8,6 +8,7 @@ from flask import Blueprint, abort, current_app, flash, g, redirect, render_temp
 
 from .db import get_db
 from .fees import affordable_shares, execution_fee
+from .ledger import post_replay_cash, replay_journal_cash
 
 replay = Blueprint("replay", __name__, url_prefix="/replay")
 STARTING_CASH = 1_000_000
@@ -32,12 +33,11 @@ def workspace_or_404(connection, workspace_id):
 def balances(connection, workspace):
     movements = connection.execute(
         "SELECT COALESCE(instrument_id, ?) AS instrument, "
-        "SUM((CASE side WHEN 'buy' THEN -fill_total ELSE fill_total END) - fee) AS cash, "
         "SUM(CASE side WHEN 'buy' THEN filled_units ELSE -filled_units END) AS units "
         "FROM replay_orders WHERE workspace_id = ? GROUP BY COALESCE(instrument_id, ?)",
         (workspace["instrument_id"], workspace["id"], workspace["instrument_id"]),
     ).fetchall()
-    return workspace["starting_cash"] + sum(row["cash"] for row in movements), {
+    return replay_journal_cash(connection, workspace["id"]), {
         row["instrument"]: row["units"] for row in movements
     }
 
@@ -103,6 +103,7 @@ def index():
             ).lastrowid
             connection.executemany("INSERT INTO replay_instruments VALUES (?, ?)",
                                    [(workspace_id, instrument) for instrument in instruments])
+            post_replay_cash(connection, workspace_id, STARTING_CASH)
         return redirect(url_for(".detail", workspace_id=workspace_id), code=303)
     instruments = connection.execute(
         "SELECT id, symbol, name, venue FROM instruments i WHERE EXISTS "
@@ -249,6 +250,10 @@ def resolve_order(connection, workspace, order, instrument, bar):
         (status, shares * 1000, price if shares else None, shares * price,
          execution_fee(shares * price, fee_bps), bar["trade_date"], reason, order["id"]),
     )
+    if shares:
+        total = shares * price
+        net = (-total if order["side"] == "buy" else total) - execution_fee(total, fee_bps)
+        post_replay_cash(connection, workspace["id"], net, order["id"])
 
 
 @replay.post("/<int:workspace_id>/fork")
@@ -275,6 +280,14 @@ def fork(workspace_id):
             "resolved_on, reason, fee, COALESCE(instrument_id, ?) FROM replay_orders "
             "WHERE workspace_id = ? ORDER BY id", (fork_id, workspace["instrument_id"], workspace_id),
         )
+        post_replay_cash(connection, fork_id, workspace["starting_cash"])
+        connection.execute(
+            "INSERT INTO replay_cash_journals (workspace_id, order_id, wallet_amount, clearing_amount, created_at) "
+            "SELECT ?, copied.id, j.wallet_amount, j.clearing_amount, j.created_at "
+            "FROM replay_cash_journals j JOIN replay_orders source ON source.id = j.order_id "
+            "JOIN replay_orders copied ON copied.workspace_id = ? AND copied.order_key = source.order_key "
+            "WHERE j.workspace_id = ? ORDER BY j.id", (fork_id, fork_id, workspace_id),
+        )
     flash("Workspace copied at the current session with its wallet, holdings, and orders.", "success")
     return redirect(url_for(".detail", workspace_id=fork_id), code=303)
 
@@ -292,3 +305,19 @@ def cancel(workspace_id, order_id):
     if not changed:
         abort(404)
     return redirect(url_for(".detail", workspace_id=workspace_id), code=303)
+
+
+@replay.get("/<int:workspace_id>/fills/<int:order_id>")
+def receipt(workspace_id, order_id):
+    connection = get_db()
+    workspace = workspace_or_404(connection, workspace_id)
+    fill = connection.execute(
+        "SELECT o.*, i.symbol, j.id AS journal_id, j.wallet_amount FROM replay_orders o "
+        "JOIN instruments i ON i.id = COALESCE(o.instrument_id, ?) "
+        "JOIN replay_cash_journals j ON j.order_id = o.id AND j.workspace_id = o.workspace_id "
+        "WHERE o.id = ? AND o.workspace_id = ? AND o.filled_units > 0",
+        (workspace["instrument_id"], order_id, workspace_id),
+    ).fetchone()
+    if fill is None:
+        abort(404)
+    return render_template("replay_receipt.html", workspace=workspace, fill=fill)

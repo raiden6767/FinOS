@@ -67,7 +67,8 @@
     <tbody>{% for order in orders %}
       <tr><td>{{ order.submitted_on }}</td><th scope="row">{{ order.side | capitalize }} {{ order.symbol }}</th><td class="number">{{ order.units | quantity }}</td><td class="number">{{ order.filled_units | quantity }}</td><td class="number">{{ order.fill_price | money if order.fill_price is not none else '—' }}</td>
         <td class="number">{{ order.fee | money if order.fill_price is not none else '—' }}</td><td>{{ order.status | capitalize }}{% if order.reason %}<small class="order-reason">{{ order.reason }}</small>{% endif %}</td>
-        <td>{% if order.status == 'open' %}<form action="{{ url_for('replay.cancel', workspace_id=workspace.id, order_id=order.id) }}" method="post">{{ csrf() }}<button class="secondary" type="submit">Cancel</button></form>{% endif %}</td></tr>
+        <td>{% if order.status == 'open' %}<form action="{{ url_for('replay.cancel', workspace_id=workspace.id, order_id=order.id) }}" method="post">{{ csrf() }}<button class="secondary" type="submit">Cancel</button></form>
+        {% elif order.filled_units %}<a href="{{ url_for('replay.receipt', workspace_id=workspace.id, order_id=order.id) }}">Receipt<span class="sr-only"> for {{ order.symbol }} order {{ order.id }}</span></a>{% endif %}</td></tr>
     {% else %}<tr><td colspan="8">No replay orders yet.</td></tr>{% endfor %}</tbody></table>
   </div>
 </section>

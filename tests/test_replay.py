@@ -1,7 +1,10 @@
 import re
+import sqlite3
 import tempfile
 import unittest
+from importlib import import_module
 from pathlib import Path
+from unittest.mock import patch
 
 from finos import create_app
 from finos.db import get_db
@@ -75,6 +78,10 @@ class ReplayTest(unittest.TestCase):
         self.assertIn(b"$9,639.64", page)
         self.assertIn(b"Partial", page)
         self.assertNotIn(b"2020-01-07", page)
+        receipt = self.client.get(workspace + "/fills/1")
+        self.assertEqual(receipt.status_code, 200)
+        self.assertIn(b"Cash journal", receipt.data)
+        self.assertIn("−$360.36".encode(), receipt.data)
         with self.app.app_context():
             connection = get_db()
             row = connection.execute("SELECT filled_units, fill_price, fill_total, fee FROM replay_orders").fetchone()
@@ -89,6 +96,7 @@ class ReplayTest(unittest.TestCase):
         other = self.app.test_client()
         self.register(other, "another_student")
         self.assertEqual(other.get(workspace).status_code, 404)
+        self.assertEqual(other.get(workspace + "/fills/1").status_code, 404)
         self.assertEqual(self.post(other, workspace + "/cancel/1").status_code, 404)
         self.assertEqual(self.post(self.client, workspace + "/cancel/1").status_code, 303)
         for day in ("2020-01-02", "2020-01-03"):
@@ -158,3 +166,36 @@ class ReplayTest(unittest.TestCase):
         self.post(self.client, copied + "/step", as_of="2020-01-03")
         self.assertNotIn(b"2020-01-07", self.client.get(workspace).data)
         self.assertIn(b"2020-01-07", self.client.get(copied).data)
+        self.assertEqual(self.app.test_cli_runner().invoke(args=["reconcile"]).exit_code, 0)
+
+    def test_replay_journal_backfill_and_immutable_cash_book(self):
+        with tempfile.TemporaryDirectory() as temp:
+            config = {"TESTING": True, "DATABASE": Path(temp) / "upgrade.sqlite3"}
+            database = import_module("finos.db")
+            with patch.object(database, "MIGRATIONS", database.MIGRATIONS[:-1]):
+                old = create_app(config)
+            with old.app_context():
+                connection = get_db()
+                with connection:
+                    connection.execute("INSERT INTO users (id, username, password_hash, cash) VALUES (1, 'legacy', 'hash', 1000000)")
+                    connection.execute("INSERT INTO import_batches VALUES (1, 'https://example.com/catalog', 'fixture', '2020-01-10', 'a', 1, CURRENT_TIMESTAMP)")
+                    connection.execute("INSERT INTO instruments VALUES (1, 'TEST', 'Test Asset', 'XNYS', 'USD', 'equity', 1)")
+                    connection.execute("INSERT INTO historical_batches VALUES (1, 'https://example.com/bars', 'fixture', '2020-01-10', 'a', 1, CURRENT_TIMESTAMP)")
+                    connection.execute("INSERT INTO replay_workspaces (id, user_id, instrument_id, as_of, batch_ceiling, starting_cash) VALUES (1, 1, 1, '2020-01-03', 1, 1000000)")
+                    connection.execute("INSERT INTO replay_instruments VALUES (1, 1)")
+                    connection.execute(
+                        "INSERT INTO replay_orders (workspace_id, order_key, side, units, submitted_on, status, "
+                        "filled_units, fill_price, fill_total, fee, instrument_id) "
+                        "VALUES (1, 'old-order', 'buy', 1000, '2020-01-02', 'filled', 1000, 12000, 12000, 12, 1)"
+                    )
+            updated = create_app(config)
+            with updated.app_context():
+                connection = get_db()
+                entries = connection.execute(
+                    "SELECT account, amount FROM cash_book WHERE mode = 'replay' AND fill_reference = 1 "
+                    "ORDER BY account",
+                ).fetchall()
+                self.assertEqual([tuple(entry) for entry in entries], [("clearing", 12012), ("wallet", -12012)])
+                with self.assertRaises(sqlite3.IntegrityError):
+                    connection.execute("DELETE FROM replay_cash_journals")
+                self.assertEqual(connection.execute("SELECT COUNT(*) FROM replay_cash_journals").fetchone()[0], 2)
