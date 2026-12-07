@@ -694,8 +694,12 @@ table th { font-family: var(--display); }
   .workspace { grid-template-columns: none; }
   .workspace .bar { height: auto; flex-direction: row; overflow: visible; }
   .workspace .bar nav { display: flex; gap: .15rem; }
-  .nav-group { display: contents; } .nav-label, .side-search, .session-card, .who, .admin-link { display: none; }
-  .side-foot { display: flex; margin: 0 0 0 auto; }
+  .nav-group { display: contents; } .nav-label, .side-search, .who, .admin-link { display: none; }
+  .side-foot { display: flex; align-items: center; gap: .4rem; margin: 0 0 0 auto; }
+  .session-card { display: flex; align-items: center; gap: .5rem; padding: 0; border: 0; background: none; box-shadow: none; }
+  .session-card .session-steps, .session-card .session-top small { display: none; }
+  .session-card .session-top { margin: 0; }
+  .session-card button { min-height: 2.2rem; padding: .3rem .7rem; font-size: .8rem; }
   .workspace .account { padding: .25rem; border: 0; background: transparent; }
   .workspace .header { background: var(--surface); }
 }
