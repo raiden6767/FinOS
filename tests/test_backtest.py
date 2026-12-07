@@ -87,3 +87,32 @@ class BacktestTest(unittest.TestCase):
         condition = Condition("sma_gap", "gte", 0)
         rules = Rules(condition, condition, 100, 0)
         self.assertEqual(rules.signals(bars([10_000] * 10)), [None] * 9 + [False])
+
+    def test_dca_budget_and_period_reset(self):
+        from finos.backtest import run_dca
+
+        series = bars([10_000] * 10, volume=20000)
+        result = run_dca(series, 50_000, 2, 252)
+        training, holdout = result["training"], result["holdout"]
+        self.assertEqual(training["scheduled"], 3)
+        self.assertEqual([(trade["date"], trade["quantity"]) for trade in training["trades"]],
+                         [("2020-01-02", 4), ("2020-01-04", 4), ("2020-01-06", 4)])
+        self.assertEqual(holdout["scheduled"], 1)
+        self.assertEqual(holdout["trades"][0]["date"], "2020-01-09")
+        self.assertEqual(training["equity"][-1]["close"], START_CASH - 240)
+        self.assertEqual(holdout["equity"][-1]["close"], START_CASH - 80)
+
+    def test_dca_skips_illiquid_schedule_and_never_overspends(self):
+        from finos.backtest import run_dca
+
+        series = bars([10_000] * 10, volume=1_000_000)
+        series[0]["volume"] = 0
+        training = run_dca(series, START_CASH, 1, 252)["training"]
+        self.assertEqual(training["scheduled"], 6)
+        self.assertEqual(len(training["trades"]), 1)
+        fill = training["trades"][0]
+        self.assertEqual(fill["date"], "2020-01-03")
+        self.assertLessEqual(fill["quantity"] * fill["price"] + fill["fee"], START_CASH)
+        for cash, cadence in ((99, 1), (START_CASH + 1, 1), (100, 0)):
+            with self.assertRaises(ValueError):
+                run_dca(series, cash, cadence, 252)

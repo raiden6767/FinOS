@@ -5,8 +5,8 @@ from datetime import date
 
 from flask import Blueprint, abort, g, redirect, render_template, request, url_for
 
-from .backtest import MAX_BARS, run, run_rules
-from .calculators import CALCULATORS
+from .backtest import MAX_BARS, run, run_dca, run_rules
+from .calculators import CALCULATORS, Field
 from .db import get_db
 from .monte_carlo import DEFAULTS, FIELDS, simulate
 from .strategy_rules import INDICATORS, OPERATORS, Rules
@@ -64,6 +64,14 @@ def create():
         mode = request.form.get("strategy", "sma")
         if mode == "rules":
             result = run_rules(bars, Rules.parse(request.form), periods)
+        elif mode == "dca":
+            installment = Field("installment", "Installment (USD)", "1", "100000").parse(
+                request.form.get("installment", ""),
+            )
+            if installment * 100 != round(installment * 100):
+                raise ValueError("Enter an installment with at most two decimal places.")
+            cadence = Field("cadence", "Interval", "1", "120", True).parse(request.form.get("cadence", ""))
+            result = run_dca(bars, round(installment * 100), cadence, periods)
         elif mode == "sma":
             search = request.form.get("search", "")
             if search not in ("", "nearby"):

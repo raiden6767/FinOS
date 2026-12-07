@@ -15,7 +15,10 @@
 <a class="secondary" href="{{ url_for('labs.index') }}">Back to Strategy Lab</a>
 <section class="panel">
   <h2>{{ saved.symbol }} · {{ saved.venue }}</h2>
-  <p>{{ saved.start_date }} to {{ saved.end_date }} · {{ report.count }} bars{% if not report.rules %} · SMA {{ saved.fast }} / {{ saved.slow }}{% endif %}</p>
+  <p>{{ saved.start_date }} to {{ saved.end_date }} · {{ report.count }} bars{% if report.dca %} · Dollar-cost averaging{% elif not report.rules %} · SMA {{ saved.fast }} / {{ saved.slow }}{% endif %}</p>
+  {% if report.dca %}
+  <p>Up to {{ report.dca.installment | money }} every {{ report.dca.cadence }} recorded session(s), using the initial cash balance.</p>
+  {% endif %}
   {% if report.rules %}
   <dl>
     {% for title, rule in [('Entry', report.rules.entry), ('Exit', report.rules.exit)] %}
@@ -61,6 +64,7 @@
     {% for name, value in [('Profit factor', result.profit_factor), ('Sharpe ratio', result.sharpe), ('Sortino ratio', result.sortino)] %}
       <dt>{{ name }}</dt><dd>{{ '%.2f' | format(value) if value is not none else 'Unavailable' }}</dd>
     {% endfor %}
+    {% if report.dca %}<dt>Scheduled purchases</dt><dd>{{ result.scheduled }}</dd>{% endif %}
     <dt>Fills</dt><dd>{{ result.trades | length }}</dd>
     <dt>Execution costs</dt><dd>{{ result.costs | money }}</dd>
   </dl>
@@ -120,6 +124,20 @@
     <label>Close-based stop (%) <input type="number" name="stop" value="5" min="0" max="99" step="1" required aria-describedby="stop-help"></label>
     <p id="stop-help">Use 0 to turn the stop off.</p>
     <button type="submit">Run rule-based backtest</button>
+  </form>
+</section>
+{% endif %}
+{% if instruments %}
+<section class="panel">
+  <h2>Backtest dollar-cost averaging</h2>
+  <p>Schedule fixed-dollar purchases from each segment’s starting cash. The first close schedules the first purchase at the next recorded open. Unused cash stays in the account and skipped purchases do not carry forward.</p>
+  <form method="post" action="{{ url_for('labs.create') }}">
+    {{ csrf() }}
+    <input type="hidden" name="strategy" value="dca">
+    {{ data_range(instruments) }}
+    <label>Budget per purchase (USD) <input type="number" name="installment" value="1000" min="1" max="100000" step="0.01" required></label>
+    <label>Interval in recorded sessions <input type="number" name="cadence" value="5" min="1" max="120" step="1" required></label>
+    <button type="submit">Run DCA backtest</button>
   </form>
 </section>
 {% endif %}

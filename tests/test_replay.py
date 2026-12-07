@@ -89,6 +89,12 @@ class ReplayTest(unittest.TestCase):
                              allocation="25", stop="5")
         self.assertEqual(rule_run.status_code, 303)
         self.assertIn(b"Cash allocation per entry", self.client.get(rule_run.location).data)
+        dca_run = self.post(self.client, "/labs/backtests", instrument="1", start="2020-01-02",
+                            end="2020-01-26", strategy="dca", installment="1000.25", cadence="3")
+        self.assertEqual(dca_run.status_code, 303)
+        dca_report = self.client.get(dca_run.location).data
+        self.assertIn(b"Scheduled purchases", dca_report)
+        self.assertIn(b"$1,000.25", dca_report)
         other = self.app.test_client()
         self.register(other, "other_lab_user")
         self.assertEqual(other.get(response.location).status_code, 404)
