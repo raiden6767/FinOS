@@ -5,6 +5,7 @@ from pathlib import Path
 
 from flask import current_app, g
 
+from .equity import backfill_equity_baselines
 from .inventory import backfill_replay_lots, backfill_spot_lots
 
 ROOT = Path(__file__).parent
@@ -30,6 +31,7 @@ MIGRATIONS = (
     (19, ROOT / "migrations" / "019_spot_amendments.sql"),
     (20, ROOT / "migrations" / "020_spot_stops.sql"),
     (21, ROOT / "migrations" / "021_spot_depth.sql"),
+    (22, ROOT / "migrations" / "022_spot_equity.sql"),
 )
 
 
@@ -75,4 +77,6 @@ def migrate(connection):
                 backfill_spot_lots(connection)
             if version == 12:
                 backfill_replay_lots(connection)
+            if version == 22:
+                backfill_equity_baselines(connection)
             connection.execute("INSERT INTO schema_migrations (version) VALUES (?)", (version,))
