@@ -24,6 +24,7 @@
 - [x] Validate and store local 1D USD equity/ETF OHLCV with immutable import keys, strict price precision, repeat import detection and batch provenance. AC-04, AC-05 (ingestion only)
 - [x] Add owner-scoped single-instrument historical replay with separate wallets, a persisted manual clock, pinned datasets, next-open fills and a prior-volume cap. Verify no future bars, repeated request handling, cancelled and partial orders, and cross-account authorization. AC-04, AC-06, AC-09, AC-18 (daily replay slice)
 - [x] Attribute synthetic spot sales to FIFO purchase lots, migrate past sales, show realized and unrealized P&L, and reconcile lot allocations. AC-08, AC-12, AC-16 (synthetic spot slice)
+- [x] Record owner-scoped equity snapshots within committed account events and chart the observed values with an accessible data table. Existing accounts start with a captured baseline. AC-16, AC-22 (equity history slice)
 - [x] Charge and preview synthetic spot fees, include them in buying power and FIFO accounting, and expose immutable owner-scoped fill receipts with journal references. AC-06, AC-08, AC-16 (immediate spot fills)
 - [x] Settle synthetic stock and ETF fills in the next session, block sale of unsettled shares and spending of unsettled proceeds, and release final deliveries once at session close. AC-08, AC-16, AC-23 (synthetic spot settlement)
 - [x] Apply the shared integer-cent fee policy to historical replay fills and enforce buying power with fees included. AC-06, AC-16 (single-instrument replay)
@@ -50,7 +51,7 @@
 - [x] Add stop-market and stop-limit behavior at scenario boundaries, gap handling with funding checks, and a combined, paginated order history with status filters. AC-06–09 (stop and order history slices)
 - [x] Support partial fills in the depth ticket. Apply IOC and atomic FOK to modeled liquidity and available resources. AC-06–09 (depth slice)
 - [ ] Add remaining conditional order types, resting depth-book orders with time priority, DAY/GTC and remaining execution rules. AC-06–09
-- **P2 verification:** 35 regression tests, including finite liquidity consumption, IOC and FOK, watchlist isolation, reservations, cancellation, amendment priority, and stop behavior at gaps. The P2 exit gate remains open.
+- **P2 verification:** 36 regression tests, including equity snapshot integrity, finite liquidity consumption, IOC and FOK, watchlist isolation, reservations, cancellation, amendment priority, and stop behavior at gaps. The P2 exit gate remains open.
 - [ ] Borrow availability, short sale/cover, restricted proceeds and margin response. AC-10
 - [ ] Position P&L, cash and exposure reporting, and concurrency tests. AC-08, AC-16
 

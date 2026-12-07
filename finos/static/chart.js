@@ -133,8 +133,10 @@ if (chart) {
     if (selected === next) return;
     selected = next;
     const bar = bars[next];
-    const prices = [["Open", bar.open], ["High", bar.high], ["Low", bar.low], ["Close", bar.close]];
-    readout.textContent = [bar.date, ...prices.map(([label, value]) => label + " " + format(value)),
+    const prices = bar.open === undefined
+      ? [["Equity", bar.close]]
+      : [["Open", bar.open], ["High", bar.high], ["Low", bar.low], ["Close", bar.close]];
+    readout.textContent = [bar.label || bar.date, ...prices.map(([label, value]) => label + " " + format(value)),
       ...(bar.volume === undefined ? [] : ["Volume " + bar.volume.toLocaleString("en-US")])].join(" · ");
     scheduleRender();
   }

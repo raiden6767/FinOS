@@ -15,6 +15,7 @@ from .catalog import register_cli, search_catalog
 from .content import ASSETS, LESSONS, MARKET_STAGES
 from .db import close_db, get_db as db, migrate
 from .dividends import register_dividend_cli
+from .equity import equity_history, mark_equity
 from .history import cents, register_history_cli
 from .inventory import spot_costs
 from .ledger import journal_cash, post_cash, register_ledger_cli
@@ -136,6 +137,7 @@ def create_app(config=None):
                         (username, password_hash, STARTING_CASH),
                     ).lastrowid
                     post_cash(connection, user_id, STARTING_CASH)
+                    mark_equity(connection, user_id, "opening")
             except sqlite3.IntegrityError:
                 return render_template("auth.html", register=True,
                                        error="That username is already taken."), 409
@@ -314,6 +316,7 @@ def create_app(config=None):
                     if fill_id is None:
                         flash("Limit order accepted." if order_type == "limit" else "Stop order accepted.", "success")
                         return redirect(url_for("spot_orders"), code=303)
+                mark_equity(connection, user_id, "fill")
         except ValueError as error:
             flash(str(error), "error")
             return redirect(url_for("ticket", symbol=symbol), code=303)
@@ -373,6 +376,8 @@ def create_app(config=None):
                     abort(409, "The synthetic session changed. Reopen the depth ticket.")
                 order_id = execute_depth_order(connection, account, user_id, asset, side, units, tif, key, fee_bps,
                                                app.config["SPOT_SCHEDULED_SETTLEMENT"])
+                if connection.execute("SELECT filled_units FROM spot_depth_orders WHERE id = ?", (order_id,)).fetchone()[0]:
+                    mark_equity(connection, user_id, "depth")
             return redirect(url_for("depth_receipt", order_id=order_id), code=303)
         with connection:
             connection.execute("BEGIN")
@@ -427,6 +432,8 @@ def create_app(config=None):
                     original["side"], units, price, fee_bps, app.config["SPOT_SCHEDULED_SETTLEMENT"],
                     replaces_id=order_id,
                 )
+                if fill_id:
+                    mark_equity(connection, user_id, "fill")
         except ValueError as error:
             flash(str(error), "error")
             return redirect(url_for("spot_orders"), code=303)
@@ -496,6 +503,7 @@ def create_app(config=None):
             costs = spot_costs(connection, user_id)
             unsettled_cash = pending_cash(connection, user_id)
             held_cash = reserved_cash(connection, user_id)
+            history = equity_history(connection, user_id)
             realized = connection.execute(
                 "SELECT COALESCE(SUM(m.proceeds - m.cost), 0) FROM spot_lot_matches m "
                 "JOIN trades t ON t.id = m.sell_id WHERE t.user_id = ?", (user_id,),
@@ -515,6 +523,11 @@ def create_app(config=None):
             equity=equity, change=equity - STARTING_CASH, trades=trades, stages=MARKET_STAGES,
             realized=realized, unrealized=unrealized,
             unsettled_cash=unsettled_cash, held_cash=held_cash,
+            history=history, bars=[
+                {"date": f"{row['captured_at'][5:10]} · {index + 1}", "label": row["captured_at"] + " UTC",
+                 "close": row["cash"] + row["marked_holdings"]}
+                for index, row in enumerate(history)
+            ],
             trade_count=trade_count, return_pct=(equity - STARTING_CASH) / STARTING_CASH,
             largest_symbol=largest_holding[0].symbol if largest_holding else None,
             largest_weight=largest_holding[2] / equity if largest_holding else 0,
@@ -535,6 +548,7 @@ def create_app(config=None):
             if moved:
                 release_due(connection, g.user["id"], int(stage) + 1)
                 fills = match_spot_orders(connection, g.user["id"], int(stage) + 1, app.config["SPOT_SCHEDULED_SETTLEMENT"])
+                mark_equity(connection, g.user["id"], "advance")
         if moved:
             flash(f"The market moved. Resting orders filled: {fills}.", "success")
         return redirect(url_for("portfolio"), code=303)
@@ -552,6 +566,7 @@ def create_app(config=None):
                 release_due(connection, g.user["id"], len(MARKET_STAGES))
                 connection.execute("UPDATE spot_limits SET status = 'expired' WHERE user_id = ? AND status = 'open'",
                                    (g.user["id"],))
+                mark_equity(connection, g.user["id"], "close")
                 flash("Synthetic trading closed and all pending deliveries settled.", "success")
         return redirect(url_for("portfolio"), code=303)
 

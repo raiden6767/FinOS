@@ -7,6 +7,26 @@
   <div class="stat"><dt class="stat-title">Buying power</dt><dd class="stat-value">{{ (wallet.cash - unsettled_cash - held_cash) | money }}</dd>{% if unsettled_cash %}<small>{{ unsettled_cash | money }} unsettled proceeds</small>{% endif %}{% if held_cash %}<small>{{ held_cash | money }} reserved for orders</small>{% endif %}</div>
   <div class="stat"><dt class="stat-title">Holdings value</dt><dd class="stat-value">{{ holdings_total | money }}</dd></div>
 </dl>
+{% if bars %}
+<section class="terminal portfolio-section" aria-labelledby="equity-heading">
+  <header class="terminal-heading"><h2 id="equity-heading">Equity history</h2><span>Synthetic portfolio · UTC</span></header>
+  <p class="chart-note">Up to 60 recorded snapshots. Each point records an account event.</p>
+  {% set chart_label = 'Recorded synthetic portfolio equity' %}
+  {% set equity_chart = true %}
+  {% include 'chart_panel.html' %}
+  <details class="chart-data">
+    <summary>Equity snapshot data</summary>
+    <div class="table-wrap" role="region" aria-label="Equity snapshots" tabindex="0">
+      <table><thead><tr><th scope="col">Captured (UTC)</th><th scope="col">Event</th><th scope="col">Stage</th><th scope="col" class="number">Cash</th><th scope="col" class="number">Holdings</th><th scope="col" class="number">Equity</th></tr></thead>
+        <tbody>{% for row in history | reverse %}<tr>
+          <th scope="row">{{ row.captured_at }}</th><td>{{ row.event | capitalize }}</td><td>{{ stages[row.stage] }}</td>
+          <td class="number">{{ row.cash | money }}</td><td class="number">{{ row.marked_holdings | money }}</td><td class="number">{{ (row.cash + row.marked_holdings) | money }}</td>
+        </tr>{% endfor %}</tbody>
+      </table>
+    </div>
+  </details>
+</section>
+{% endif %}
 <dl class="pnl-strip" aria-label="Profit and loss">
   <div><dt>Realized P&amp;L</dt><dd class="{{ 'gain' if realized > 0 else 'loss' if realized < 0 else '' }}">{{ '+' if realized > 0 else '' }}{{ realized | money }}</dd></div>
   <div><dt>Unrealized P&amp;L</dt><dd class="{{ 'gain' if unrealized > 0 else 'loss' if unrealized < 0 else '' }}">{{ '+' if unrealized > 0 else '' }}{{ unrealized | money }}</dd></div>

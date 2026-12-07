@@ -1,6 +1,10 @@
 """Integer-cent trading fee policy shared by spot and historical replay."""
 
 
+def total_cents(price, units):
+    return (price * units + 500) // 1000
+
+
 def execution_fee(total, basis_points):
     return (total * basis_points + 5000) // 10000
 

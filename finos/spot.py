@@ -1,14 +1,10 @@
 """Synthetic stage-quote execution and account-owned order reservations."""
 
 from .content import ASSETS
-from .fees import execution_fee
+from .fees import execution_fee, total_cents
 from .inventory import allocate_sale
 from .ledger import post_cash
 from .settlement import pending_cash, pending_units
-
-
-def total_cents(price, units):
-    return (price * units + 500) // 1000
 
 
 def wallet(connection, user_id):

@@ -391,6 +391,23 @@ class FinOSTest(unittest.TestCase):
         self.register("other")
         self.assertEqual(self.client.get("/orders/depth/2").status_code, 404)
 
+    def test_equity_snapshots_record_committed_events_without_duplicate_or_cross_account_data(self):
+        self.register()
+        payload = {"side": "buy", "units": "1", **self.order("AAPL")}
+        self.post("/markets/AAPL", **payload)
+        self.post("/markets/AAPL", **payload)
+        self.post("/portfolio/advance", stage="0")
+        self.post("/portfolio/advance", stage="0")
+        self.assertEqual(self.rows(
+            "SELECT event, stage, cash, marked_holdings FROM spot_equity_snapshots ORDER BY id",
+        ), [("opening", 0, 1000000, 0), ("fill", 0, 981000, 19000), ("advance", 1, 981000, 20000)])
+        page = self.client.get("/portfolio").data
+        self.assertIn(b"Equity snapshot data", page)
+        self.assertIn(b"$10,010.00", page)
+        self.client = self.app.test_client()
+        self.register("other")
+        self.assertNotIn(b"$10,010.00", self.client.get("/portfolio").data)
+
 
 if __name__ == "__main__":
     unittest.main()
