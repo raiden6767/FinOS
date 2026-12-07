@@ -1,0 +1,81 @@
+"""Authenticated historical strategy reports with reproducible input provenance."""
+
+import json
+from datetime import date
+
+from flask import Blueprint, abort, g, redirect, render_template, request, url_for
+
+from .backtest import MAX_BARS, run
+from .db import get_db
+
+labs = Blueprint("labs", __name__, url_prefix="/labs")
+
+
+@labs.before_request
+def require_account():
+    if g.user is None:
+        return redirect(url_for("login"))
+
+
+@labs.get("/")
+def index():
+    connection = get_db()
+    instruments = connection.execute(
+        "SELECT i.id, i.symbol, i.venue FROM instruments i WHERE i.currency = 'USD' AND "
+        "EXISTS (SELECT 1 FROM historical_daily_bars b WHERE b.instrument_id = i.id) "
+        "ORDER BY i.symbol, i.venue"
+    ).fetchall()
+    runs = connection.execute(
+        "SELECT r.id, i.symbol, r.created_at FROM backtest_runs r JOIN instruments i ON i.id = r.instrument_id "
+        "WHERE r.user_id = ? ORDER BY r.id DESC LIMIT 30", (g.user["id"],),
+    ).fetchall()
+    return render_template("labs.html", instruments=instruments, runs=runs)
+
+
+@labs.post("/backtests")
+def create():
+    try:
+        instrument_id = int(request.form.get("instrument", ""))
+        if not 0 < instrument_id <= 2**63 - 1:
+            raise ValueError
+        start, end = (date.fromisoformat(request.form.get(field, "")).isoformat() for field in ("start", "end"))
+        if end < start:
+            raise ValueError
+        fast, slow = (int(request.form.get(field, "")) for field in ("fast", "slow"))
+    except ValueError:
+        abort(400, "Choose an instrument, chronological date range, and integer windows.")
+    connection = get_db()
+    instrument = connection.execute(
+        "SELECT asset_class FROM instruments WHERE id = ? AND currency = 'USD'", (instrument_id,),
+    ).fetchone()
+    if instrument is None:
+        abort(404)
+    bars = connection.execute(
+        "SELECT trade_date, open_cents, close_cents, volume, batch_id FROM historical_daily_bars "
+        "WHERE instrument_id = ? AND trade_date BETWEEN ? AND ? ORDER BY trade_date LIMIT ?",
+        (instrument_id, start, end, MAX_BARS + 1),
+    ).fetchall()
+    try:
+        result = run(bars, fast, slow, 365 if instrument["asset_class"] == "crypto" else 252)
+    except ValueError as error:
+        abort(400, str(error))
+    with connection:
+        saved = connection.execute(
+            "INSERT INTO backtest_runs (user_id, instrument_id, start_date, end_date, fast, slow, result) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (g.user["id"], instrument_id, start, end, fast, slow, json.dumps(result, allow_nan=False)),
+        )
+    return redirect(url_for("labs.report", run_id=saved.lastrowid), code=303)
+
+
+@labs.get("/backtests/<int:run_id>")
+def report(run_id):
+    if run_id > 2**63 - 1:
+        abort(404)
+    saved = get_db().execute(
+        "SELECT r.*, i.symbol, i.venue FROM backtest_runs r JOIN instruments i ON i.id = r.instrument_id "
+        "WHERE r.id = ? AND r.user_id = ?", (run_id, g.user["id"]),
+    ).fetchone()
+    if saved is None:
+        abort(404)
+    return render_template("labs.html", saved=saved, report=json.loads(saved["result"]))

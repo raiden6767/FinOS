@@ -101,3 +101,20 @@ python -m unittest discover -s tests -v
 ## Configuration
 
 The development server is for local use. Set a long random `FINOS_SECRET_KEY` in the environment to keep sessions valid across restarts. By default, each process uses a random key. Configure `FINOS_HTTPS=1` when serving over HTTPS to mark the session cookie Secure. Public deployment would also require a production WSGI server and rate limiting for authentication.
+
+### Historical Strategy Lab
+
+Open **Labs** after importing licensed USD daily bars. Select the instrument,
+dates, and fast and slow SMA periods. FinOS assigns the first 70% of dates
+to training and the remainder to holdout. Both start with USD 100,000 in
+virtual cash. Holdout indicators can warm up on training closes. The last
+training close can signal at the first holdout open.
+
+A signal can fill only at the next recorded open, up to 1% of preceding
+reported volume. Modeled costs are a 5 bp half-spread, 5 bp slippage, and
+10 bp commission. The benchmark holds whole shares without costs. Open
+positions are marked to close, and win rate and profit factor use realized
+sell fills. No account or replay cash changes. Reports retain the source
+batch IDs and are visible only to their owner. Runs are limited to 1,000
+bars. The SMA strategy uses long-only whole shares, with no dividends,
+splits, or intraday fills in this model.

@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Strategy Lab · FinOS{% endblock %}
+{% block content %}
+<section class="page-intro">
+  <p class="eyebrow">Historical experiments</p>
+  <h1>Strategy Lab</h1>
+  <p>Compare a moving-average strategy with buy and hold using imported daily bars.</p>
+</section>
+{% if saved %}
+<a class="secondary" href="{{ url_for('labs.index') }}">Back to Strategy Lab</a>
+<section class="panel">
+  <h2>{{ saved.symbol }} · {{ saved.venue }}</h2>
+  <p>{{ saved.start_date }} to {{ saved.end_date }} · {{ report.count }} bars · SMA {{ saved.fast }} / {{ saved.slow }}</p>
+  <p>Source import batches {{ report.batches | join(', ') }}. Each segment starts with {{ 10000000 | money }} and no positions.</p>
+  {% set bars = report.holdout.equity %}
+  {% set equity_chart = true %}
+  {% set chart_label = 'Holdout ending equity in virtual USD by date' %}
+  {% include "chart_panel.html" %}
+  <details class="chart-data">
+    <summary>Holdout equity values</summary>
+    <div class="table-wrap" role="region" aria-label="Holdout equity values" tabindex="0">
+      <table><thead><tr><th scope="col">Date</th><th scope="col">Equity</th></tr></thead>
+      <tbody>{% for bar in bars %}<tr><th scope="row">{{ bar.date }}</th><td>{{ bar.close | money }}</td></tr>{% endfor %}</tbody></table>
+    </div>
+  </details>
+</section>
+{% for label, result in [('Training period', report.training), ('Holdout period', report.holdout)] %}
+<section class="panel">
+  <h2>{{ label }}</h2>
+  <p>{{ result.equity[0].date }} to {{ result.equity[-1].date }}</p>
+  <dl>
+    {% for name, value in [('Total return', result.total_return), ('Buy-and-hold return', result.benchmark),
+          ('Maximum drawdown', result.drawdown), ('Winning exits', result.win_rate),
+          ('Turnover relative to starting cash', result.turnover)] %}
+      <dt>{{ name }}</dt><dd>{{ '%.2f%%' | format(value * 100) if value is not none else 'Unavailable' }}</dd>
+    {% endfor %}
+    {% for name, value in [('Profit factor', result.profit_factor), ('Sharpe ratio', result.sharpe), ('Sortino ratio', result.sortino)] %}
+      <dt>{{ name }}</dt><dd>{{ '%.2f' | format(value) if value is not none else 'Unavailable' }}</dd>
+    {% endfor %}
+    <dt>Fills</dt><dd>{{ result.trades | length }}</dd>
+    <dt>Execution costs</dt><dd>{{ result.costs | money }}</dd>
+  </dl>
+  {% if result.trades %}
+    <details><summary>Model fills</summary>
+      <div class="table-wrap" role="region" aria-label="{{ label }} model fills" tabindex="0">
+        <table><thead><tr>{% for heading in ('Signal date', 'Fill date', 'Side', 'Shares', 'Fill price', 'Fee') %}<th scope="col">{{ heading }}</th>{% endfor %}</tr></thead>
+        <tbody>{% for trade in result.trades %}<tr><td>{{ trade.signal }}</td><td>{{ trade.date }}</td><td>{{ trade.side }}</td><td>{{ trade.quantity }}</td><td>{{ trade.price | money }}</td><td>{{ trade.fee | money }}</td></tr>{% endfor %}</tbody></table>
+      </div>
+    </details>
+  {% else %}<p>No trades filled in this period.</p>{% endif %}
+</section>
+{% endfor %}
+<p>Risk ratios assume zero risk-free return and {{ report.periods_per_year }} observations per year. Winning exits and profit factor use realized sell fills. The benchmark holds whole shares and cash without trading costs. Open positions are valued at the final close.</p>
+{% else %}
+<section class="panel">
+  <h2>Run a historical backtest</h2>
+  {% if instruments %}
+  <form method="post" action="{{ url_for('labs.create') }}">
+    {{ csrf() }}
+    <label>Instrument <select name="instrument" required>{% for instrument in instruments %}<option value="{{ instrument.id }}">{{ instrument.symbol }} · {{ instrument.venue }}</option>{% endfor %}</select></label>
+    <label>First date <input type="date" name="start" required></label>
+    <label>Last date <input type="date" name="end" required></label>
+    <label>Fast window <input type="number" name="fast" min="2" max="119" value="5" required></label>
+    <label>Slow window <input type="number" name="slow" min="3" max="120" value="20" required></label>
+    <button type="submit">Run backtest</button>
+  </form>
+  {% else %}
+  <p>Import licensed USD daily prices using FinOS’s historical import command to start a backtest.</p>
+  {% endif %}
+  <p>The strategy buys when the fast average is above the slow average and exits when it falls to or below it. A close can trigger a fill only at the next recorded open. The fill uses at most 1% of prior daily volume, with a 5 bp half-spread, 5 bp slippage and 10 bp commission. The last 30% of recorded dates are reserved for a separate holdout evaluation.</p>
+</section>
+{% if runs %}
+<section class="panel">
+  <h2>Recent reports</h2>
+  <ul>{% for run in runs %}<li><a href="{{ url_for('labs.report', run_id=run.id) }}">{{ run.symbol }} · {{ run.created_at }} UTC</a></li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -78,7 +78,8 @@
 - [x] Compute and test SMA, EMA, WMA, Bollinger Bands, RSI, ATR, MACD, ROC, stochastic %K, OBV and MFI. Draw price overlays and expose warm-up and missing values in accessible tables without future bars. AC-05 (indicator slice)
 - [ ] Add the remaining indicators, explicit intraday VWAP sessions, and configurable indicator parameters. AC-05
 - [ ] Validated historical OHLCV import and replay, point-in-time research, snapshots and reproducible scenarios. AC-04, AC-18
-- [ ] Bounded rule-based strategies, backtesting and calculators with benchmark, costs and no-look-ahead tests. AC-19
+- [x] Run and save owner-scoped historical SMA experiments with a chronological holdout, next-open fills, modeled costs, buy-and-hold benchmark, and zero-trade metrics. AC-19 (SMA slice)
+- [ ] Implement the remaining rule builder, strategy types, optimization, Monte Carlo, and calculators. AC-19
 
 ## P7 — reports, final review and operations
 

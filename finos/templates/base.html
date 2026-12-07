@@ -24,6 +24,9 @@
           <a href="{{ url_for('replay.index') }}"{% if request.blueprint == 'replay' %} aria-current="page"{% endif %}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9a9 9 0 1 1 1 8M3 4v5h5m4-2v6l4 2"/></svg>Replay
           </a>
+          <a href="{{ url_for('labs.index') }}"{% if request.blueprint == 'labs' %} aria-current="page"{% endif %}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6m-5 0v7l-5 8a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-8V3M8 15h8"/></svg>Labs
+          </a>
         {% else %}
           <a href="{{ url_for('login') }}">Sign in</a>
         {% endif %}
@@ -42,6 +45,7 @@
   <main class="shell" id="content">
     <aside class="practice">
       {% if request.blueprint == 'replay' %}Historical replay <span>•</span> Modeled fills
+      {% elif request.blueprint == 'labs' %}Historical backtesting <span>•</span> Modeled fills
       {% else %}Practice environment <span>•</span> Synthetic prices{% endif %}
       <span>•</span> Virtual USD
     </aside>
