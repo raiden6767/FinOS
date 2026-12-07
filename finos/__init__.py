@@ -284,7 +284,8 @@ def create_app(config=None):
             direction = -1 if sort == "gainers" else 1
             selected.sort(key=lambda asset: (direction * changes.get(asset.symbol, 0), asset.symbol))
         return render_template("markets.html", assets=selected, query=query, kind=kind, sort=sort,
-                               stage=MARKET_STAGES[stage], changes=changes, watching=watching, watched=watched)
+                               stage=MARKET_STAGES[stage], changes=changes, watching=watching, watched=watched,
+                               first_run=not db().execute("SELECT 1 FROM trades WHERE user_id = ?", (g.user["id"],)).fetchone())
 
     def catalog_params():
         query = request.args.get("q", "").strip()[:80]

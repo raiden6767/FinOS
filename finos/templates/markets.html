@@ -5,6 +5,8 @@
   <div><h1>Markets</h1><p>{{ stage }} session · simulated prices</p></div>
   <a class="button secondary" href="{{ url_for('catalog') }}">Imported catalog</a>
 </div>
+{% if first_run %}<section class="terminal spotlight" aria-label="Getting started"><h2>Getting started</h2>
+  <ol class="glossary"><li><strong>1</strong> Pick an instrument below and place a practice order.</li><li><strong>2</strong> Press Advance market to move through the four sessions and watch prices change.</li><li><strong>3</strong> Check Portfolio for profit, loss and risk. Options and short selling are under Instruments.</li></ol></section>{% endif %}
 <section class="terminal spotlight" aria-label="Market instruments">
 <nav class="market-views" aria-label="Market lists">
   <a href="{{ url_for('markets', q=query or none, kind=kind or none) }}"{% if not watching %} aria-current="page"{% endif %}>All instruments</a>
