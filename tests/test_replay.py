@@ -1,3 +1,4 @@
+import csv
 import re
 import sqlite3
 import tempfile
@@ -54,6 +55,12 @@ class ReplayTest(unittest.TestCase):
         client.get("/register")
         self.assertEqual(self.post(client, "/register", username=name, password="replay-password").status_code, 303)
         client.get("/replay")
+
+    def report_rows(self, path):
+        response = self.client.get(path)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("attachment", response.headers["Content-Disposition"])
+        return list(csv.DictReader(response.get_data(as_text=True).splitlines()))
 
     def start(self):
         response = self.post(self.client, "/replay", instrument_id="1")
@@ -271,6 +278,24 @@ class ReplayTest(unittest.TestCase):
         self.assertIn(b"+$21.88", self.client.get(workspace).data)
         copied = self.post(self.client, workspace + "/fork", as_of="2020-01-07").location
         self.assertIn(b"+$19.50", self.client.get(copied).data)
+        report_path = "/reports" + workspace
+        report = self.client.get(report_path)
+        self.assertEqual(report.status_code, 200)
+        self.assertIn(b"$10,041.38", report.data)
+        self.assertIn(b"$259.74", report.data)
+        self.assertIn(b"2020-01-02 to 2020-01-07", report.data)
+        gains = self.report_rows(report_path + "/realized-gains.csv")
+        self.assertEqual([(row["symbol"], row["realized_pnl_usd_cents"]) for row in gains], [("TEST", "1950")])
+        orders = self.report_rows(report_path + "/orders.csv")
+        self.assertEqual([(row["resolved_session"], row["filled_milliunits"]) for row in orders],
+                         [("2020-01-03", "3000"), ("2020-01-07", "2000")])
+        self.assertEqual(orders[-1]["sale_settlement"], "pending")
+        self.post(self.client, workspace + "/settle")
+        self.assertEqual(self.report_rows(report_path + "/orders.csv")[-1]["sale_settlement"], "settled")
+        other = self.app.test_client()
+        self.register(other, "replay_report_other")
+        for suffix in ("", "/orders.csv", "/cash-ledger.csv", "/realized-gains.csv"):
+            self.assertEqual(other.get(report_path + suffix).status_code, 404)
         self.assertEqual(self.app.test_cli_runner().invoke(args=["reconcile"]).exit_code, 0)
 
     def test_final_replay_proceeds_settle_once_without_changing_equity(self):
@@ -338,6 +363,11 @@ class ReplayTest(unittest.TestCase):
                 "SELECT workspace_id, units, amount FROM replay_dividend_payments ORDER BY workspace_id",
             ).fetchall()
         self.assertEqual([tuple(row) for row in payments], [(2, 3000, 600), (3, 3000, 600)])
+        source_cash = self.report_rows("/reports" + workspace + "/cash-ledger.csv")
+        self.assertEqual([int(row["wallet_cents"]) for row in source_cash if row["kind"] == "dividend"], [600])
+        self.assertTrue(all(int(row["wallet_cents"]) + int(row["clearing_cents"]) == 0 for row in source_cash))
+        original_cash = self.report_rows("/reports" + original + "/cash-ledger.csv")
+        self.assertEqual([row["kind"] for row in original_cash], ["opening"])
         self.assertEqual(self.app.test_cli_runner().invoke(args=["reconcile"]).exit_code, 0)
 
     def test_named_checkpoint_is_readonly_and_restores_pending_orders(self):
