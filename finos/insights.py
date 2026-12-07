@@ -1,13 +1,13 @@
 """Market overview: heatmap, movers, sector performance, derived news, calendar and indicative live ticks."""
 
-import math
+
 import time
 from collections import defaultdict
 
 from flask import Blueprint, g, jsonify, redirect, render_template, url_for
 
 from .content import ASSETS, MARKET_STAGES
-from .market_series import session_change
+from .market_series import live_price, session_change
 
 insights = Blueprint("insights", __name__)
 
@@ -77,13 +77,17 @@ def overview():
     if g.user is None:
         return redirect(url_for("login"))
     stage = g.user["stage"]
+    from .db import get_db  # noqa: PLC0415
+    from .lessons import LESSONS  # noqa: PLC0415
+    passed = get_db().execute("SELECT COUNT(*) FROM lesson_progress WHERE user_id = ? AND best * 100 >= total * 70",
+                              (g.user["id"],)).fetchone()[0]
     return render_template("overview.html", stage=stage, stage_name=MARKET_STAGES[stage], calendar=CALENDAR,
-                           **overview_data(stage))
+                           lessons_passed=passed, lessons_total=len(LESSONS), **overview_data(stage))
 
 
 @insights.get("/api/quotes")
 def quotes():
-    """Indicative ticks around the session price. Orders still fill at the session price."""
+    """Live ticks around the session price. Market orders fill at the live tick when LIVE_FILLS is on."""
     if g.user is None:
         return jsonify(error="auth_required"), 401
     stage, now = g.user["stage"], time.time()
@@ -91,9 +95,5 @@ def quotes():
     for asset in ASSETS.values():
         if not asset.listed(stage):
             continue
-        phase = sum(map(ord, asset.symbol))
-        amp = {"Crypto": 0.004, "Forex": 0.0004, "Bond": 0.0006}.get(asset.kind, 0.0015)
-        wobble = (math.sin(now / 7 + phase) + 0.5 * math.sin(now / 2.3 + 2 * phase)) / 1.5
-        base = asset.price(stage)
-        out[asset.symbol] = {"price": round(base * (1 + amp * wobble)), "base": base}
+        out[asset.symbol] = {"price": live_price(asset, stage, now), "base": asset.price(stage)}
     return jsonify(stage=stage, quotes=out)

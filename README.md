@@ -82,9 +82,17 @@ Authenticated `GET /api/market/AAPL/candles?tf=1D` returns synthetic daily OHLC 
 
 For USD cash dividends, run `python -m flask --app finos import-dividends --help` with the virtual environment. Supply licensed CSV rows with `symbol,venue,asset_class,record_date,pay_date,dividend` and use `--unadjusted` only for matching prices that exclude dividend adjustments. Create a new workspace after importing. The simulator credits gross income using shares held after record-date fills, on the first visible workspace session on or after the pay date. Payments are credited after next-open order execution. This educational record-date model omits broker settlement, ex-date and withholding rules. The repo bundles no historical dividends.
 
+## Live fills, start over, CI, Docker
+
+- **Live fills:** market orders for non-fund instruments fill at the live tick (the same small deterministic wobble `/api/quotes` shows) instead of the flat session price. Set `FINOS_LIVE_FILLS=0` to fill at the session price. Tests use the session price unless a test turns it on.
+- **Start over:** Portfolio > Start over archives the account (history stays in the database, hidden from the leaderboard) and opens a fresh $10,000 account with the same login. Lesson progress is kept.
+- **CI:** `.github/workflows/test.yml` runs the Python tests on every push and pull request.
+- **Browser smoke test:** with the app running, `node scripts/smoke.js http://127.0.0.1:5000` crawls the main pages at desktop and phone width, checks Advance and the Help drawer, and fails on overflow or console errors. Set `AXE=/path/to/axe.min.js` to add an accessibility scan.
+- **Docker:** `docker build -t finos .` then `docker run -p 8000:8000 -v finos-data:/data finos`. It runs one gunicorn worker because the database is SQLite.
+
 ## Learn
 
-The **Learn** page has eight short lessons (orders, profit and loss, diversification, settlement, options, spreads, short selling, position sizing). Each links to the live page it teaches and ends with a quiz; the best score per lesson is saved and 70% passes. Lesson text lives in `finos/lessons.py`. Options, Short selling, Portfolio and the order ticket link back to the matching lesson.
+The **Learn** page has twelve short lessons (orders, profit and loss, diversification, settlement, options, spreads, short selling, position sizing, IPOs, alerts, backtests, journaling). Each links to the live page it teaches and ends with a quiz; the best score per lesson is saved and 70% passes. Lesson text lives in `finos/lessons.py`. Options, Short selling, Portfolio and the order ticket link back to the matching lesson.
 
 ## Market discovery
 

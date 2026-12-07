@@ -9,6 +9,7 @@
   <script defer src="{{ url_for('static', filename='app.js') }}"></script>
   <script defer src="{{ url_for('static', filename='fx.js') }}"></script>
   <script defer src="{{ url_for('static', filename='live.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='tour.js') }}"></script>
   <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
   <meta name="theme-color" content="#050a09">
   <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
@@ -73,6 +74,10 @@
       {% endif %}
     </div>
   </header>
+  {% if g.user %}<section id="tour" class="tour" hidden aria-label="Quick tour" tabindex="-1">
+    <p class="tour-step" data-tour-text></p>
+    <div class="lp-cta"><button type="button" data-tour-next>Next</button><button type="button" class="secondary" data-tour-skip>Skip tour</button></div>
+  </section>{% endif %}
   {% if help_page %}
   <button class="help-open" type="button" popovertarget="help-panel" aria-label="Help for this page"><span aria-hidden="true">?</span><span class="help-text">Help</span></button>
   <aside id="help-panel" class="help-panel" popover aria-label="Help for {{ help_page[0] }}">

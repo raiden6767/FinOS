@@ -1,5 +1,6 @@
 """Deterministic daily synthetic bars limited to the account's current stage."""
 
+import math
 from datetime import date, timedelta
 from random import Random
 
@@ -33,3 +34,14 @@ def session_change(asset, stage):
     """Percent move since the previous session close; the opening session compares with the prior day's close."""
     previous = asset.price(stage - 1) if stage else daily_bars(asset, 0)[-2]["close"]
     return 100 * (asset.price(stage) - previous) / previous if previous else 0.0
+
+
+AMPLITUDE = {"Crypto": 0.004, "Forex": 0.0004, "Bond": 0.0006}
+
+
+def live_price(asset, stage, now):
+    """Session price with a small deterministic intraday wobble, in cents. Same curve as /api/quotes."""
+    phase = sum(map(ord, asset.symbol))
+    wobble = (math.sin(now / 7 + phase) + 0.5 * math.sin(now / 2.3 + 2 * phase)) / 1.5
+    base = asset.price(stage)
+    return max(1, round(base * (1 + AMPLITUDE.get(asset.kind, 0.0015) * wobble)))

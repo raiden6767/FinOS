@@ -28,6 +28,7 @@ class LearnTest(unittest.TestCase):
         right = {f"q{i}": str(q[2]) for i, q in enumerate(quiz)}
         self.assertIn(b"Passed.", self.post("/learn/orders", **right).data)
         self.assertIn(b"Best 3/3", self.client.get("/learn/").data)
+        self.assertIn(b"Recommended for you", self.client.get("/learn/").data)
         self.post("/learn/orders", **wrong)  # a worse retry keeps the best score
         with self.app.app_context():
             row = get_db().execute("SELECT best, attempts FROM lesson_progress").fetchone()

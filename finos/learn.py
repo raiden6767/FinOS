@@ -18,11 +18,34 @@ def progress(user_id):
     return {r["slug"]: r for r in get_db().execute("SELECT * FROM lesson_progress WHERE user_id = ?", (user_id,))}
 
 
+USED = [  # (lesson, reason, SQL that returns a row when the user has used the feature)
+    ("shorts", "you opened a short", "SELECT 1 FROM short_positions WHERE user_id = ?"),
+    ("options", "you hold options", "SELECT 1 FROM option_positions WHERE user_id = ?"),
+    ("spreads", "you opened a spread", "SELECT 1 FROM option_spreads WHERE user_id = ?"),
+    ("ipos", "you subscribed to an IPO", "SELECT 1 FROM ipo_subscriptions WHERE user_id = ?"),
+    ("alerts", "you set an alert", "SELECT 1 FROM price_alerts WHERE user_id = ?"),
+    ("journal", "you wrote a journal entry", "SELECT 1 FROM trading_journal WHERE user_id = ?"),
+    ("backtests", "you ran a backtest", "SELECT 1 FROM backtest_runs WHERE user_id = ?"),
+    ("orders", "you placed an order", "SELECT 1 FROM trades WHERE user_id = ?"),
+]
+
+
+def recommended(user_id, done):
+    """Lessons for features you have already used and not yet passed, then the first lesson not passed."""
+    connection = get_db()
+    passed = {s for s, r in done.items() if r["best"] * 100 >= r["total"] * 70}
+    picks = [(slug, f"Because {why}") for slug, why, sql in USED if slug not in passed and connection.execute(sql, (user_id,)).fetchone()]
+    first = next((lesson_[0] for lesson_ in LESSONS if lesson_[0] not in passed), None)
+    if first and first not in {p[0] for p in picks}:
+        picks.append((first, "Next in the course"))
+    return [(BY_SLUG[slug], why) for slug, why in picks[:3]]
+
+
 @learn.get("/")
 def index():
     done = progress(g.user["id"])
     passed = sum(1 for r in done.values() if r["best"] * 100 >= r["total"] * 70)
-    return render_template("learn.html", lessons=LESSONS, done=done, passed=passed)
+    return render_template("learn.html", lessons=LESSONS, done=done, passed=passed, picks=recommended(g.user["id"], done))
 
 
 @learn.route("/<slug>", methods=["GET", "POST"])

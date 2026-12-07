@@ -1,6 +1,7 @@
 import os
 import re
 import secrets
+import time
 import sqlite3
 from functools import wraps
 from pathlib import Path
@@ -23,7 +24,7 @@ from .history import cents, register_history_cli
 from .indicators import METRICS, OVERLAYS, calculate
 from .inventory import spot_costs
 from .ledger import journal_cash, net_funding, post_cash, register_ledger_cli
-from .market_series import daily_bars, session_change
+from .market_series import daily_bars, live_price, session_change
 from .advanced import activate_brackets, advanced, extras
 from .derivs import derivs, extra_equity, risk_summary, settle_derivatives
 from .insights import insights
@@ -71,6 +72,8 @@ def create_app(config=None):
     )
     if config:
         app.config.update(config)
+    # Market orders fill at the live tick, not the session price. Tests and FINOS_LIVE_FILLS=0 keep fills deterministic.
+    app.config.setdefault("LIVE_FILLS", not app.config.get("TESTING") and os.environ.get("FINOS_LIVE_FILLS") != "0")
     fee_bps = app.config["SPOT_FEE_BPS"]
     if type(fee_bps) is not int or not 0 <= fee_bps <= 1000:
         raise ValueError("SPOT_FEE_BPS must be an integer between 0 and 1000.")
@@ -413,6 +416,8 @@ def create_app(config=None):
                 if request.form.get("stage") != str(wallet["stage"]):
                     raise ValueError("The practice market moved. Review the new quote and try again.")
                 price = asset.price(wallet["stage"])
+                if limit_price is None and app.config["LIVE_FILLS"] and asset.kind != "Fund":
+                    price = live_price(asset, wallet["stage"], time.time())
                 delayed = app.config["SPOT_SCHEDULED_SETTLEMENT"]
                 if side == "buy" and not request.form.get("confirm") and total_cents(limit_price or price, units) * 4 > wallet["cash"]:
                     raise ValueError("This order is over 25% of your cash. Tick the large-order confirmation box and submit again.")
@@ -684,6 +689,27 @@ def create_app(config=None):
             largest_symbol=largest_holding[0].symbol if largest_holding else None,
             largest_weight=largest_holding[2] / equity if largest_holding else 0,
         )
+
+    @app.post("/portfolio/reset")
+    @signed_in
+    def reset_account():
+        """Start over: archive this account's history and open a fresh one with the same login."""
+        if request.form.get("confirm", "").strip().upper() != "RESET":
+            flash("Type RESET to confirm starting over.", "error")
+            return redirect(url_for("portfolio"), code=303)
+        old, connection = g.user, db()
+        with connection:
+            connection.execute("BEGIN IMMEDIATE")
+            connection.execute("UPDATE users SET username = ?, archived = 1 WHERE id = ?", (f"~{old['id']}~{old['username']}", old["id"]))
+            new_id = connection.execute("INSERT INTO users (username, password_hash, cash) VALUES (?, ?, ?)",
+                                        (old["username"], old["password_hash"], STARTING_CASH)).lastrowid
+            post_cash(connection, new_id, STARTING_CASH)
+            mark_equity(connection, new_id, "opening")
+            connection.execute("UPDATE lesson_progress SET user_id = ? WHERE user_id = ?", (new_id, old["id"]))
+        session.clear()
+        session["user_id"] = new_id
+        flash("Fresh start: $10,000 of practice cash and the first session. Your lesson progress was kept.", "success")
+        return redirect(url_for("markets"), code=303)
 
     @app.post("/portfolio/advance")
     @signed_in

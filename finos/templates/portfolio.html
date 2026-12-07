@@ -46,6 +46,11 @@
       <button class="secondary" type="submit">Close session and settle</button>
     </form>
   {% else %}<a href="#practice-review">See practice results</a>{% endif %}
+  <details class="reset"><summary>Start over</summary>
+    <form action="{{ url_for('reset_account') }}" method="post" class="stack">{{ csrf() }}
+      <p class="muted">Archives this account's trades and positions and gives you a fresh $10,000 at the first session. Lesson progress is kept. This cannot be undone.</p>
+      <label>Type RESET to confirm <input name="confirm" autocomplete="off" required></label>
+      <button class="secondary" type="submit">Start over</button></form></details>
  </div>
  <ol class="steps-horizontal market-steps" aria-label="Market stages">
   {% for name in stages %}
