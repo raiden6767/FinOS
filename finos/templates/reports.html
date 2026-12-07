@@ -12,6 +12,19 @@
   <div class="stat"><dt class="stat-title">Realized P&amp;L</dt><dd class="stat-value">{{ gains | money }}</dd></div>
   <div class="stat"><dt class="stat-title">Posted wallet cash</dt><dd class="stat-value">{{ balance | money }}</dd></div>
 </dl>
+{% if marks %}
+<section class="panel">
+  <h2>Practice session summary</h2>
+  <p>{{ 'Session closed' if marks.session_closed else stages[marks.stage] }} · Last recorded {{ marks.captured_at }} UTC</p>
+  {% if marks.start_event == 'baseline' %}<p>Equity change begins at the first recorded baseline.</p>{% endif %}
+  <dl class="receipt-grid">
+    <div><dt>First recorded equity</dt><dd>{{ marks.initial_equity | money }}</dd></div>
+    <div><dt>Latest recorded equity</dt><dd>{{ marks.equity | money }}</dd></div>
+    <div><dt>Change in recorded equity</dt><dd>{{ (marks.equity - marks.initial_equity) | money }}</dd></div>
+    <div><dt>Unsettled sale proceeds</dt><dd>{{ pending | money }}</dd></div>
+  </dl>
+</section>
+{% endif %}
 <section class="panel">
   <h2>Download records</h2>
   <p>Dates use UTC. CSV amounts use integer cents and quantities use thousandths of a unit. Realized gains use FIFO lot costs and net sale proceeds.</p>
@@ -19,6 +32,7 @@
     <li><a href="{{ url_for('reports.export', key=key) }}">{{ data.label }} CSV</a></li>
   {% endfor %}</ul>
   <p>Wallet cash includes posted proceeds awaiting settlement. See Portfolio for available buying power.</p>
+  <a class="button secondary" href="{{ url_for('reports.tax_exercise') }}">Tax exercise</a>
   <a class="button secondary" href="{{ url_for('spot_orders') }}">Order history</a>
   <a class="button secondary" href="{{ url_for('portfolio') }}">Back to portfolio</a>
 </section>

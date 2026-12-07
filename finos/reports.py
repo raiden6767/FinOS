@@ -4,10 +4,13 @@ import csv
 import sqlite3
 from contextlib import closing
 from dataclasses import dataclass
+from datetime import date
 from io import StringIO
 
-from flask import Blueprint, Response, abort, current_app, g, redirect, render_template, url_for
+from flask import Blueprint, Response, abort, current_app, g, redirect, render_template, request, url_for
 
+from .calculators import Field
+from .content import MARKET_STAGES
 from .db import get_db
 from .replay import balances, workspace_instruments, workspace_or_404
 from .settlement import replay_pending_cash
@@ -102,7 +105,20 @@ def index():
         "SELECT COALESCE(SUM(e.amount), 0) FROM cash_journals j JOIN cash_entries e ON e.journal_id = j.id "
         "WHERE j.user_id = ? AND j.posted = 1 AND e.account = 'wallet'", (user_id,),
     ).fetchone()[0]
-    return render_template("reports.html", summary=summary, gains=gains, balance=balance, exports=EXPORTS)
+    marks = connection.execute(
+        "WITH mine AS (SELECT * FROM spot_equity_snapshots WHERE user_id = ?) "
+        "SELECT first.event AS start_event, first.cash + first.marked_holdings AS initial_equity, "
+        "last.cash + last.marked_holdings AS equity, last.stage, last.captured_at, u.session_closed "
+        "FROM mine first JOIN mine last JOIN users u ON u.id = first.user_id "
+        "WHERE first.id = (SELECT MIN(id) FROM mine) AND last.id = (SELECT MAX(id) FROM mine)", (user_id,),
+    ).fetchone()
+    pending = connection.execute(
+        "SELECT COALESCE(SUM(t.total - t.fee), 0) FROM trades t JOIN spot_settlements s ON s.trade_id = t.id "
+        "LEFT JOIN spot_settlement_releases r ON r.trade_id = s.trade_id "
+        "WHERE t.user_id = ? AND t.side = 'sell' AND r.trade_id IS NULL", (user_id,),
+    ).fetchone()[0]
+    return render_template("reports.html", summary=summary, gains=gains, balance=balance, exports=EXPORTS,
+                           marks=marks, stages=MARKET_STAGES, pending=pending)
 
 
 def csv_rows(database, definition, parameters):
@@ -167,3 +183,53 @@ def replay_export(workspace_id, key):
         abort(404)
     workspace_or_404(get_db(), workspace_id)
     return csv_response(definition, (workspace_id, g.user["id"]), f"finos-replay-{workspace_id}-{key}")
+
+
+TAX_FIELDS = (
+    Field("short_rate", "Short-hold rate (%)", "0", "100"),
+    Field("long_rate", "Long-hold rate (%)", "0", "100"),
+    Field("long_days", "Minimum days for long holds", "1", "36500", True),
+)
+
+
+def optional_date(value):
+    if not value:
+        return None
+    try:
+        return date.fromisoformat(value).isoformat()
+    except ValueError:
+        raise ValueError("Enter valid sale dates.") from None
+
+
+@reports.route("/tax-exercise", methods=["GET", "POST"])
+def tax_exercise():
+    values = dict(short_rate="20", long_rate="10", long_days="365", start="", end="")
+    estimate, error = None, None
+    if request.method == "POST":
+        values = {key: request.form.get(key, "")[:41] for key in values}
+        try:
+            short_rate, long_rate, long_days = (field.parse(values[field.key]) for field in TAX_FIELDS)
+            start = optional_date(values["start"])
+            end = optional_date(values["end"])
+            if start and end and start > end:
+                raise ValueError("First sale date must come before or match last sale date.")
+        except ValueError as exc:
+            error = str(exc)
+        else:
+            groups = get_db().execute(
+                "SELECT CASE WHEN julianday(date(s.executed_at)) - julianday(date(b.executed_at)) >= ? "
+                "THEN 'long' ELSE 'short' END AS bucket, SUM(m.proceeds - m.cost) AS net, COUNT(*) AS lots "
+                "FROM trades s JOIN spot_lot_matches m ON m.sell_id = s.id "
+                "JOIN trades b ON b.id = m.buy_id AND b.user_id = s.user_id "
+                "WHERE s.user_id = ? AND (? IS NULL OR date(s.executed_at) >= ?) "
+                "AND (? IS NULL OR date(s.executed_at) <= ?) GROUP BY bucket",
+                (long_days, g.user["id"], start, start, end, end),
+            ).fetchall()
+            buckets = {row["bucket"]: (row["net"], row["lots"]) for row in groups}
+            estimate = []
+            for name, rate in (("short", short_rate), ("long", long_rate)):
+                gains, lots = buckets.get(name, (0, 0))
+                tax = round(max(gains, 0) * rate / 100)
+                estimate.append(dict(name=name, gains=gains, lots=lots, tax=tax))
+    return render_template("tax_exercise.html", fields=TAX_FIELDS, values=values,
+                           estimate=estimate, error=error), 422 if error else 200
