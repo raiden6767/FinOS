@@ -14,21 +14,20 @@ from .catalog import register_cli, search_catalog
 from .content import ASSETS, LESSONS, MARKET_STAGES
 from .db import close_db, get_db as db, migrate
 from .dividends import register_dividend_cli
-from .fees import execution_fee
-from .history import register_history_cli
-from .inventory import allocate_sale, spot_costs
+from .history import cents, register_history_cli
+from .inventory import spot_costs
 from .ledger import journal_cash, post_cash, register_ledger_cli
 from .market_series import daily_bars
 from .replay import replay
-from .settlement import pending_cash, pending_units, release_due
+from .settlement import pending_cash, release_due
+from .spot import (
+    available_cash, execute_fill, held_units, match_limits, reserved_cash, sellable_units,
+    submit_limit, total_cents, wallet as spot_wallet,
+)
 from .watchlist import symbols as watched_symbols, watchlist
 
 STARTING_CASH = 1_000_000
 MAX_UNITS = 10_000_000
-
-
-def total_cents(price, units):
-    return (price * units + 500) // 1000
 
 
 def parse_units(value):
@@ -246,12 +245,10 @@ def create_app(config=None):
         user_id = g.user["id"]
         with connection:
             connection.execute("BEGIN")
-            wallet = connection.execute("SELECT cash, stage, session_closed FROM users WHERE id = ?", (user_id,)).fetchone()
-            position = connection.execute("SELECT units FROM positions WHERE user_id = ? AND symbol = ?",
-                                          (user_id, symbol)).fetchone()
-            held = position["units"] if position else 0
-            available = wallet["cash"] - pending_cash(connection, user_id)
-            sellable = held - pending_units(connection, user_id, symbol)
+            wallet = spot_wallet(connection, user_id)
+            held = held_units(connection, user_id, symbol)
+            available = available_cash(connection, user_id, wallet["cash"])
+            sellable = sellable_units(connection, user_id, symbol, held)
             watched = symbol in watched_symbols(connection, user_id)
         stage = wallet["stage"]
         bars = daily_bars(asset, stage)
@@ -270,13 +267,21 @@ def create_app(config=None):
         if asset is None:
             abort(404)
         side = request.form.get("side")
+        order_type = request.form.get("order_type", "market")
         order_id = request.form.get("order_id", "")
-        if side not in ("buy", "sell") or not re.fullmatch("[0-9a-f]{32}", order_id):
+        if (side not in ("buy", "sell") or order_type not in ("market", "limit")
+                or not re.fullmatch("[0-9a-f]{32}", order_id)):
             abort(400, "Invalid order. Open the trade form and try again.")
         user_id = g.user["id"]
         connection = db()
         try:
             units = parse_units(request.form.get("units", "").strip())
+            limit_price = None
+            if order_type == "limit":
+                try:
+                    limit_price = cents(request.form.get("limit_price", "").strip())
+                except ValueError as error:
+                    raise ValueError("Enter a positive USD limit price with up to two decimal places.") from error
             with connection:
                 # Serialize cash and position checks across tabs and requests.
                 connection.execute("BEGIN IMMEDIATE")
@@ -284,57 +289,53 @@ def create_app(config=None):
                                       (user_id, order_id)).fetchone():
                     flash("That order was already filled.", "success")
                     return redirect(url_for("portfolio"), code=303)
-                wallet = connection.execute("SELECT cash, stage, session_closed FROM users WHERE id = ?", (user_id,)).fetchone()
+                if connection.execute("SELECT 1 FROM spot_limits WHERE user_id = ? AND order_key = ?",
+                                      (user_id, order_id)).fetchone():
+                    flash("That order was already submitted.", "success")
+                    return redirect(url_for("spot_orders"), code=303)
+                wallet = spot_wallet(connection, user_id)
                 if wallet["session_closed"]:
                     raise ValueError("Trading has closed for this synthetic session.")
                 if request.form.get("stage") != str(wallet["stage"]):
                     raise ValueError("The practice market moved. Review the new quote and try again.")
                 price = asset.price(wallet["stage"])
-                total = total_cents(price, units)
-                fee = execution_fee(total, fee_bps)
-                if total == 0:
-                    raise ValueError("The order total must be at least one cent.")
-                position = connection.execute(
-                    "SELECT units FROM positions WHERE user_id = ? AND symbol = ?", (user_id, symbol),
-                ).fetchone()
-                held = position["units"] if position else 0
-                if side == "buy":
-                    if wallet["cash"] - pending_cash(connection, user_id) < total + fee:
-                        raise ValueError("Your wallet cannot cover this order. Try a smaller quantity.")
-                    held += units
-                    cash_delta = -total - fee
+                delayed = app.config["SPOT_SCHEDULED_SETTLEMENT"]
+                if limit_price is None:
+                    execute_fill(connection, wallet, user_id, order_id, asset, side, units, price, fee_bps, delayed)
                 else:
-                    if held < units:
-                        raise ValueError("You can only sell units you own.")
-                    if held - pending_units(connection, user_id, symbol) < units:
-                        raise ValueError("Some units have not settled. Advance the session before selling them.")
-                    held -= units
-                    cash_delta = total - fee
-
-                connection.execute("UPDATE users SET cash = cash + ? WHERE id = ?", (cash_delta, user_id))
-                if held:
-                    connection.execute(
-                        "INSERT INTO positions VALUES (?, ?, ?) "
-                        "ON CONFLICT(user_id, symbol) DO UPDATE SET units = excluded.units",
-                        (user_id, symbol, held),
-                    )
-                else:
-                    connection.execute("DELETE FROM positions WHERE user_id = ? AND symbol = ?", (user_id, symbol))
-                trade_id = connection.execute(
-                    "INSERT INTO trades (user_id, order_id, symbol, side, units, price, total, fee) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                    (user_id, order_id, symbol, side, units, price, total, fee),
-                ).lastrowid
-                post_cash(connection, user_id, cash_delta, trade_id)
-                if side == "sell":
-                    allocate_sale(connection, trade_id, user_id, symbol, units, cash_delta)
-                if app.config["SPOT_SCHEDULED_SETTLEMENT"] and asset.kind != "Crypto":
-                    connection.execute("INSERT INTO spot_settlements VALUES (?, ?)", (trade_id, wallet["stage"] + 1))
+                    fill_id = submit_limit(connection, wallet, user_id, order_id, asset, side, units,
+                                           limit_price, fee_bps, delayed)
+                    if fill_id is None:
+                        flash("Limit order accepted. It will fill only if a synthetic quote meets your limit.", "success")
+                        return redirect(url_for("spot_orders"), code=303)
         except ValueError as error:
             flash(str(error), "error")
             return redirect(url_for("ticket", symbol=symbol), code=303)
         flash(f"{side.capitalize()} filled for {quantity(units)} {symbol} at {money(price)} per unit.", "success")
         return redirect(url_for("portfolio"), code=303)
+
+    @app.get("/orders")
+    @signed_in
+    def spot_orders():
+        items = db().execute(
+            "SELECT * FROM spot_limits WHERE user_id = ? ORDER BY status = 'open' DESC, id DESC LIMIT 100",
+            (g.user["id"],),
+        ).fetchall()
+        return render_template("spot_orders.html", orders=items)
+
+    @app.post("/orders/<int:order_id>/cancel")
+    @signed_in
+    def cancel_spot_order(order_id):
+        connection = db()
+        with connection:
+            changed = connection.execute(
+                "UPDATE spot_limits SET status = 'cancelled' WHERE id = ? AND user_id = ? AND status = 'open'",
+                (order_id, g.user["id"]),
+            ).rowcount
+        if not changed:
+            abort(404)
+        flash("Limit order cancelled. Its reservation was released.", "success")
+        return redirect(url_for("spot_orders"), code=303)
 
     @app.get("/fills/<int:fill_id>")
     @signed_in
@@ -384,6 +385,7 @@ def create_app(config=None):
             ).fetchone()[0]
             costs = spot_costs(connection, user_id)
             unsettled_cash = pending_cash(connection, user_id)
+            held_cash = reserved_cash(connection, user_id)
             realized = connection.execute(
                 "SELECT COALESCE(SUM(m.proceeds - m.cost), 0) FROM spot_lot_matches m "
                 "JOIN trades t ON t.id = m.sell_id WHERE t.user_id = ?", (user_id,),
@@ -402,7 +404,7 @@ def create_app(config=None):
             "portfolio.html", wallet=wallet, holdings=holdings, holdings_total=holdings_total,
             equity=equity, change=equity - STARTING_CASH, trades=trades, stages=MARKET_STAGES,
             realized=realized, unrealized=unrealized,
-            unsettled_cash=unsettled_cash,
+            unsettled_cash=unsettled_cash, held_cash=held_cash,
             trade_count=trade_count, return_pct=(equity - STARTING_CASH) / STARTING_CASH,
             largest_symbol=largest_holding[0].symbol if largest_holding else None,
             largest_weight=largest_holding[2] / equity if largest_holding else 0,
@@ -422,8 +424,9 @@ def create_app(config=None):
             ).rowcount
             if moved:
                 release_due(connection, g.user["id"], int(stage) + 1)
+                fills = match_limits(connection, g.user["id"], int(stage) + 1, app.config["SPOT_SCHEDULED_SETTLEMENT"])
         if moved:
-            flash("The market moved. Compare your cash and holdings below.", "success")
+            flash(f"The market moved. Limit orders filled: {fills}.", "success")
         return redirect(url_for("portfolio"), code=303)
 
     @app.post("/portfolio/close-session")
@@ -437,6 +440,8 @@ def create_app(config=None):
             ).rowcount
             if closed:
                 release_due(connection, g.user["id"], len(MARKET_STAGES))
+                connection.execute("UPDATE spot_limits SET status = 'expired' WHERE user_id = ? AND status = 'open'",
+                                   (g.user["id"],))
                 flash("Synthetic trading closed and all pending deliveries settled.", "success")
         return redirect(url_for("portfolio"), code=303)
 
