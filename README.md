@@ -32,6 +32,8 @@ Stop the local server if you want to take a backup before updating. Copy the SQL
 
 Remove `--dry-run` to commit the validated batch. The CSV contains three manually authored equity identities and no quotes or financial data. The command works locally with an operator-supplied CSV, records provenance and checksum, and rejects the entire file when validation fails. Open **Markets → Imported catalog** to inspect the results.
 
+For licensed daily USD equity or ETF candles, first import the identities and then run `python -m flask --app finos import-history --help` using the virtual environment. Supply UTF-8 columns `symbol,venue,asset_class,date,open,high,low,close,volume`. Use ISO calendar dates, prices in USD to cents precision, and integer volume. Store the dataset's adjustment policy in the source notes. Imports are local, reject overlapping bars, and retain the original batch provenance. The bars are stored separately from the synthetic market. Trading and charts in historical replay are pending.
+
 See [PRD.md](PRD.md) for the master specification and [IMPLEMENTATION.md](IMPLEMENTATION.md) for verified status.
 
 ## Practice flow

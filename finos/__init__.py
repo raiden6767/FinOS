@@ -13,6 +13,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from .catalog import register_cli, search_catalog
 from .content import ASSETS, LESSONS, MARKET_STAGES
 from .db import close_db, get_db as db, migrate
+from .history import register_history_cli
 from .ledger import journal_cash, post_cash, register_ledger_cli
 from .market_series import daily_bars
 
@@ -52,6 +53,7 @@ def create_app(config=None):
     with app.app_context():
         migrate(db())
     register_cli(app)
+    register_history_cli(app)
     register_ledger_cli(app)
 
     @app.before_request
