@@ -42,7 +42,8 @@
 
 ## P2 — execution and market tools
 
-- [ ] Watchlists, screeners, simulated depth and trade tape. §§5, 6
+- [x] Save, remove and reorder synthetic watchlist instruments per account. Sort the main market list by simulated stage gains or losses. §§5, 6 (market discovery slice)
+- [ ] Add multiple named watchlists, imported catalog favorites, full screeners, simulated depth and trade tape. §§5, 6
 - [ ] Atomic reservations, amendment and cancel, limit/stop and conditional orders, partial fills, fees, and time in force. AC-06–09
 - [ ] Borrow availability, short sale/cover, restricted proceeds and margin response. AC-10
 - [ ] Position P&L, cash and exposure reporting, and concurrency tests. AC-08, AC-16

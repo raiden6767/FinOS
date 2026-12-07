@@ -2,7 +2,13 @@
 {% block title %}Trade {{ asset.symbol }} · FinOS{% endblock %}
 {% block content %}
 <a class="back" href="{{ url_for('markets') }}">← Markets</a>
-<h1>{{ asset.symbol }} <span class="subtle">{{ asset.name }}</span></h1>
+<div class="section-heading">
+  <h1>{{ asset.symbol }} <span class="subtle">{{ asset.name }}</span></h1>
+  <form action="{{ url_for('watchlist.update', symbol=asset.symbol) }}" method="post">{{ csrf() }}
+    <input type="hidden" name="source" value="ticket">
+    <button class="secondary" type="submit" name="action" value="{{ 'remove' if watched else 'add' }}">{{ 'Remove from watchlist' if watched else 'Save to watchlist' }}</button>
+  </form>
+</div>
 <div class="trade-layout">
   <section class="terminal quote-panel" aria-labelledby="quote-heading">
     <header class="terminal-heading"><h2 id="quote-heading">Synthetic price history</h2><span>{{ asset.kind }} · USD</span></header>

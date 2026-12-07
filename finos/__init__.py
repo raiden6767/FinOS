@@ -21,6 +21,7 @@ from .ledger import journal_cash, post_cash, register_ledger_cli
 from .market_series import daily_bars
 from .replay import replay
 from .settlement import pending_cash, pending_units, release_due
+from .watchlist import symbols as watched_symbols, watchlist
 
 STARTING_CASH = 1_000_000
 MAX_UNITS = 10_000_000
@@ -66,6 +67,7 @@ def create_app(config=None):
     register_history_cli(app)
     register_dividend_cli(app)
     app.register_blueprint(replay)
+    app.register_blueprint(watchlist)
     register_ledger_cli(app)
 
     @app.before_request
@@ -170,13 +172,25 @@ def create_app(config=None):
     def markets():
         query = request.args.get("q", "").strip()[:80]
         kind = request.args.get("kind", "")
+        watching = request.args.get("view") == "watchlist"
+        sort = request.args.get("sort", "")
+        watched = watched_symbols(db(), g.user["id"])
+        universe = [ASSETS[symbol] for symbol in watched if symbol in ASSETS] if watching else ASSETS.values()
         selected = [
-            asset for asset in ASSETS.values()
+            asset for asset in universe
             if (not kind or kind == asset.kind)
             and query.casefold() in f"{asset.symbol} {asset.name}".casefold()
         ]
-        return render_template("markets.html", assets=selected, query=query, kind=kind,
-                               stage=MARKET_STAGES[g.user["stage"]])
+        stage = g.user["stage"]
+        changes = {
+            asset.symbol: 100 * (asset.price(stage) - asset.price(stage - 1)) / asset.price(stage - 1)
+            for asset in selected if stage
+        }
+        if not watching and sort in ("gainers", "losers"):
+            direction = -1 if sort == "gainers" else 1
+            selected.sort(key=lambda asset: (direction * changes.get(asset.symbol, 0), asset.symbol))
+        return render_template("markets.html", assets=selected, query=query, kind=kind, sort=sort,
+                               stage=MARKET_STAGES[stage], changes=changes, watching=watching, watched=watched)
 
     def catalog_params():
         query = request.args.get("q", "").strip()[:80]
@@ -238,6 +252,7 @@ def create_app(config=None):
             held = position["units"] if position else 0
             available = wallet["cash"] - pending_cash(connection, user_id)
             sellable = held - pending_units(connection, user_id, symbol)
+            watched = symbol in watched_symbols(connection, user_id)
         stage = wallet["stage"]
         bars = daily_bars(asset, stage)
         return render_template(
@@ -245,6 +260,7 @@ def create_app(config=None):
             holding=held, sellable=sellable, available=available, stage=stage, closed=wallet["session_closed"],
             delayed=app.config["SPOT_SCHEDULED_SETTLEMENT"] and asset.kind != "Crypto",
             order_id=secrets.token_hex(16), bars=bars, stage_name=MARKET_STAGES[stage], fee_bps=fee_bps,
+            watched=watched,
         )
 
     @app.post("/markets/<symbol>")
