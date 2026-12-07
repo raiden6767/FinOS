@@ -76,10 +76,11 @@ class ReplayTest(unittest.TestCase):
             ).encode())
         self.assertIn(b"Run backtest", self.client.get("/labs/").data)
         response = self.post(self.client, "/labs/backtests", instrument="1", start="2020-01-02",
-                             end="2020-01-17", fast="2", slow="3")
+                             end="2020-01-17", fast="2", slow="3", search="nearby")
         self.assertEqual(response.status_code, 303)
         report = self.client.get(response.location)
         self.assertIn(b"Holdout period", report.data)
+        self.assertIn(b"Training parameter search", report.data)
         self.assertIn(b"Source import batches 1, 2", report.data)
         other = self.app.test_client()
         self.register(other, "other_lab_user")

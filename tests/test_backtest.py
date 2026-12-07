@@ -42,3 +42,17 @@ class BacktestTest(unittest.TestCase):
             run(bars([10_000] * 4), 2, 3, 252)
         with self.assertRaises(ValueError):
             run(bars([10_000] * 10), 4, 3, 252)
+
+    def test_selection_uses_only_training_and_shares_warmup(self):
+        prices = [10_000 + (index % 6) * 250 for index in range(28)]
+        first = run(bars(prices), 3, 6, 252, optimize=True)
+        other = run(bars(prices[:19] + [25_000] * 9), 3, 6, 252, optimize=True)
+        self.assertEqual(first["search"], other["search"])
+        self.assertEqual(first["training"], other["training"])
+        self.assertNotEqual(first["holdout"], other["holdout"])
+        candidates = first["search"]["candidates"]
+        self.assertLessEqual(len(candidates), 25)
+        self.assertGreater(len(candidates), 1)
+        self.assertEqual((first["fast"], first["slow"]), (candidates[0]["fast"], candidates[0]["slow"]))
+        self.assertEqual(first["search"]["warmup"], max(row["slow"] for row in candidates))
+        self.assertTrue(all(left["total_return"] >= right["total_return"] for left, right in zip(candidates, candidates[1:])))

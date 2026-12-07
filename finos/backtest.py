@@ -70,23 +70,54 @@ def segment(bars, signals, start, end, periods_per_year):
     )
 
 
-def run(bars, fast, slow, periods_per_year):
-    split = len(bars) * 7 // 10
-    if not 2 <= fast < slow <= 120:
-        raise ValueError("Choose windows satisfying 2 ≤ fast < slow ≤ 120.")
-    if len(bars) > MAX_BARS or split < slow + 1:
-        raise ValueError(f"Select at most {MAX_BARS} bars and enough data to warm up the slow window before the split.")
+def sma_signals(bars, fast, slow, warmup):
     closes = [0]
     signals = []
     for bar in bars:
         closes.append(closes[-1] + bar["close_cents"])
         count = len(closes) - 1
-        if count < slow:
+        if count < warmup:
             signals.append(None)
             continue
         signals.append((closes[-1] - closes[-1 - fast]) * slow >
                        (closes[-1] - closes[-1 - slow]) * fast)
-    return dict(training=segment(bars, signals, 0, split, periods_per_year),
-                holdout=segment(bars, signals, split, len(bars), periods_per_year),
-                batches=sorted({bar["batch_id"] for bar in bars}), count=len(bars),
-                periods_per_year=periods_per_year)
+    return signals
+
+
+def nearby_windows(fast, slow, split):
+    return [
+        (short, long)
+        for short in range(max(2, fast - 2), fast + 3)
+        for long in range(max(3, slow - 2), min(120, slow + 2, split - 1) + 1)
+        if short < long
+    ]
+
+
+def run(bars, fast, slow, periods_per_year, optimize=False):
+    split = len(bars) * 7 // 10
+    if not 2 <= fast < slow <= 120:
+        raise ValueError("Choose windows satisfying 2 ≤ fast < slow ≤ 120.")
+    if len(bars) > MAX_BARS or split < slow + 1:
+        raise ValueError(f"Select at most {MAX_BARS} bars and enough data to warm up the slow window before the split.")
+
+    pairs = nearby_windows(fast, slow, split) if optimize else [(fast, slow)]
+    warmup = max(long for _, long in pairs)
+    training_bars = bars[:split]
+    records = []
+    for short, long in pairs:
+        signals = sma_signals(training_bars, short, long, warmup)
+        training = segment(training_bars, signals, 0, split, periods_per_year)
+        records.append((short, long, training))
+    records.sort(key=lambda row: (-row[2]["equity"][-1]["close"], row[2]["drawdown"], row[0], row[1]))
+    chosen_fast, chosen_slow, training = records[0]
+    signals = sma_signals(bars, chosen_fast, chosen_slow, warmup)
+    result = dict(training=training, holdout=segment(bars, signals, split, len(bars), periods_per_year),
+                  batches=sorted({bar["batch_id"] for bar in bars}), count=len(bars),
+                  periods_per_year=periods_per_year, fast=chosen_fast, slow=chosen_slow)
+    if optimize:
+        result["search"] = dict(fast=fast, slow=slow, warmup=warmup, candidates=[
+            dict(fast=short, slow=long, total_return=metrics["total_return"],
+                 drawdown=metrics["drawdown"], fills=len(metrics["trades"]))
+            for short, long, metrics in records
+        ])
+    return result

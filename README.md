@@ -147,3 +147,11 @@ with less than their starting balance. Repeat the inputs and seed in the
 same runtime to reproduce a run. Saved inputs and results are private to
 the signed-in account. The model excludes flows, costs and taxes and
 illustrates assumptions rather than predicting market returns.
+
+To compare SMA settings, select **Compare nearby windows on training data**
+in the backtest form. FinOS tests up to 25 pairs within two periods of the
+entered windows. Candidates use a shared warm-up and rank by ending
+training equity, then by lower drawdown and shorter windows. Only the
+selected pair is evaluated on the holdout dates. The report saves the
+candidate scores. Choosing parameters from historical results can overfit
+even when a separate holdout is used.

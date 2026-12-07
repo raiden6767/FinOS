@@ -58,14 +58,18 @@ def create():
         (instrument_id, start, end, MAX_BARS + 1),
     ).fetchall()
     try:
-        result = run(bars, fast, slow, 365 if instrument["asset_class"] == "crypto" else 252)
+        search = request.form.get("search", "")
+        if search not in ("", "nearby"):
+            raise ValueError("Choose a supported parameter search.")
+        result = run(bars, fast, slow, 365 if instrument["asset_class"] == "crypto" else 252,
+                     optimize=search == "nearby")
     except ValueError as error:
         abort(400, str(error))
     with connection:
         saved = connection.execute(
             "INSERT INTO backtest_runs (user_id, instrument_id, start_date, end_date, fast, slow, result) "
             "VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (g.user["id"], instrument_id, start, end, fast, slow, json.dumps(result, allow_nan=False)),
+            (g.user["id"], instrument_id, start, end, result["fast"], result["slow"], json.dumps(result, allow_nan=False)),
         )
     return redirect(url_for("labs.report", run_id=saved.lastrowid), code=303)
 
