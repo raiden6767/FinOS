@@ -59,7 +59,7 @@ document.addEventListener("DOMContentLoaded", () => {
       for (const [k, q] of Object.entries(quotes)) last[k] = q.price;
     } catch (_) { /* offline: keep static prices */ }
   }
-  if (document.querySelector("[data-live]") || document.body.dataset.auth) {
+  if (document.body.dataset.auth) {
     poll();
     setInterval(() => { if (!document.hidden) poll(); }, 2500);
   }
