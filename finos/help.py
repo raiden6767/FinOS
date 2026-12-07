@@ -77,6 +77,17 @@ HELP = {
     "receipt": ("Receipt", "The record of one filled order.",
         ["Check price, units, fee and total.", "Review the lots it matched and the realized result.", "Go back to Orders or Portfolio."],
         [("Lot", "A single buy that a sell is matched against.")]),
+    "settings": ("Settings", "Manage your login and your data.",
+        ["Change your password: enter the current one and a new one of at least 10 characters.", "Make a new recovery code if you lost yours. It is shown once and replaces the old one.", "Download all your data as JSON, or your trades as CSV.", "Delete account closes it and removes you from the leaderboard."],
+        [("Recovery code", "The only way to reset a forgotten password. Save it somewhere safe."), ("Delete account", "Archives your account. You cannot sign in with that username again.")]),
+    "forgot": ("Reset password", "Get back into your account with your recovery code.",
+        ["Enter your username.", "Enter the recovery code from when you registered (like ABCD-EFGH-JKMN).", "Choose a new password and submit. You get a new recovery code afterwards."],
+        [("Recovery code", "One-time code shown when you registered or made a new one in Settings.")]),
+    "goals": ("Goals", "Badges that track how much of the platform you have used and how you are doing.",
+        ["Read each goal: a dot means it is done and shows what you need for the rest.", "Do the thing (place a limit order, open a spread, diversify) and come back. Goals update on their own.", "Use the lesson link on a goal to learn how."],
+        [("Goal", "A badge earned from your real activity. Nothing is stored; it is worked out from your trades and positions.")]),
+    "glossary": ("Glossary", "Plain-language definitions of the terms used across FinOS.",
+        ["Scan the list or use your browser's find (Ctrl+F).", "Follow a lesson link to learn a term in context."], [("Glossary", "An A to Z list of terms.")]),
     "admin": ("Admin", "Operator tools for managing data and users.",
         ["Review the audit log.", "Roll back an imported batch if it was wrong."], [("Audit log", "A record of admin actions.")]),
 }
@@ -89,7 +100,7 @@ PAGE = {
     "replay.detail": "replay", "replay.receipt": "receipt", "reports.replay_report": "replay", "labs.index": "labs",
     "labs.calculators": "labs", "labs.calculator": "labs", "labs.monte_carlo": "labs", "labs.monte_carlo_report": "labs",
     "labs.report": "labs", "journal.index": "journal", "journal.create": "journal", "journal.edit": "journal",
-    "reports.index": "reports", "reports.tax_exercise": "reports", "catalog": "catalog", "learn.index": "learn",
+    "reports.index": "reports", "reports.tax_exercise": "reports", "catalog": "catalog", "learn.index": "learn", "account.settings": "settings", "account.forgot": "forgot", "goals.index": "goals", "learn.glossary": "glossary", "learn.certificate": "learn",
     "learn.lesson": "learn", "fill_receipt": "receipt", "depth_receipt": "receipt", "admin.index": "admin",
 }
 

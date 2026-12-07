@@ -19,6 +19,12 @@
     {% endif %}
   </dl>
 </section>
+{% if review %}
+<section class="portfolio-section" aria-label="Trade review"><h2>Trade review</h2>
+  <p>Result of the lots sold: <strong class="{{ 'gain' if review.gain > 0 else 'loss' if review.gain < 0 else '' }}">{{ '+' if review.gain > 0 else '' }}{{ review.gain | money }} ({{ '%+.1f%%' | format(review.pct) }})</strong>. {{ review.tip }}</p>
+  <p class="muted"><a href="{{ url_for('learn.lesson', slug=review.lesson) }}">Learn more</a> or <a href="{{ url_for('journal.create', fill=fill.id) }}">write it up in your journal</a>.</p>
+</section>
+{% endif %}
 {% if allocations %}
 <section class="portfolio-section">
   <h2>FIFO lot allocations</h2>

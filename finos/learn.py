@@ -68,3 +68,27 @@ def lesson(slug):
     index_of = [lesson_[0] for lesson_ in LESSONS].index(slug)
     nxt = LESSONS[index_of + 1] if index_of + 1 < len(LESSONS) else None
     return render_template("lesson.html", item=item, result=result, nxt=nxt, best=progress(g.user["id"]).get(slug))
+
+
+@learn.get("/glossary")
+def glossary():
+    from .help import BASICS, HELP  # noqa: PLC0415
+    terms = {}
+    for entry in HELP.values():
+        for term, meaning in entry[3]:
+            terms.setdefault(term, meaning)
+    for term, meaning in BASICS:
+        terms.setdefault(term, meaning)
+    return render_template("glossary.html", terms=sorted(terms.items(), key=lambda kv: kv[0].lower()))
+
+
+@learn.get("/certificate")
+def certificate():
+    done = progress(g.user["id"])
+    passed = sum(1 for r in done.values() if r["best"] * 100 >= r["total"] * 70)
+    if passed < len(LESSONS):
+        from flask import flash  # noqa: PLC0415
+        flash(f"Pass all {len(LESSONS)} lessons to earn the certificate. You have passed {passed}.", "error")
+        return redirect(url_for("learn.index"))
+    latest = max(r["updated_at"] for r in done.values())[:10]
+    return render_template("certificate.html", date=latest, lessons_total=len(LESSONS))

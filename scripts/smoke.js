@@ -3,7 +3,7 @@ const { chromium } = require("playwright");
 const fs = require("fs");
 const base = process.argv[2] || "http://127.0.0.1:5000";
 const PAGES = ["/overview", "/markets", "/markets/AAPL", "/portfolio", "/options?symbol=AAPL", "/shorts", "/funding", "/analytics",
-  "/alerts", "/leaderboard", "/learn/", "/learn/orders", "/ipo", "/labs/", "/journal/", "/replay", "/charts"];
+  "/alerts", "/leaderboard", "/learn/", "/learn/orders", "/learn/glossary", "/goals/", "/settings", "/ipo", "/labs/", "/journal/", "/replay", "/charts"];
 let failed = 0;
 const check = (ok, what) => { if (!ok) { failed++; console.log("FAIL", what); } else console.log("ok  ", what); };
 (async () => {

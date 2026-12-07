@@ -86,6 +86,9 @@ For USD cash dividends, run `python -m flask --app finos import-dividends --help
 
 - **Live fills:** market orders for non-fund instruments fill at the live tick (the same small deterministic wobble `/api/quotes` shows) instead of the flat session price. Set `FINOS_LIVE_FILLS=0` to fill at the session price. Tests use the session price unless a test turns it on.
 - **Start over:** Portfolio > Start over archives the account (history stays in the database, hidden from the leaderboard) and opens a fresh $10,000 account with the same login. Lesson progress is kept.
+- **Slippage:** with live fills on, a market order moves the price against you by 1 basis point per $2,000 of order value (capped at 1%).
+- **Accounts:** registration shows a one-time recovery code. Forgot password uses it; Settings changes the password, makes a new code, downloads your data as JSON and deletes the account (archives it).
+- **Goals, glossary, certificate:** `/goals/` shows 13 badges computed from your activity; `/learn/glossary` lists every term; `/learn/certificate` unlocks after all lessons are passed.
 - **CI:** `.github/workflows/test.yml` runs the Python tests on every push and pull request.
 - **Browser smoke test:** with the app running, `node scripts/smoke.js http://127.0.0.1:5000` crawls the main pages at desktop and phone width, checks Advance and the Help drawer, and fails on overflow or console errors. Set `AXE=/path/to/axe.min.js` to add an accessibility scan.
 - **Docker:** `docker build -t finos .` then `docker run -p 8000:8000 -v finos-data:/data finos`. It runs one gunicorn worker because the database is SQLite.

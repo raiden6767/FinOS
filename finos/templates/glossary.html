@@ -1,0 +1,6 @@
+{% extends 'base.html' %}
+{% block title %}Glossary · Learn · FinOS{% endblock %}
+{% block content %}
+<div class="section-heading"><div><h1>Glossary</h1><p>Plain-language definitions of the terms used across FinOS. <a href="{{ url_for('learn.index') }}">Back to lessons</a></p></div></div>
+<section class="terminal spotlight" aria-label="Terms"><dl class="glossary-list">{% for term, meaning in terms %}<dt>{{ term }}</dt><dd>{{ meaning }}</dd>{% endfor %}</dl></section>
+{% endblock %}

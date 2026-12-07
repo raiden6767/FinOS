@@ -31,6 +31,8 @@ from .insights import insights
 from .pro import check_alerts, pro
 from .ipo import allocate_ipos, ipo
 from .help import BASICS, for_endpoint
+from .account import account, new_recovery_code
+from .goals import goals
 from .journal import journal
 from .learn import learn
 from .labs import labs
@@ -89,6 +91,8 @@ def create_app(config=None):
     app.register_blueprint(labs)
     app.register_blueprint(journal)
     app.register_blueprint(learn)
+    app.register_blueprint(account)
+    app.register_blueprint(goals)
     app.register_blueprint(reports)
     app.register_blueprint(watchlist)
     app.register_blueprint(ipo)
@@ -233,11 +237,13 @@ def create_app(config=None):
                     ).lastrowid
                     post_cash(connection, user_id, STARTING_CASH)
                     mark_equity(connection, user_id, "opening")
+                    code = new_recovery_code(connection, user_id)
             except sqlite3.IntegrityError:
                 return render_template("auth.html", register=True,
                                        error="That username is already taken."), 409
             session.clear()
             session["user_id"] = user_id
+            flash(f"Welcome! Your recovery code is {code}. Save it now: it is the only way to reset a forgotten password and it is shown once.", "success")
             return redirect(url_for("markets"), code=303)
         return render_template("auth.html", register=True)
 
@@ -256,7 +262,7 @@ def create_app(config=None):
                                        error="Too many sign-in attempts. Wait a few minutes and try again."), 429, {
                     "Retry-After": str(retry_after),
                 }
-            user = connection.execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
+            user = connection.execute("SELECT * FROM users WHERE username = ? AND archived = 0", (username,)).fetchone()
             password = request.form.get("password", "")
             password_hash = user["password_hash"] if user else dummy_hash
             if len(password) <= 128 and check_password_hash(password_hash, password) and user:
@@ -418,6 +424,9 @@ def create_app(config=None):
                 price = asset.price(wallet["stage"])
                 if limit_price is None and app.config["LIVE_FILLS"] and asset.kind != "Fund":
                     price = live_price(asset, wallet["stage"], time.time())
+                    # Size moves the price against you: 1 basis point per $2,000, capped at 1%.
+                    impact = min(100, total_cents(price, units) // 200_000)
+                    price = price * (10_000 + impact if side == "buy" else 10_000 - impact) // 10_000
                 delayed = app.config["SPOT_SCHEDULED_SETTLEMENT"]
                 if side == "buy" and not request.form.get("confirm") and total_cents(limit_price or price, units) * 4 > wallet["cash"]:
                     raise ValueError("This order is over 25% of your cash. Tick the large-order confirmation box and submit again.")
@@ -626,8 +635,23 @@ def create_app(config=None):
             "SELECT s.due_session, r.released_session FROM spot_settlements s "
             "LEFT JOIN spot_settlement_releases r USING (trade_id) WHERE s.trade_id = ?", (fill_id,),
         ).fetchone()
+        review = None
+        if fill["side"] == "sell" and allocations:
+            gain = sum(a["proceeds"] - a["cost"] for a in allocations)
+            cost = sum(a["cost"] for a in allocations)
+            pct = 100 * gain / cost if cost else 0
+            if gain > 0:
+                tip = "A gain. Check whether you sold on a plan or on a feeling, and write that down in the journal."
+                lesson = "journal"
+            elif gain < 0:
+                tip = "A loss. Compare it with the exit you intended. A stop order would have limited it in advance."
+                lesson = "risk"
+            else:
+                tip = "Break-even after fees."
+                lesson = "pnl"
+            review = {"gain": gain, "pct": pct, "tip": tip, "lesson": lesson}
         return render_template("fill.html", fill=fill, journal=journal, allocations=allocations,
-                               settlement=settlement, stages=MARKET_STAGES)
+                               settlement=settlement, stages=MARKET_STAGES, review=review)
 
     @app.get("/portfolio")
     @signed_in

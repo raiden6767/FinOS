@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% block title %}Settings · FinOS{% endblock %}
+{% block content %}
+<div class="section-heading"><div><h1>Settings</h1><p>Manage your login and your data. Each change asks for your current password.</p></div></div>
+<div class="overview-grid">
+  <section class="terminal spotlight" aria-label="Change password"><h2>Change password</h2>
+    <form method="post" class="stack">{{ csrf() }}<input type="hidden" name="action" value="password">
+      <label>Current password <input type="password" name="password" autocomplete="current-password" required maxlength="128"></label>
+      <label>New password <input type="password" name="new_password" autocomplete="new-password" required minlength="10" maxlength="128"></label>
+      <button type="submit">Change password</button></form></section>
+  <section class="terminal spotlight" aria-label="Recovery code"><h2>Recovery code</h2>
+    <p class="muted">A recovery code is the only way to reset a forgotten password. {{ 'You have one saved. Making a new one replaces it.' if has_code else 'You do not have one yet.' }}</p>
+    <form method="post" class="stack">{{ csrf() }}<input type="hidden" name="action" value="recovery">
+      <label>Current password <input type="password" name="password" autocomplete="current-password" required maxlength="128"></label>
+      <button class="secondary" type="submit">Make a new recovery code</button></form></section>
+  <section class="terminal spotlight" aria-label="Your data"><h2>Your data</h2>
+    <p class="muted">Download your trades, positions, shorts, options, alerts, journal and lesson progress as JSON. Trades are also available as <a href="{{ url_for('export_trades') }}" download>CSV</a>.</p>
+    <p><a class="button secondary" href="{{ url_for('account.export_all') }}" download>Download all my data</a></p></section>
+  <section class="terminal spotlight" aria-label="Delete account"><h2>Delete account</h2>
+    <p class="muted">Closes your account and removes you from the leaderboard. You cannot sign in again with this username.</p>
+    <form method="post" class="stack">{{ csrf() }}<input type="hidden" name="action" value="delete">
+      <label>Current password <input type="password" name="password" autocomplete="current-password" required maxlength="128"></label>
+      <label>Type DELETE to confirm <input name="confirm" autocomplete="off" required></label>
+      <button class="secondary" type="submit">Delete my account</button></form></section>
+</div>
+{% endblock %}
