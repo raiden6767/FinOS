@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% block title %}Historical replay · FinOS{% endblock %}
+{% block content %}
+<h1>Historical replay</h1>
+<p>Step through locally imported daily prices and submit virtual trades in a separate wallet.</p>
+<section class="panel">
+  <h2>New workspace</h2>
+  {% if instruments %}
+    <form class="filters" method="post">{{ csrf() }}
+      <label>Instrument <select name="instrument_id" required>
+        {% for item in instruments %}<option value="{{ item.id }}">{{ item.symbol }} · {{ item.venue }} · {{ item.name }}</option>{% endfor %}
+      </select></label>
+      <button type="submit">Start at first session</button>
+    </form>
+  {% else %}
+    <p>No historical prices are installed. Import a sourced daily price CSV using <code>import-history</code> to enable replay.</p>
+  {% endif %}
+</section>
+{% if workspaces %}
+  <section class="portfolio-section"><h2>Your workspaces</h2>
+    <div class="terminal table-wrap" role="region" tabindex="0" aria-label="Replay workspaces">
+      <table><thead><tr><th scope="col">Instrument</th><th scope="col">As of</th><th scope="col">Workspace</th></tr></thead>
+      <tbody>{% for workspace in workspaces %}
+        <tr><th scope="row">{{ workspace.symbol }} · {{ workspace.venue }}</th><td>{{ workspace.as_of }}</td><td><a href="{{ url_for('replay.detail', workspace_id=workspace.id) }}">Open #{{ workspace.id }}</a></td></tr>
+      {% endfor %}</tbody></table>
+    </div>
+  </section>
+{% endif %}
+{% endblock %}

@@ -1,39 +1,48 @@
-const canvas = document.querySelector("[data-series]");
+const chart = document.querySelector("[data-chart]");
 
-if (canvas) {
-  const bars = JSON.parse(canvas.dataset.series);
+if (chart) {
+  const canvas = chart.querySelector("canvas");
+  const toolbar = chart.querySelector(".chart-toolbar");
+  const mode = chart.querySelector("[data-chart-mode]");
+  const range = chart.querySelector("[data-chart-range]");
+  const readout = chart.querySelector("[data-chart-readout]");
+  const data = JSON.parse(canvas.dataset.series);
   const context = canvas.getContext("2d");
   const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+  const format = cents => currency.format(cents / 100);
   let frame = 0;
+  let selected = null;
+  let plot;
+  let bars;
 
   function render() {
     const { width, height } = canvas.getBoundingClientRect();
     if (!width || !height || !context) return;
-
+    bars = data.slice(-(Number(range.value) || data.length));
+    const detailed = mode.value === "candles" || mode.value === "ohlc";
     const ratio = Math.min(window.devicePixelRatio || 1, 3);
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
 
     const theme = getComputedStyle(canvas);
-    const top = 16;
-    const bottom = height - 30;
-    const left = 12;
-    const high = Math.max(...bars.map(bar => bar.close));
-    const low = Math.min(...bars.map(bar => bar.close));
-    const padding = Math.max((high - low) * 0.1, 1);
+    const color = token => theme.getPropertyValue(token).trim();
+    const top = 16, left = 12, bottom = height - 32;
+    const high = Math.max(...bars.map(bar => detailed ? bar.high : bar.close));
+    const low = Math.min(...bars.map(bar => detailed ? bar.low : bar.close));
+    const padding = Math.max((high - low) * .12, 1);
     context.font = "12px system-ui";
-    const labelWidth = Math.max(
-      context.measureText(currency.format((high + padding) / 100)).width,
-      context.measureText(currency.format((low - padding) / 100)).width,
-    );
-    const right = width - labelWidth - 16;
-    const x = index => left + index * (right - left) / (bars.length - 1);
-    const y = close => top + (high + padding - close) * (bottom - top) / (high - low + 2 * padding);
+    const labelWidth = Math.max(context.measureText(format(high + padding)).width,
+      context.measureText(format(low - padding)).width);
+    const right = Math.max(left + 12, width - labelWidth - 16);
+    const step = (right - left) / bars.length;
+    const x = index => left + (index + .5) * step;
+    const y = price => top + (high + padding - price) * (bottom - top) / (high - low + 2 * padding);
+    plot = { left, step };
 
     context.textBaseline = "middle";
-    context.fillStyle = theme.getPropertyValue("--muted");
-    context.strokeStyle = theme.getPropertyValue("--line");
+    context.fillStyle = color("--muted");
+    context.strokeStyle = color("--line");
     for (let index = 0; index <= 3; index++) {
       const price = high + padding - index * (high - low + 2 * padding) / 3;
       const row = y(price);
@@ -41,21 +50,76 @@ if (canvas) {
       context.moveTo(left, row);
       context.lineTo(right, row);
       context.stroke();
-      context.fillText(currency.format(price / 100), right + 7, row);
+      context.fillText(format(price), right + 7, row);
+    }
+    context.fillText(bars[0].date, left, height - 13);
+    if (bars.length > 1) {
+      context.textAlign = "right";
+      context.fillText(bars.at(-1).date, right, height - 13);
     }
 
-    context.fillText(bars[0].date, left, height - 12);
-    context.textAlign = "right";
-    context.fillText(bars.at(-1).date, right, height - 12);
-    context.strokeStyle = theme.getPropertyValue("--green");
-    context.lineWidth = 2;
-    context.lineJoin = "round";
-    context.beginPath();
-    bars.forEach((bar, index) => {
-      if (index === 0) context.moveTo(x(index), y(bar.close));
-      else context.lineTo(x(index), y(bar.close));
-    });
-    context.stroke();
+    if (detailed) {
+      const body = Math.min(step * .35, 13);
+      bars.forEach((bar, index) => {
+        const center = x(index);
+        const opening = y(bar.open), closing = y(bar.close);
+        context.fillStyle = context.strokeStyle = color(bar.close >= bar.open ? "--green" : "--sell-ink");
+        context.beginPath();
+        context.moveTo(center, y(bar.high));
+        context.lineTo(center, y(bar.low));
+        if (mode.value === "ohlc") {
+          context.moveTo(center - body, opening);
+          context.lineTo(center, opening);
+          context.moveTo(center, closing);
+          context.lineTo(center + body, closing);
+        } else {
+          context.fillRect(center - body, Math.min(opening, closing), body * 2, Math.max(1.5, Math.abs(closing - opening)));
+        }
+        context.stroke();
+      });
+    } else {
+      function trace() {
+        context.beginPath();
+        bars.forEach((bar, index) => {
+          if (index === 0) context.moveTo(x(index), y(bar.close));
+          else context.lineTo(x(index), y(bar.close));
+        });
+      }
+      if (mode.value === "area" && bars.length > 1) {
+        const gradient = context.createLinearGradient(0, top, 0, bottom);
+        gradient.addColorStop(0, color("--chart-fill"));
+        gradient.addColorStop(1, "transparent");
+        trace();
+        context.lineTo(x(bars.length - 1), bottom);
+        context.lineTo(x(0), bottom);
+        context.closePath();
+        context.fillStyle = gradient;
+        context.fill();
+      }
+      context.strokeStyle = context.fillStyle = color("--green");
+      context.lineWidth = 2;
+      context.lineJoin = "round";
+      if (bars.length === 1) {
+        context.beginPath();
+        context.arc(x(0), y(bars[0].close), 3, 0, Math.PI * 2);
+        context.fill();
+      } else {
+        trace();
+        context.stroke();
+      }
+    }
+
+    if (selected !== null) {
+      const cursor = x(selected);
+      context.beginPath();
+      context.strokeStyle = color("--muted");
+      context.lineWidth = 1;
+      context.setLineDash([4, 4]);
+      context.moveTo(cursor, top);
+      context.lineTo(cursor, bottom);
+      context.stroke();
+      context.setLineDash([]);
+    }
   }
 
   function scheduleRender() {
@@ -63,10 +127,38 @@ if (canvas) {
     frame = requestAnimationFrame(render);
   }
 
-  new ResizeObserver(scheduleRender).observe(canvas);
-  new MutationObserver(scheduleRender).observe(document.documentElement, {
-    attributes: true,
-    attributeFilter: ["data-theme"],
-  });
-  scheduleRender();
+  function inspect(index) {
+    if (!bars) return;
+    const next = Math.min(bars.length - 1, Math.max(0, index));
+    if (selected === next) return;
+    selected = next;
+    const bar = bars[next];
+    const prices = [["Open", bar.open], ["High", bar.high], ["Low", bar.low], ["Close", bar.close]];
+    readout.textContent = [bar.date, ...prices.map(([label, value]) => label + " " + format(value)),
+      ...(bar.volume === undefined ? [] : ["Volume " + bar.volume.toLocaleString("en-US")])].join(" · ");
+    scheduleRender();
+  }
+
+  if (context && data.length) {
+    toolbar.hidden = false;
+    mode.addEventListener("change", scheduleRender);
+    range.addEventListener("change", () => {
+      selected = null;
+      readout.textContent = "";
+      scheduleRender();
+    });
+    canvas.addEventListener("pointermove", event => {
+      if (plot) inspect(Math.floor((event.clientX - canvas.getBoundingClientRect().left - plot.left) / plot.step));
+    });
+    canvas.addEventListener("keydown", event => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      if (bars) inspect((selected ?? bars.length - 1) + (event.key === "ArrowLeft" ? -1 : 1));
+    });
+    new ResizeObserver(scheduleRender).observe(canvas);
+    new MutationObserver(scheduleRender).observe(document.documentElement, {
+      attributes: true, attributeFilter: ["data-theme"],
+    });
+    scheduleRender();
+  }
 }
