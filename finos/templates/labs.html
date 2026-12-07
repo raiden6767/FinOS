@@ -15,7 +15,10 @@
 <a class="secondary" href="{{ url_for('labs.index') }}">Back to Strategy Lab</a>
 <section class="panel">
   <h2>{{ saved.symbol }} · {{ saved.venue }}</h2>
-  <p>{{ saved.start_date }} to {{ saved.end_date }} · {{ report.count }} bars{% if report.dca %} · Dollar-cost averaging{% elif not report.rules %} · SMA {{ saved.fast }} / {{ saved.slow }}{% endif %}</p>
+  <p>{{ saved.start_date }} to {{ saved.end_date }} · {{ report.count }} bars{% if report.grid %} · Long-only grid{% elif report.dca %} · Dollar-cost averaging{% elif not report.rules %} · SMA {{ saved.fast }} / {{ saved.slow }}{% endif %}</p>
+  {% if report.grid %}
+  <p>Budget {{ report.grid.budget | money }} per interval. Levels {% for level in report.grid.levels %}{{ level | money }}{% if not loop.last %}, {% endif %}{% endfor %}.</p>
+  {% endif %}
   {% if report.dca %}
   <p>Up to {{ report.dca.installment | money }} every {{ report.dca.cadence }} recorded session(s), using the initial cash balance.</p>
   {% endif %}
@@ -64,15 +67,18 @@
     {% for name, value in [('Profit factor', result.profit_factor), ('Sharpe ratio', result.sharpe), ('Sortino ratio', result.sortino)] %}
       <dt>{{ name }}</dt><dd>{{ '%.2f' | format(value) if value is not none else 'Unavailable' }}</dd>
     {% endfor %}
-    {% if report.dca %}<dt>Scheduled purchases</dt><dd>{{ result.scheduled }}</dd>{% endif %}
+    {% if report.grid %}
+  <p>Budget {{ report.grid.budget | money }} per interval. Levels {% for level in report.grid.levels %}{{ level | money }}{% if not loop.last %}, {% endif %}{% endfor %}.</p>
+  {% endif %}
+  {% if report.dca %}<dt>Scheduled purchases</dt><dd>{{ result.scheduled }}</dd>{% endif %}
     <dt>Fills</dt><dd>{{ result.trades | length }}</dd>
     <dt>Execution costs</dt><dd>{{ result.costs | money }}</dd>
   </dl>
   {% if result.trades %}
     <details><summary>Model fills</summary>
       <div class="table-wrap" role="region" aria-label="{{ label }} model fills" tabindex="0">
-        <table><thead><tr>{% for heading in ('Signal date', 'Fill date', 'Side', 'Shares', 'Fill price', 'Fee') %}<th scope="col">{{ heading }}</th>{% endfor %}</tr></thead>
-        <tbody>{% for trade in result.trades %}<tr><td>{{ trade.signal }}</td><td>{{ trade.date }}</td><td>{{ trade.side }}</td><td>{{ trade.quantity }}</td><td>{{ trade.price | money }}</td><td>{{ trade.fee | money }}</td></tr>{% endfor %}</tbody></table>
+        <table><thead><tr>{% for heading in ('Signal date', 'Fill date', 'Side', 'Shares', 'Fill price', 'Fee') + (('Grid level',) if report.grid else ()) %}<th scope="col">{{ heading }}</th>{% endfor %}</tr></thead>
+        <tbody>{% for trade in result.trades %}<tr><td>{{ trade.signal }}</td><td>{{ trade.date }}</td><td>{{ trade.side }}</td><td>{{ trade.quantity }}</td><td>{{ trade.price | money }}</td><td>{{ trade.fee | money }}</td>{% if report.grid %}<td>{{ trade.level | money }}</td>{% endif %}</tr>{% endfor %}</tbody></table>
       </div>
     </details>
   {% else %}<p>No trades filled in this period.</p>{% endif %}
@@ -138,6 +144,22 @@
     <label>Budget per purchase (USD) <input type="number" name="installment" value="1000" min="1" max="100000" step="0.01" required></label>
     <label>Interval in recorded sessions <input type="number" name="cadence" value="5" min="1" max="120" step="1" required></label>
     <button type="submit">Run DCA backtest</button>
+  </form>
+</section>
+{% endif %}
+{% if instruments %}
+<section class="panel">
+  <h2>Backtest a price grid</h2>
+  <p>A downward close crossing can buy at a grid level. An upward close crossing can sell that interval’s shares at the next level. Fills are attempted at the next recorded open only when the modeled price respects the level. Open positions can lose value outside the grid.</p>
+  <form method="post" action="{{ url_for('labs.create') }}">
+    {{ csrf() }}
+    <input type="hidden" name="strategy" value="grid">
+    {{ data_range(instruments) }}
+    <label>Lower price (USD) <input type="number" name="lower" min="0.01" max="100000000" step="0.01" required></label>
+    <label>Upper price (USD) <input type="number" name="upper" min="0.01" max="100000000" step="0.01" required></label>
+    <label>Grid intervals <input type="number" name="rungs" value="5" min="2" max="20" step="1" required></label>
+    <label>Budget per interval (USD) <input type="number" name="budget" value="1000" min="1" max="100000" step="0.01" required></label>
+    <button type="submit">Run grid backtest</button>
   </form>
 </section>
 {% endif %}

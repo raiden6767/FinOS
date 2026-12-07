@@ -8,6 +8,7 @@ from flask import Blueprint, abort, g, redirect, render_template, request, url_f
 from .backtest import MAX_BARS, run, run_dca, run_rules
 from .calculators import CALCULATORS, Field
 from .db import get_db
+from .grid import run_grid
 from .monte_carlo import DEFAULTS, FIELDS, simulate
 from .strategy_rules import INDICATORS, OPERATORS, Rules
 
@@ -72,6 +73,16 @@ def create():
                 raise ValueError("Enter an installment with at most two decimal places.")
             cadence = Field("cadence", "Interval", "1", "120", True).parse(request.form.get("cadence", ""))
             result = run_dca(bars, round(installment * 100), cadence, periods)
+        elif mode == "grid":
+            prices = []
+            for key, label in (("lower", "Lower price"), ("upper", "Upper price"), ("budget", "Budget per interval")):
+                cents = Field(key, label, "0.01", "100000000").parse(request.form.get(key, "")) * 100
+                if cents != round(cents):
+                    raise ValueError(f"{label} supports at most two decimal places.")
+                prices.append(round(cents))
+            rungs = Field("rungs", "Grid intervals", "2", "20", True).parse(request.form.get("rungs", ""))
+            lower, upper, budget = prices
+            result = run_grid(bars, lower, upper, rungs, budget, periods)
         elif mode == "sma":
             search = request.form.get("search", "")
             if search not in ("", "nearby"):

@@ -95,6 +95,12 @@ class ReplayTest(unittest.TestCase):
         dca_report = self.client.get(dca_run.location).data
         self.assertIn(b"Scheduled purchases", dca_report)
         self.assertIn(b"$1,000.25", dca_report)
+        grid_run = self.post(self.client, "/labs/backtests", instrument="1", start="2020-01-02",
+                             end="2020-01-26", strategy="grid", lower="90", upper="140", rungs="5", budget="2000")
+        self.assertEqual(grid_run.status_code, 303)
+        grid_report = self.client.get(grid_run.location)
+        self.assertEqual(grid_report.status_code, 200)
+        self.assertIn(b"Long-only grid", grid_report.data)
         other = self.app.test_client()
         self.register(other, "other_lab_user")
         self.assertEqual(other.get(response.location).status_code, 404)
