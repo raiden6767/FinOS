@@ -8,16 +8,21 @@ if (ticket) {
   const side = ticket.elements.side;
   const totalOutput = ticket.querySelector("[data-total]");
   const afterOutput = ticket.querySelector("[data-after]");
+  const preview = ticket.querySelector(".order-estimate");
   const formatter = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
   function updatePreview() {
+    const amount = Number(quantity.value);
+    quantity.setCustomValidity(quantity.value && (amount < 0.001 || amount > 10000)
+      ? "Enter a quantity from 0.001 to 10,000."
+      : "");
     if (!quantity.value || !quantity.validity.valid) {
       totalOutput.value = "—";
       afterOutput.value = "—";
       return;
     }
 
-    const units = Math.round(Number(quantity.value) * 1000);
+    const units = Math.round(amount * 1000);
     const total = price * units / 1000;
     const buying = side.value === "buy";
     const remaining = cash + (buying ? -total : total);
@@ -34,4 +39,5 @@ if (ticket) {
   ticket.addEventListener("input", updatePreview);
   ticket.addEventListener("change", updatePreview);
   updatePreview();
+  preview.hidden = false;
 }
