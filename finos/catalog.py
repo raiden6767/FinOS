@@ -85,6 +85,25 @@ def import_rows(connection, rows, source_url, retrieved_on, permission_note, che
         return batch_id, True
 
 
+def search_catalog(connection, query, asset_class, cursor, limit=50):
+    prefix = query.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%"
+    filters = ["i.id > ?"]
+    params = [cursor]
+    if query:
+        filters.append("(i.symbol LIKE ? ESCAPE '!' OR i.name LIKE ? ESCAPE '!')")
+        params.extend((prefix, prefix))
+    if asset_class:
+        filters.append("i.asset_class = ?")
+        params.append(asset_class)
+    params.append(limit + 1)
+    rows = connection.execute(
+        "SELECT i.id, i.symbol, i.name, i.venue, i.currency, i.asset_class, b.source_url, b.retrieved_on "
+        "FROM instruments i JOIN import_batches b ON b.id = i.batch_id WHERE "
+        + " AND ".join(filters) + " ORDER BY i.id LIMIT ?", params,
+    ).fetchall()
+    return rows[:limit], rows[limit - 1]["id"] if len(rows) > limit else None
+
+
 def register_cli(app):
     @app.cli.command("import-instruments")
     @click.argument("file", type=click.Path(exists=True, dir_okay=False, path_type=Path))

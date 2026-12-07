@@ -4,7 +4,9 @@ import unittest
 from pathlib import Path
 
 from finos import create_app
+from finos.content import ASSETS
 from finos.db import get_db
+from finos.market_series import daily_bars
 
 
 class FoundationTest(unittest.TestCase):
@@ -25,6 +27,8 @@ class FoundationTest(unittest.TestCase):
             sql = Path(__file__).resolve().parents[1] / "finos" / "schema.sql"
             legacy.executescript(sql.read_text(encoding="utf-8"))
             legacy.execute("INSERT INTO users (username, password_hash, cash) VALUES ('existing', 'test', 987)")
+            legacy.execute("INSERT INTO trades (user_id, order_id, symbol, side, units, price, total) "
+                           "VALUES (1, 'old', 'AAPL', 'buy', 1000, 19000, 19000)")
         legacy.close()
         create_app(self.config)
         with create_app(self.config).app_context():
@@ -34,7 +38,12 @@ class FoundationTest(unittest.TestCase):
             self.assertEqual(connection.execute("SELECT cash FROM users").fetchone()[0], 987)
             self.assertEqual([row[0] for row in connection.execute(
                 "SELECT version FROM schema_migrations ORDER BY version",
-            )], [1, 2])
+            )], [1, 2, 3])
+            self.assertEqual([row[0] for row in connection.execute(
+                "SELECT amount FROM cash_entries WHERE account = 'wallet' ORDER BY journal_id",
+            )], [19987, -19000])
+            with self.assertRaises(sqlite3.IntegrityError):
+                connection.execute("UPDATE cash_entries SET amount = 0")
 
     def test_import_dry_run_validation_and_idempotence(self):
         app = create_app(self.config)
@@ -53,3 +62,37 @@ class FoundationTest(unittest.TestCase):
         with app.app_context():
             self.assertEqual(get_db().execute("SELECT COUNT(*) FROM import_batches").fetchone()[0], 1)
             self.assertEqual(get_db().execute("SELECT COUNT(*) FROM instruments").fetchone()[0], 2)
+
+    def test_catalog_endpoint_pages_without_duplicates(self):
+        app = create_app(self.config)
+        path = self.path.with_suffix(".csv")
+        path.write_text("symbol,name,venue,currency,asset_class\n" + "".join(
+            f"DEMO{index},Sample {index},XNAS,USD,equity\n" for index in range(55)
+        ), encoding="utf-8")
+        self.assertEqual(self.import_file(app, path).exit_code, 0)
+        client = app.test_client()
+        self.assertEqual(client.get("/api/instruments").status_code, 401)
+        client.get("/register")
+        with client.session_transaction() as session:
+            csrf = session["csrf"]
+        client.post("/register", data={"csrf": csrf, "username": "cataloguser", "password": "sample-password"})
+        first = client.get("/api/instruments?q=DEMO&class=equity").get_json()
+        second = client.get(f"/api/instruments?q=DEMO&class=equity&cursor={first['next_cursor']}").get_json()
+        self.assertEqual(len(first["data"]), 50)
+        self.assertEqual(len(second["data"]), 5)
+        self.assertIsNone(second["next_cursor"])
+        ids = [row["id"] for row in first["data"] + second["data"]]
+        self.assertEqual(len(set(ids)), 55)
+        self.assertEqual(client.get("/catalog?q=DEMO").status_code, 200)
+        self.assertEqual(client.get("/api/instruments?cursor=-1").status_code, 400)
+
+    def test_synthetic_bars_are_bounded_stable_and_match_execution_quote(self):
+        for asset in ASSETS.values():
+            opening = daily_bars(asset, 0)
+            recovery = daily_bars(asset, 3)
+            self.assertEqual(opening, recovery[:len(opening)])
+            self.assertEqual(recovery[-1]["close"], asset.price(3))
+            self.assertNotEqual(opening[-1]["date"], recovery[-1]["date"])
+            for bar in recovery:
+                self.assertLessEqual(bar["low"], min(bar["open"], bar["close"]))
+                self.assertGreaterEqual(bar["high"], max(bar["open"], bar["close"]))

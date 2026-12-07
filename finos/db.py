@@ -9,6 +9,7 @@ ROOT = Path(__file__).parent
 MIGRATIONS = (
     (1, ROOT / "schema.sql"),
     (2, ROOT / "migrations" / "002_catalog.sql"),
+    (3, ROOT / "migrations" / "003_cash_journal.sql"),
 )
 
 

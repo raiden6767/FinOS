@@ -7,18 +7,18 @@
   <section class="terminal quote-panel" aria-labelledby="quote-heading">
     <header class="terminal-heading"><h2 id="quote-heading">Synthetic price history</h2><span>{{ asset.kind }} · USD</span></header>
     <div class="quote-value">{{ price | money }}</div>
-    {% if quotes | length > 1 %}
-      <svg class="market-chart" viewBox="0 0 {{ points[-1][0] + 24 }} 120" preserveAspectRatio="none" aria-hidden="true">
-        <path class="chart-grid" d="M0 24H{{ points[-1][0] + 24 }}M0 60H{{ points[-1][0] + 24 }}M0 96H{{ points[-1][0] + 24 }}"/>
-        <polyline points="{% for x, y in points %}{{ x }},{{ y }} {% endfor %}"/>
-      </svg>
-    {% endif %}
-    <dl class="chart-quotes">
-      {% for stage, quote in quotes %}
-        <div><dt>{{ stage }}</dt><dd>{{ quote | money }}</dd></div>
-      {% endfor %}
-    </dl>
-    {% if quotes | length == 1 %}<p class="chart-note">Advance the market in <a href="{{ url_for('portfolio') }}">Portfolio</a> to see more prices.</p>{% endif %}
+    <p class="chart-note">{{ stage_name }} · Simulated date <time datetime="{{ bars[-1].date }}">{{ bars[-1].date }}</time></p>
+    <canvas class="market-chart" data-series="{{ bars | tojson | forceescape }}" role="img" aria-label="{{ asset.symbol }} synthetic daily closing prices"></canvas>
+    <script defer src="{{ url_for('static', filename='chart.js') }}"></script>
+    <details class="chart-data">
+      <summary>Daily price data</summary>
+      <div class="table-wrap" role="region" aria-label="Daily synthetic prices" tabindex="0">
+        <table><thead><tr><th scope="col">Simulated date</th><th scope="col" class="number">Open</th><th scope="col" class="number">High</th><th scope="col" class="number">Low</th><th scope="col" class="number">Close</th></tr></thead>
+        <tbody>{% for bar in bars | reverse %}
+          <tr><th scope="row">{{ bar.date }}</th>{% for key in ('open', 'high', 'low', 'close') %}<td class="number">{{ bar[key] | money }}</td>{% endfor %}</tr>
+        {% endfor %}</tbody></table>
+      </div>
+    </details>
   </section>
   <section class="panel order-ticket">
     <h2>Market order</h2>

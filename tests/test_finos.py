@@ -2,7 +2,9 @@ import re
 import sqlite3
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Barrier
 
 from finos import create_app
 from finos.content import ASSETS
@@ -80,6 +82,9 @@ class FinOSTest(unittest.TestCase):
         self.assertIn(b"Sell filled", sell.data)
         self.assertEqual(self.rows("SELECT units FROM positions"), [])
         self.assertEqual(self.rows("SELECT cash FROM users"), [(1_000_000,)])
+        self.assertEqual(self.rows("SELECT SUM(amount) FROM cash_entries GROUP BY journal_id"), [(0,), (0,), (0,)])
+        self.assertEqual(self.rows("SELECT SUM(amount) FROM cash_entries WHERE account = 'wallet'"), [(1_000_000,)])
+        self.assertEqual(self.app.test_cli_runner().invoke(args=["reconcile"]).exit_code, 0)
 
     def test_invalid_orders_leave_wallet_and_ledger_unchanged(self):
         self.register()
@@ -98,9 +103,15 @@ class FinOSTest(unittest.TestCase):
         self.assertIn(b"Rally", self.post("/portfolio/advance", stage="0").data)
         ticket = self.client.get("/markets/AAPL")
         self.assertIn(b"Synthetic price history", ticket.data)
-        self.assertIn(b"Opening", ticket.data)
+        self.assertIn(b"2025-01-01", ticket.data)
         self.assertIn(b"Rally", ticket.data)
-        self.assertIn(b"<polyline", ticket.data)
+        self.assertIn(b"<canvas", ticket.data)
+        self.assertNotIn(b"2025-01-03", ticket.data)
+        candle_api = self.client.get("/api/market/AAPL/candles").get_json()
+        self.assertEqual(candle_api["mode"], "synthetic")
+        self.assertEqual(candle_api["as_of"], "2025-01-02")
+        self.assertEqual(candle_api["data"][-1]["close"], ASSETS["AAPL"].price(1))
+        self.assertEqual(self.client.get("/api/market/AAPL/candles?tf=1m").status_code, 400)
         self.post("/portfolio/advance", stage="0")
         self.assertEqual(self.rows("SELECT stage FROM users"), [(1,)])
         value = 1_000_000 + 2 * (ASSETS["AAPL"].price(1) - ASSETS["AAPL"].price(0))
@@ -120,10 +131,12 @@ class FinOSTest(unittest.TestCase):
         self.register()
         self.assertIn(b"Try again", self.post("/learn/first-trade", answer="0").data)
         self.assertIn(b"0 of 3", self.client.get("/learn").data)
-        self.assertIn(b"Lesson completed", self.post("/learn/first-trade", answer="1").data)
+        self.assertIn(b"Quiz passed", self.post("/learn/first-trade", answer="1").data)
         self.post("/learn/first-trade", answer="1")
-        self.assertIn(b"1 of 3", self.client.get("/learn").data)
+        self.assertIn(b"0 of 3", self.client.get("/learn").data)
         self.post("/markets/AAPL", side="buy", units="1", **self.order("AAPL"))
+        self.assertIn(b"1 of 3", self.client.get("/learn").data)
+        self.assertIn(b"Trade verified", self.client.get("/learn/first-trade").data)
         self.post("/portfolio/advance", stage="0")
         self.client = self.app.test_client()
         self.register("another")
@@ -141,6 +154,28 @@ class FinOSTest(unittest.TestCase):
         self.assertEqual(page.status_code, 200)
         self.assertIn("frame-ancestors 'none'", page.headers["Content-Security-Policy"])
         self.assertEqual(page.headers["Cache-Control"], "no-store")
+
+    def test_concurrent_orders_cannot_double_spend(self):
+        self.register()
+        barrier = Barrier(2, timeout=10)
+
+        def submit():
+            client = self.app.test_client()
+            login = client.get("/login")
+            client.post("/login", data={"csrf": self.hidden(login, "csrf"),
+                                       "username": "learner", "password": "secure-dummy-pass"})
+            ticket = client.get("/markets/AAPL")
+            data = {key: self.hidden(ticket, key) for key in ("csrf", "stage", "order_id")}
+            barrier.wait()
+            return client.post("/markets/AAPL", data={**data, "side": "buy", "units": "40"},
+                               follow_redirects=True).data
+
+        with ThreadPoolExecutor(max_workers=2) as workers:
+            results = list(workers.map(lambda _: submit(), range(2)))
+        self.assertEqual(sum(b"Buy filled" in response for response in results), 1)
+        self.assertEqual(sum(b"cannot cover" in response for response in results), 1)
+        self.assertEqual(self.rows("SELECT cash FROM users"), [(240000,)])
+        self.assertEqual(self.app.test_cli_runner().invoke(args=["reconcile"]).exit_code, 0)
 
 
 if __name__ == "__main__":
