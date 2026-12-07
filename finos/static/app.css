@@ -659,10 +659,10 @@ table th { font-family: var(--display); }
   .tape { margin-top: .5rem; }
 }
 .chips { display: flex; flex-wrap: wrap; gap: .4rem; margin: 1rem 0; }
-.chips a { text-decoration: none; padding: .3rem .8rem; }
+.chips a { display: inline-flex; align-items: center; justify-content: center; min-width: 0; min-height: 2.2rem; text-decoration: none; padding: .3rem .9rem; font-size: .8rem; border-radius: 99px; }
 .chips a[aria-current] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .quick { display: flex; flex-wrap: wrap; gap: .4rem; }
-.watch-actions { display: flex; flex-wrap: nowrap; align-items: center; gap: .4rem; }
+.watch-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
 .watch-actions select, .watch-actions input[name="contracts"] { width: auto; min-width: 0; min-height: 2.2rem; padding: .25rem .5rem; }
 .watch-actions input[name="contracts"] { width: 3.4rem; }
 @media (max-width: 820px) { .workspace .header { position: relative; z-index: 60; } }
@@ -733,5 +733,5 @@ table th { font-family: var(--display); }
 *::-webkit-scrollbar-thumb { background: #1f3a2d; border: 2px solid transparent; background-clip: padding-box; border-radius: 99px; }
 *::-webkit-scrollbar-thumb:hover { background: var(--accent); background-clip: padding-box; border: 2px solid transparent; }
 *::-webkit-scrollbar-corner { background: transparent; }
-html { scrollbar-gutter: stable; }
+html { scrollbar-gutter: stable; overflow-x: clip; }
 .spark.big polyline { vector-effect: non-scaling-stroke; stroke-width: 2px; }

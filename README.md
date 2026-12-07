@@ -1,6 +1,8 @@
 # FinOS
 
-FinOS is a paper-trading terminal. Each account opens with **$10,000 in virtual USD**. Search real stocks, ETFs, and cryptocurrencies by name or symbol, preview a market order, and track your simulated holdings.
+FinOS is a paper-trading terminal. Each account opens with **$10,000 in virtual USD**. Trade 103 synthetic instruments across stocks, ETFs, mutual funds, bonds, forex, crypto and commodity futures, plus fictional IPOs.
+
+Beyond market, limit and stop orders, the terminal has bracket/OCO/trailing orders with time-in-force, short selling with margin and auto-cover, long options (Black-Scholes, cash-settled), price alerts, a chart wall, market overview, analytics (equity curve, drawdown, Sharpe), a leaderboard, and virtual funding. Prices follow a four-session synthetic scenario. The live ticks you see are cosmetic; fills always use the session price.
 
 ## Run locally
 
@@ -58,7 +60,7 @@ See [PRD.md](PRD.md) for the master specification and [IMPLEMENTATION.md](IMPLEM
 4. Advance from Opening to Rally, Pullback, and Recovery. In Recovery, review how your portfolio changed, how many trades you filled, and how much of your portfolio is in its largest holding. You can keep practicing at Recovery prices.
 5. Return to **Learn** and check your understanding. FinOS saves completed quizzes.
 
-Every quote is synthetic. The sample prices move through a fixed offline scenario and round to $10 increments so fractional trades are exact to the cent. Synthetic market orders support 0.001-unit increments and fill at the displayed quote. Limit orders can wait for a later stage. The app uses real instrument identifiers for recognition, with virtual funds and no connections to live feeds or brokers. This release covers market and limit buy and sell orders and guided basics. Advanced order types, leverage, derivatives, and AI mentoring are outside this release. A future optional mentoring integration belongs on the backend and would run only for the final session review.
+Every quote is synthetic. The sample prices move through a fixed offline scenario and round to $10 increments so fractional trades are exact to the cent. Synthetic market orders support 0.001-unit increments and fill at the displayed quote. Limit orders can wait for a later stage. The app uses real instrument identifiers for recognition, with virtual funds and no connections to live feeds or brokers. This release covers market and limit buy and sell orders and guided basics. Naked option writing and multi-leg strategies are not supported, and there is no AI mentoring. A future optional mentoring integration belongs on the backend and would run only for the final session review.
 
 Each opening virtual balance and fill posts an immutable, balanced USD cash journal. The portfolio reconciles the wallet against the journal before displaying totals. Existing wallets get an opening entry inferred from their balance and fill history and one entry for each recorded fill. Synthetic spot sales consume the oldest purchase lots first (FIFO). The portfolio shows remaining cost basis and unrealized P&L alongside realized P&L from settled sales. FinOS allocates whole-cent amounts across partial fills without losing the final cent. Existing fills are backfilled during migration. The historical replay wallet still uses its separate accounting model.
 
