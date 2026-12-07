@@ -104,6 +104,10 @@ class FinOSTest(unittest.TestCase):
         self.assertEqual(self.rows("SELECT units FROM positions"), [(2000,)])
         self.post("/portfolio/advance", stage="1")
         self.post("/portfolio/advance", stage="2")
+        results = self.client.get("/portfolio")
+        self.assertIn(b"Practice results", results.data)
+        self.assertIn(b"You filled <strong>1 order</strong>", results.data)
+        self.assertIn(b"largest holding, <strong>AAPL", results.data)
         self.assertEqual(self.post("/portfolio/advance", stage="3").status_code, 400)
         self.assertEqual(self.rows("SELECT stage FROM users"), [(3,)])
 
