@@ -106,15 +106,20 @@ def reconcile(connection):
             "OR (o.order_type != 'stop_market' AND ((o.side = 'buy' AND t.price > o.limit_price) "
             "OR (o.side = 'sell' AND t.price < o.limit_price))))"
         ).fetchall()
-    return cash_errors, position_errors, lot_errors, fill_errors, settlement_errors, replay_errors, limit_errors
+        depth_errors = connection.execute(
+            "SELECT o.id FROM spot_depth_orders o LEFT JOIN spot_depth_fills f ON f.order_id = o.id "
+            "LEFT JOIN trades t ON t.id = f.fill_id GROUP BY o.id "
+            "HAVING COALESCE(SUM(t.units), 0) != o.filled_units"
+        ).fetchall()
+    return cash_errors, position_errors, lot_errors, fill_errors, settlement_errors, replay_errors, limit_errors, depth_errors
 
 
 def register_ledger_cli(app):
     @app.cli.command("reconcile")
     def reconcile_command():
         """Check persisted cash and net filled units."""
-        cash, positions, lots, fills, settlements, replay, limits = reconcile(get_db())
-        if cash or positions or lots or fills or settlements or replay or limits:
+        cash, positions, lots, fills, settlements, replay, limits, depth = reconcile(get_db())
+        if cash or positions or lots or fills or settlements or replay or limits or depth:
             for row in cash:
                 click.echo(f"Cash mismatch for account {row['id']}.", err=True)
             for row in positions:
@@ -129,5 +134,7 @@ def register_ledger_cli(app):
                 click.echo(f"Cash journal or lot mismatch for replay workspace {row['id']}.", err=True)
             for row in limits:
                 click.echo(f"Fill mismatch for synthetic limit order {row['id']}.", err=True)
+            for row in depth:
+                click.echo(f"Fill mismatch for synthetic depth order {row['id']}.", err=True)
             raise click.ClickException("Reconciliation failed.")
         click.echo("Synthetic cash, positions, FIFO lots, settlement and replay cash reconcile.")

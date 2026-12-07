@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% block title %}{{ asset.symbol }} depth · FinOS{% endblock %}
+{% block content %}
+<a class="back" href="{{ url_for('ticket', symbol=asset.symbol) }}">← {{ asset.symbol }} chart</a>
+<h1>{{ asset.symbol }} market depth</h1>
+<p>These are synthetic quotes and quantities for your account. Orders take the best available prices first and reduce visible liquidity until the next scenario stage.</p>
+<div class="trade-layout">
+  <section class="terminal" aria-labelledby="depth-heading">
+    <header class="terminal-heading"><h2 id="depth-heading">Synthetic order book</h2><span>USD</span></header>
+    <div class="table-wrap" role="region" tabindex="0" aria-label="Synthetic bid and ask levels">
+      <table><thead><tr><th scope="col" class="number">Bid units</th><th scope="col" class="number">Bid</th><th scope="col" class="number">Ask</th><th scope="col" class="number">Ask units</th></tr></thead>
+        <tbody>{% for bid in bids %}{% set ask = asks[loop.index0] %}
+          <tr><td class="number">{{ bid.units | quantity }}</td><td class="number">{{ bid.price | money }}</td>
+            <td class="number">{{ ask.price | money }}</td><td class="number">{{ ask.units | quantity }}</td></tr>
+        {% endfor %}</tbody>
+      </table>
+    </div>
+  </section>
+  <section class="panel order-ticket">
+    <h2>Depth order</h2>
+    <dl class="ticket-balances"><div><dt>Buying power</dt><dd>{{ cash | money }}</dd></div><div><dt>Available to sell</dt><dd>{{ units | quantity }}</dd></div></dl>
+    {% if account.session_closed %}<p>The synthetic session has closed.</p>
+    {% else %}
+    <form class="stack" method="post">{{ csrf() }}
+      <input type="hidden" name="stage" value="{{ account.stage }}"><input type="hidden" name="order_key" value="{{ order_key }}">
+      <label>Side <select name="side"><option value="buy">Buy</option><option value="sell">Sell</option></select></label>
+      <label>Quantity <input name="units" inputmode="decimal" pattern="[0-9]{1,5}(\.[0-9]{1,3})?" maxlength="9" required></label>
+      <label>Time in force <select name="tif"><option value="IOC">Immediate or cancel</option><option value="FOK">Fill or kill</option></select></label>
+      <p>Immediate or cancel fills what is available. Fill or kill cancels the whole order if it cannot fill in full. Each fill may use a different price. The simulated fee is {{ '%.2f%%' | format(fee_bps / 100) }} per fill.</p>
+      <button type="submit">Submit depth order</button>
+    </form>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

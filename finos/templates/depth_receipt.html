@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block title %}Depth order {{ order.id }} · FinOS{% endblock %}
+{% block content %}
+<a class="back" href="{{ url_for('depth_ticket', symbol=order.symbol) }}">← {{ order.symbol }} depth</a>
+<h1>{{ order.side | capitalize }} {{ order.symbol }}</h1>
+<p>Synthetic depth order #{{ order.id }} · {{ order.tif }} · {{ order.status | capitalize }}</p>
+<section class="panel">
+  <dl class="receipt-grid">
+    <div><dt>Requested</dt><dd>{{ order.units | quantity }}</dd></div>
+    <div><dt>Filled</dt><dd>{{ order.filled_units | quantity }}</dd></div>
+    <div><dt>Cancelled</dt><dd>{{ (order.units - order.filled_units) | quantity }}</dd></div>
+    <div><dt>Total fees</dt><dd>{{ fees | money }}</dd></div>
+  </dl>
+</section>
+{% if fills %}
+<section class="portfolio-section">
+  <h2>Executed levels</h2>
+  <div class="terminal table-wrap" role="region" tabindex="0" aria-label="Depth fills">
+    <table><thead><tr><th scope="col">Fill</th><th scope="col" class="number">Units</th><th scope="col" class="number">Price</th><th scope="col" class="number">Fee</th></tr></thead>
+      <tbody>{% for fill in fills %}<tr>
+        <th scope="row"><a href="{{ url_for('fill_receipt', fill_id=fill.id) }}">Receipt #{{ fill.id }}</a></th>
+        <td class="number">{{ fill.units | quantity }}</td><td class="number">{{ fill.price | money }}</td><td class="number">{{ fill.fee | money }}</td>
+      </tr>{% endfor %}</tbody>
+    </table>
+  </div>
+</section>
+{% else %}<p>No liquidity was consumed. Your cash and holdings did not change.</p>{% endif %}
+{% endblock %}
