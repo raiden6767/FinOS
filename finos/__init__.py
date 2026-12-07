@@ -8,6 +8,7 @@ from pathlib import Path
 from flask import (
     Flask, abort, flash, g, jsonify, redirect, render_template, request, session, url_for,
 )
+from werkzeug.exceptions import HTTPException
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from .admin import admin, register_admin_cli
@@ -186,6 +187,15 @@ def create_app(config=None):
                 return redirect(url_for("login"))
             return view(*args, **kwargs)
         return wrapped
+
+    @app.errorhandler(HTTPException)
+    def http_error(error):
+        """Styled error page for browsers, JSON for the API."""
+        if request.path.startswith("/api/"):
+            return jsonify(error=error.name, message=error.description), error.code
+        headline = {404: "That page does not exist", 403: "You cannot open that", 405: "That action is not allowed here",
+                    409: "The market moved on", 413: "That upload is too large", 429: "Slow down a little"}.get(error.code, "Something was not right")
+        return render_template("error.html", code=error.code, headline=headline, message=error.description), error.code
 
     @app.get("/")
     def home():
