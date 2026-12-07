@@ -1,6 +1,6 @@
 # FinOS
 
-FinOS is a paper-trading terminal. Each account opens with **$10,000 in virtual USD**. Trade 103 synthetic instruments across stocks, ETFs, mutual funds, bonds, forex, crypto and commodity futures, plus fictional IPOs.
+FinOS is a paper-trading terminal. Each account opens with **$10,000 in virtual USD**. Trade 107 synthetic instruments across stocks, ETFs, mutual funds, bonds, forex, crypto and commodity futures, plus fictional IPOs.
 
 Beyond market, limit and stop orders, the terminal has bracket/OCO/trailing orders with time-in-force, short selling with margin and auto-cover, long options (Black-Scholes, cash-settled), price alerts, a chart wall, market overview, analytics (equity curve, drawdown, Sharpe), a leaderboard, and virtual funding. Prices follow a four-session synthetic scenario. The live ticks you see are cosmetic; fills always use the session price.
 
