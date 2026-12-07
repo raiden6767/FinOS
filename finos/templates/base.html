@@ -16,7 +16,7 @@
 </head>
 <body{% if g.user %} class="workspace" data-auth="1"{% endif %}>
   {% macro csrf() %}<input type="hidden" name="csrf" value="{{ session.csrf }}">{% endmacro %}
-  <div class="bg-layer" data-island="bg" data-bg="{{ 'waves' if not g.user else 'appwaves' }}" aria-hidden="true"></div>
+  
   <a class="skip" href="#content">Skip to content</a>
   <header class="header">
     <div class="shell bar">

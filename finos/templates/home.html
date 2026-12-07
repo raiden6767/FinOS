@@ -1,73 +1,61 @@
 {% extends 'base.html' %}
 {% block content %}
-<section class="hero">
-  <div class="hero-copy">
-    <h1 data-island="blur-text" data-props='{"lines": [{"text": "Trade the"}, {"text": "market.", "color": "#5b6cff"}, {"text": "Risk nothing.", "color": "#8d9bb0"}]}'><span>Trade the</span> <span>market.</span> <span>Risk</span> <span>nothing.</span></h1>
-    <p>A full paper-trading desk with $10,000 in virtual capital. Interactive charts, limit and stop orders, market depth, historical replay and strategy backtests.</p>
-    <div class="hero-actions">
-      <span class="cta-slot" data-island="cta" data-props='{"href": "{{ url_for('register') }}", "label": "Open practice account"}'><a class="button shimmer" href="{{ url_for('register') }}">Open practice account</a></span>
+{% macro marquee(words) %}<div class="lp-track" aria-hidden="true">{% for _ in range(2) %}{% for w in words %}<span>{{ w }}</span>{% endfor %}{% endfor %}</div>{% endmacro %}
+<section class="lp-hero">
+  <div>
+    <h1 class="lp-display">Trade everything.<mark>Risk nothing.</mark></h1>
+    <p class="lp-lead">A full paper-trading desk with $10,000 in virtual cash. Stocks, crypto, oil futures and IPOs, with real order types, live-moving prices and a market that reacts to the news.</p>
+    <div class="lp-cta">
+      <a class="button" href="{{ url_for('register') }}">Open practice account</a>
       <a class="button secondary" href="{{ url_for('login') }}">Sign in</a>
     </div>
-    <dl class="hero-facts">
-      <div><dt>Instruments</dt><dd>{{ assets | length }}</dd></div>
-      <div><dt>Order types</dt><dd>4</dd></div>
-      <div><dt>Starting capital</dt><dd>$10,000</dd></div>
+    <dl class="lp-facts">
+      <div><dd>{{ assets | length }}</dd><dt>Instruments</dt></div>
+      <div><dd>$10,000</dd><dt>Starting cash</dt></div>
+      <div><dd>0</dd><dt>Real money at risk</dt></div>
     </dl>
   </div>
-  <div class="terminal quote-panel hero-chart beam spotlight">
+  <div class="terminal quote-panel hero-chart">
     <header class="terminal-heading"><h2>{{ featured.symbol }} <span>{{ featured.name }}</span></h2><span>Simulated · USD</span></header>
-    <div class="quote-value" data-count>{{ bars[-1].close | money }}</div>
+    <div class="quote-value">{{ bars[-1].close | money }}</div>
     {% set chart_label = featured.symbol ~ ' synthetic daily prices' %}
     {% include 'chart_panel.html' %}
   </div>
 </section>
-<section class="bento" aria-label="What you can do in FinOS">
-  <article class="terminal tile tile-watch reveal-tile">
-    <header class="terminal-heading"><h2>Watchlist</h2><span>Opening session</span></header>
-    <ul class="mini-watch">
-      {% for asset in assets %}
-      <li><span><strong class="ticker">{{ asset.symbol }}</strong><small>{{ asset.name }}</small></span>
-        <svg class="spark" viewBox="0 0 96 28" aria-hidden="true"><polyline pathLength="1" points="{{ spark(asset) }}"/></svg>
-        <span class="number">{{ asset.price(0) | money }}</span></li>
-      {% endfor %}
-    </ul>
-  </article>
-  <article class="terminal tile tile-orders reveal-tile">
-    <header class="terminal-heading"><h2>Four order types</h2></header>
-    <div class="tile-body">
-      <ul class="order-cycle" aria-label="Order types">
-        <li>Market</li><li>Limit</li><li>Stop</li><li>Stop-limit</li>
-      </ul>
-      <p>Reserve cash or shares on resting orders, amend them, and trade against synthetic market depth.</p>
-    </div>
-  </article>
-  <article class="terminal tile tile-candles reveal-tile">
-    <header class="terminal-heading"><h2>Candles and overlays</h2><span>{{ featured.symbol }}</span></header>
-    {% set cs, cstep = candles(featured) %}
-    <svg class="candle-art" viewBox="0 0 300 96" role="img" aria-label="Recent {{ featured.symbol }} candlesticks">
-      {% for c in cs %}<g class="candle {{ 'up' if c.up else 'down' }}"><line x1="{{ c.x }}" x2="{{ c.x }}" y1="{{ c.high }}" y2="{{ c.low }}"/><rect x="{{ c.x - cstep * 0.28 }}" y="{{ c.top }}" width="{{ cstep * 0.56 }}" height="{{ c.body }}" rx="1"/></g>{% endfor %}
-    </svg>
-    <p class="tile-copy">Line, area, candlestick and OHLC views with keyboard-inspectable bars.</p>
-  </article>
-  <article class="terminal tile tile-replay reveal-tile">
-    <header class="terminal-heading"><h2>Historical replay</h2><span>Modeled fills</span></header>
-    <div class="replay-art" aria-hidden="true"><span class="replay-track"></span><span class="replay-head"></span></div>
-    <p class="tile-copy">Step through imported daily bars one session at a time. Orders wait for the next recorded open.</p>
-  </article>
-  <article class="terminal tile tile-lab reveal-tile">
-    <header class="terminal-heading"><h2>Strategy lab</h2><span>Price vs 5-bar average</span></header>
-    {% set price_line, avg_line = sma_points(featured) %}
-    <svg class="lab-art" viewBox="0 0 300 96" role="img" aria-label="Price and its five-bar moving average">
-      <polyline class="lab-price" pathLength="1" points="{{ price_line }}"/><polyline class="lab-avg" pathLength="1" points="{{ avg_line }}"/>
-    </svg>
-    <p class="tile-copy">Backtest a moving-average crossover against buy and hold, then stress-test it with Monte Carlo.</p>
-  </article>
+
+<div class="lp-band">{{ marquee(['No real money', 'Stocks', 'Crypto', 'Futures', 'IPOs', 'Zero risk']) }}</div>
+<div class="lp-band">{{ marquee(['Limit orders', 'Trailing stops', 'OCO exits', 'Market depth', 'Replay', 'Backtests']) }}</div>
+
+<section class="lp-paper">
+  <div class="lp-in"><p class="lp-big">Every order, fill and fee is modeled. Limits reserve cash, stops <em>wait for the market</em>, and nothing is guessed.</p></div>
 </section>
-<section class="statement">
-  <div data-island="scroll-reveal" data-props='{"text": "Every order, fill and fee is modeled. Limits reserve cash, stops wait for the market, and nothing is guessed."}'>Every order, fill and fee is modeled. Limits reserve cash, stops wait for the market, and nothing is guessed.</div>
+
+<section class="lp-section" aria-labelledby="doors-h">
+  <div class="lp-head"><h2 id="doors-h">One desk. Every market.</h2><p>Trade the whole board from a single account, then see how you did.</p></div>
+  <ul class="lp-doors">
+    <li><a class="lp-door" href="{{ url_for('register') }}"><b>→</b><span class="tag">47 instruments</span><strong>Stocks, ETFs and crypto</strong><span>Tech, financials, energy and the biggest coins, all with sparklines and a live ticker.</span></a></li>
+    <li><a class="lp-door" href="{{ url_for('register') }}"><b>→</b><span class="tag">Futures</span><strong>Oil, gold and indices</strong><span>Crude, Brent, natural gas, metals, grains and index futures, cash-settled.</span></a></li>
+    <li><a class="lp-door" href="{{ url_for('register') }}"><b>→</b><span class="tag">IPO calendar</span><strong>Get in before the listing</strong><span>Subscribe at the offer price, get a partial allocation, then trade the debut.</span></a></li>
+    <li><a class="lp-door" href="{{ url_for('register') }}"><b>→</b><span class="tag">Pro orders</span><strong>Stops, trails and OCO</strong><span>Limit, stop, trailing stop and take-profit with stop-loss, plus day and IOC orders.</span></a></li>
+    <li><a class="lp-door" href="{{ url_for('register') }}"><b>→</b><span class="tag">Insights</span><strong>Heatmap, news, alerts</strong><span>Movers, sector performance, headlines from the tape and price alerts that fire on their own.</span></a></li>
+    <li><a class="lp-door" href="{{ url_for('register') }}"><b>→</b><span class="tag">Analytics</span><strong>Beat the leaderboard</strong><span>Equity curve, drawdown, win rate and a ranking against every other paper trader.</span></a></li>
+  </ul>
 </section>
-<section class="final-cta terminal">
+
+<section class="lp-paper">
+  <div class="lp-in">
+    <div class="lp-head"><h2>Up and trading in a minute.</h2><p>No card, no deposit, no catch.</p></div>
+    <ol class="lp-steps">
+      <li><strong>Make an account</strong><p>Pick a username and a password. You start with $10,000 in virtual cash.</p></li>
+      <li><strong>Pick a market</strong><p>Browse the heatmap, read the news, then open a ticket on anything that moves you.</p></li>
+      <li><strong>Move the clock</strong><p>Advance the session and watch limits fill, stops trigger and IPOs list.</p></li>
+    </ol>
+    <div class="lp-classes" aria-label="Asset classes">{% for k in ['Stocks', 'ETFs', 'Crypto', 'Oil', 'Gold', 'Index futures', 'IPOs'] %}<span>{{ k }}</span>{% endfor %}</div>
+  </div>
+</section>
+
+<section class="lp-final">
   <h2>Start with $10,000. Trade like it counts.</h2>
-  <span class="cta-slot" data-island="cta" data-props='{"href": "{{ url_for('register') }}", "label": "Open practice account"}'><a class="button shimmer" href="{{ url_for('register') }}">Open practice account</a></span>
+  <a class="button" href="{{ url_for('register') }}">Open practice account</a>
 </section>
 {% endblock %}
