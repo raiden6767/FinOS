@@ -200,3 +200,12 @@ entered fraction of its previous closing equity and available cash.
 Market moves can raise exposure after purchase. Reports save leader
 fills and compare both returns within each segment. No live trader
 accounts or external data feeds are used.
+
+### Trading journal
+
+Open **Trading journal** from Portfolio to record your thesis, intended
+risk, exit plan, notes, and post-trade review. Tags let you filter your
+entries. Open **Add a journal entry** on a simulated spot fill receipt to
+link that fill. Entries are private to the signed-in account and can be
+edited or deleted without changing a fill or the cash ledger. Historical
+replay fill links are outside this journal workflow.

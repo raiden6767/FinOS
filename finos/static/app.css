@@ -130,8 +130,9 @@ small { font-size: .875rem; }
 .filters { display: flex; flex-wrap: wrap; align-items: end; gap: .7rem; margin-block: 1rem; }
 .filters a { align-self: center; }
 label { display: block; font-weight: 600; }
-input:not([type="radio"]), select { display: block; width: 100%; margin-top: .2rem; padding: .55rem .65rem; border: 1px solid var(--field-line); border-radius: .45rem; color: var(--ink); background: var(--background); font: inherit; font-weight: 400; }
-input::placeholder { color: var(--muted); }
+input:not([type="radio"], [type="checkbox"]), select, textarea { display: block; width: 100%; margin-top: .2rem; padding: .55rem .65rem; border: 1px solid var(--field-line); border-radius: .45rem; color: var(--ink); background: var(--background); font: inherit; font-weight: 400; }
+textarea { resize: vertical; }
+input::placeholder, textarea::placeholder { color: var(--muted); }
 button, .button { display: inline-flex; justify-content: center; align-items: center; padding: .58rem .85rem; min-height: 2.75rem; background: var(--green); border: 1px solid transparent; border-radius: .5rem; color: var(--button-ink); font: inherit; font-weight: 650; text-decoration: none; cursor: pointer; transition: background var(--transition), color var(--transition), transform var(--transition); }
 button:hover, .button:hover { background: var(--green-dark); color: var(--button-ink); }
 button:active, .button:active { transform: translateY(2px); }

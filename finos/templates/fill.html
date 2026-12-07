@@ -1,6 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}Fill {{ fill.id }} · FinOS{% endblock %}
 {% block content %}
+<p><a class="button secondary" href="{{ url_for('journal.create', fill=fill.id) }}">Add a journal entry</a></p>
 <a class="back" href="{{ url_for('portfolio') }}">← Portfolio</a>
 <h1>{{ fill.side | capitalize }} {{ fill.symbol }}</h1>
 <p>Synthetic spot receipt #{{ fill.id }} · Filled {{ fill.executed_at }} UTC</p>
