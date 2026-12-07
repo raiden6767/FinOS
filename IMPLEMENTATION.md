@@ -98,7 +98,8 @@
 - [ ] Add settings, admin workflows and audit logs. §§7, 10, 12
 - [ ] Explicit opt-in final review, evidence validation, deterministic fallback and deletion. AC-20, AC-21
 - [x] Throttle sign-in before password hashing using atomic, expiring client and account budgets. Verify concurrent requests, expiry and restart behavior. §12
-- [ ] Admin security, privacy and recovery tests. AC-23, AC-24
+- [x] Create and restore verified SQLite copies with the online backup API. Test recovery of committed WAL data, sign-in, ledger reconciliation and preservation of existing files. §12 (backup and restore slice)
+- [ ] Admin security, account privacy workflows and remaining recovery tests. AC-23, AC-24
 
 ## P8 — release
 
