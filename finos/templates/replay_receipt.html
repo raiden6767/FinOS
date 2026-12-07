@@ -15,6 +15,7 @@
     <div><dt>Fee</dt><dd>{{ fill.fee | money }}</dd></div>
     <div><dt>Cash change</dt><dd>{{ '+' if fill.wallet_amount > 0 else '' }}{{ fill.wallet_amount | money }}</dd></div>
     <div><dt>Cash journal</dt><dd>#{{ fill.journal_id }}</dd></div>
+    {% if realized is not none %}<div><dt>Realized P&amp;L</dt><dd>{{ '+' if realized > 0 else '' }}{{ realized | money }}</dd></div>{% endif %}
   </dl>
   {% if fill.reason %}<p>{{ fill.reason }}</p>{% endif %}
 </section>

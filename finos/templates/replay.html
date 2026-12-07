@@ -22,6 +22,10 @@
   <div><dt>Replay cash</dt><dd>{{ cash | money }}</dd></div>
   <div><dt>Shares held</dt><dd>{{ units | quantity }}</dd></div>
 </dl>
+<dl class="pnl-strip" aria-label="Replay profit and loss">
+  <div><dt>Realized P&amp;L</dt><dd>{{ '+' if realized > 0 else '' }}{{ realized | money }}</dd></div>
+  <div><dt>Unrealized P&amp;L</dt><dd>{{ '+' if unrealized > 0 else '' }}{{ unrealized | money }}</dd></div>
+</dl>
 {% if instruments | length > 1 %}
 <nav class="replay-instruments" aria-label="Workspace instruments">
   {% for item in instruments %}<a href="{{ url_for('replay.detail', workspace_id=workspace.id, instrument=item.id) }}"{% if item.id == instrument.id %} aria-current="page"{% endif %}>{{ item.symbol }} · {{ item.venue }}</a>{% endfor %}

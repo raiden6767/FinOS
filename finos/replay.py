@@ -8,6 +8,7 @@ from flask import Blueprint, abort, current_app, flash, g, redirect, render_temp
 
 from .db import get_db
 from .fees import affordable_shares, execution_fee
+from .inventory import allocate_replay_sale
 from .ledger import post_replay_cash, replay_journal_cash
 
 replay = Blueprint("replay", __name__, url_prefix="/replay")
@@ -142,12 +143,17 @@ def detail(workspace_id):
             "SELECT o.*, i.symbol FROM replay_orders o JOIN instruments i ON i.id = COALESCE(o.instrument_id, ?) "
             "WHERE o.workspace_id = ? ORDER BY o.id DESC LIMIT 25", (workspace["instrument_id"], workspace_id),
         ).fetchall()
+        realized = connection.execute(
+            "SELECT COALESCE(SUM(m.proceeds - m.cost), 0) FROM replay_lot_matches m "
+            "JOIN replay_orders o ON o.id = m.sell_id WHERE o.workspace_id = ?", (workspace_id,),
+        ).fetchone()[0]
     series = [{key: row[key] for key in ("date", "open", "high", "low", "close", "volume")}
               for row in reversed(bars)]
     equity = cash + sum((quantity * item["close"] + 500) // 1000 for item, quantity in holdings)
     return render_template("replay.html", workspace=workspace, bars=series, mark=bars[0] if bars else None,
                            instrument=instrument, instruments=instruments, holdings=holdings,
                            cash=cash, units=units.get(instrument["id"], 0), equity=equity,
+                           realized=realized, unrealized=equity - workspace["starting_cash"] - realized,
                            orders=orders, pending=orders and orders[0]["status"] == "open",
                            has_next=has_next, can_order=bool(bars) and instrument_has_next,
                            order_key=secrets.token_hex(16),
@@ -254,6 +260,8 @@ def resolve_order(connection, workspace, order, instrument, bar):
         total = shares * price
         net = (-total if order["side"] == "buy" else total) - execution_fee(total, fee_bps)
         post_replay_cash(connection, workspace["id"], net, order["id"])
+        if order["side"] == "sell":
+            allocate_replay_sale(connection, order["id"], workspace["id"], instrument, shares * 1000, net)
 
 
 @replay.post("/<int:workspace_id>/fork")
@@ -288,6 +296,14 @@ def fork(workspace_id):
             "JOIN replay_orders copied ON copied.workspace_id = ? AND copied.order_key = source.order_key "
             "WHERE j.workspace_id = ? ORDER BY j.id", (fork_id, fork_id, workspace_id),
         )
+        connection.execute(
+            "INSERT INTO replay_lot_matches (sell_id, buy_id, units, cost, proceeds) "
+            "SELECT copied_sale.id, copied_buy.id, m.units, m.cost, m.proceeds FROM replay_lot_matches m "
+            "JOIN replay_orders sale ON sale.id = m.sell_id JOIN replay_orders buy ON buy.id = m.buy_id "
+            "JOIN replay_orders copied_sale ON copied_sale.workspace_id = ? AND copied_sale.order_key = sale.order_key "
+            "JOIN replay_orders copied_buy ON copied_buy.workspace_id = ? AND copied_buy.order_key = buy.order_key "
+            "WHERE sale.workspace_id = ?", (fork_id, fork_id, workspace_id),
+        )
     flash("Workspace copied at the current session with its wallet, holdings, and orders.", "success")
     return redirect(url_for(".detail", workspace_id=fork_id), code=303)
 
@@ -320,4 +336,7 @@ def receipt(workspace_id, order_id):
     ).fetchone()
     if fill is None:
         abort(404)
-    return render_template("replay_receipt.html", workspace=workspace, fill=fill)
+    realized = connection.execute(
+        "SELECT SUM(proceeds - cost) FROM replay_lot_matches WHERE sell_id = ?", (order_id,),
+    ).fetchone()[0]
+    return render_template("replay_receipt.html", workspace=workspace, fill=fill, realized=realized)
