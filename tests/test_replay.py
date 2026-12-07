@@ -279,3 +279,24 @@ class ReplayTest(unittest.TestCase):
             ).fetchall()
         self.assertEqual([tuple(row) for row in payments], [(2, 3000, 600), (3, 3000, 600)])
         self.assertEqual(self.app.test_cli_runner().invoke(args=["reconcile"]).exit_code, 0)
+
+    def test_named_checkpoint_is_readonly_and_restores_pending_orders(self):
+        workspace = self.start()
+        self.queue(workspace, "2020-01-02", units="3")
+        checkpoint = self.post(self.client, workspace + "/fork", as_of="2020-01-02",
+                               mode="checkpoint", checkpoint_name="Before the open").location
+        self.assertIn(b"Before the open", self.client.get("/replay").data)
+        page = self.client.get(checkpoint).data
+        self.assertIn(b"Read-only checkpoint", page)
+        self.assertNotIn(b"Advance one session", page)
+        self.assertEqual(self.post(self.client, checkpoint + "/step", as_of="2020-01-02").status_code, 409)
+        self.assertEqual(self.post(self.client, checkpoint + "/cancel/2").status_code, 409)
+        self.post(self.client, workspace + "/step", as_of="2020-01-02")
+        self.assertNotIn(b"2020-01-03", self.client.get(checkpoint).data)
+        restored = self.post(self.client, checkpoint + "/fork", as_of="2020-01-02", mode="restore").location
+        self.assertNotEqual(restored, workspace)
+        self.assertNotEqual(restored, checkpoint)
+        self.post(self.client, restored + "/step", as_of="2020-01-02")
+        self.assertIn(b"$9,639.64", self.client.get(restored).data)
+        self.assertNotIn(b"$9,639.64", self.client.get(checkpoint).data)
+        self.assertEqual(self.app.test_cli_runner().invoke(args=["reconcile"]).exit_code, 0)

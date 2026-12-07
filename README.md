@@ -42,6 +42,8 @@ Open **Replay**, choose up to 10 imported instruments, and start a workspace wit
 
 **Restart on the same dataset** opens a fresh wallet at the saved start date and keeps the original workspace and its history. For older workspaces created before start dates were persisted, restart begins at the first pinned record.
 
+**Save a checkpoint** stores a named, read-only copy of the current date, pinned data, wallet, fills, positions and pending order. Open it from **Replay → Saved checkpoints** and choose **Restore into a new workspace** to continue from that state.
+
 The replay model uses the next recorded open and caps each order to 1% of the prior visible session’s volume, rounded down to whole shares. It fills only what available cash or holdings can cover, including a 0.10% simulated fee, and cancels any remainder. Open **Receipt** on a filled or partially filled order to see the fee, net cash change and journal reference. Replay sells use FIFO to calculate realized P&L, including fees. Sale proceeds count toward equity immediately and become buying power at that instrument’s next recorded session. If the data ends first, use **Settle final proceeds** to release the remaining cash. Previously executed sales retain their original settlement treatment. Replay cash comes from balanced, immutable cash journals and is checked alongside synthetic funds by `reconcile`. Splits and other non-dividend corporate actions are pending.
 
 Both markets offer native Canvas line, area, candlestick, and OHLC charts. Use the chart controls to change range and arrow keys to inspect a bar. **Pause motion** pauses the ambient background. The app also honors system reduced-motion settings.

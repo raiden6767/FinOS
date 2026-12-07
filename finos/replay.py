@@ -33,6 +33,13 @@ def workspace_or_404(connection, workspace_id):
     return workspace
 
 
+def active_workspace(connection, workspace_id):
+    workspace = workspace_or_404(connection, workspace_id)
+    if workspace["checkpoint_name"] is not None:
+        abort(409, "This checkpoint is read-only. Restore it into a workspace to continue.")
+    return workspace
+
+
 def balances(connection, workspace):
     movements = connection.execute(
         "SELECT COALESCE(instrument_id, ?) AS instrument, "
@@ -114,10 +121,12 @@ def index():
         "(SELECT 1 FROM historical_daily_bars b WHERE b.instrument_id = i.id) ORDER BY symbol, venue"
     ).fetchall()
     workspaces = connection.execute(
-        "SELECT w.id, w.as_of, i.symbol, i.venue FROM replay_workspaces w JOIN instruments i "
+        "SELECT w.id, w.as_of, w.checkpoint_name, i.symbol, i.venue FROM replay_workspaces w JOIN instruments i "
         "ON i.id = w.instrument_id WHERE w.user_id = ? ORDER BY w.id DESC", (g.user["id"],),
     ).fetchall()
-    return render_template("replay_index.html", instruments=instruments, workspaces=workspaces)
+    return render_template("replay_index.html", instruments=instruments,
+                           workspaces=[w for w in workspaces if w["checkpoint_name"] is None],
+                           checkpoints=[w for w in workspaces if w["checkpoint_name"] is not None])
 
 
 @replay.get("/<int:workspace_id>")
@@ -187,7 +196,7 @@ def submit(workspace_id):
     connection = get_db()
     with connection:
         connection.execute("BEGIN IMMEDIATE")
-        workspace = workspace_or_404(connection, workspace_id)
+        workspace = active_workspace(connection, workspace_id)
         instrument = selected_instrument(workspace, workspace_instruments(connection, workspace),
                                          request.form.get("instrument", ""))
         destination = url_for(".detail", workspace_id=workspace_id, instrument=instrument["id"])
@@ -223,7 +232,7 @@ def step(workspace_id):
     connection = get_db()
     with connection:
         connection.execute("BEGIN IMMEDIATE")
-        workspace = workspace_or_404(connection, workspace_id)
+        workspace = active_workspace(connection, workspace_id)
         selected = selected_instrument(workspace, workspace_instruments(connection, workspace),
                                        request.form.get("instrument", ""))
         destination = url_for(".detail", workspace_id=workspace_id, instrument=selected["id"])
@@ -284,12 +293,12 @@ def resolve_order(connection, workspace, order, instrument, bar):
             connection.execute("INSERT INTO replay_settlements (order_id) VALUES (?)", (order["id"],))
 
 
-def copy_workspace_shell(connection, workspace, as_of):
+def copy_workspace_shell(connection, workspace, as_of, checkpoint_name=None):
     copied_id = connection.execute(
-        "INSERT INTO replay_workspaces (user_id, instrument_id, as_of, start_on, batch_ceiling, starting_cash, dividend_ceiling) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO replay_workspaces (user_id, instrument_id, as_of, start_on, batch_ceiling, starting_cash, dividend_ceiling, checkpoint_name) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         (workspace["user_id"], workspace["instrument_id"], as_of, workspace["start_on"],
-         workspace["batch_ceiling"], workspace["starting_cash"], workspace["dividend_ceiling"]),
+         workspace["batch_ceiling"], workspace["starting_cash"], workspace["dividend_ceiling"], checkpoint_name),
     ).lastrowid
     connection.execute(
         "INSERT INTO replay_instruments (workspace_id, instrument_id) "
@@ -302,12 +311,20 @@ def copy_workspace_shell(connection, workspace, as_of):
 @replay.post("/<int:workspace_id>/fork")
 def fork(workspace_id):
     connection = get_db()
+    mode = request.form.get("mode", "copy")
+    if mode not in ("copy", "checkpoint", "restore"):
+        abort(400, "Choose a workspace copy or checkpoint action.")
+    checkpoint_name = request.form.get("checkpoint_name", "").strip() if mode == "checkpoint" else None
+    if checkpoint_name is not None and (not 1 <= len(checkpoint_name) <= 48 or not checkpoint_name.isprintable()):
+        abort(400, "Enter a checkpoint name between 1 and 48 characters.")
     with connection:
         connection.execute("BEGIN IMMEDIATE")
         workspace = workspace_or_404(connection, workspace_id)
+        if (workspace["checkpoint_name"] is not None) != (mode == "restore"):
+            abort(409, "Choose a valid action for this workspace.")
         if request.form.get("as_of") != workspace["as_of"]:
             abort(409, "Replay advanced. Reload before forking this workspace.")
-        fork_id = copy_workspace_shell(connection, workspace, workspace["as_of"])
+        fork_id = copy_workspace_shell(connection, workspace, workspace["as_of"], checkpoint_name)
         connection.execute(
             "INSERT INTO replay_orders (workspace_id, order_key, side, units, submitted_on, status, "
             "filled_units, fill_price, fill_total, resolved_on, reason, fee, instrument_id) "
@@ -346,7 +363,12 @@ def fork(workspace_id):
             "SELECT workspace_id, amount, -amount, id FROM replay_dividend_payments WHERE workspace_id = ?",
             (fork_id,),
         )
-    flash("Workspace copied at the current session with its wallet, holdings, and orders.", "success")
+    message = {
+        "copy": "Workspace copied with its wallet, holdings, and orders.",
+        "checkpoint": "Saved a read-only checkpoint at the current session.",
+        "restore": "Restored the checkpoint into a new workspace.",
+    }
+    flash(message[mode], "success")
     return redirect(url_for(".detail", workspace_id=fork_id), code=303)
 
 
@@ -355,7 +377,7 @@ def restart(workspace_id):
     connection = get_db()
     with connection:
         connection.execute("BEGIN IMMEDIATE")
-        workspace = workspace_or_404(connection, workspace_id)
+        workspace = active_workspace(connection, workspace_id)
         if request.form.get("confirm") != "restart" or workspace["start_on"] is None:
             abort(400, "Confirm that you want a fresh account on the same dataset.")
         new_workspace = copy_workspace_shell(connection, workspace, workspace["start_on"])
@@ -368,7 +390,7 @@ def cancel(workspace_id, order_id):
     connection = get_db()
     with connection:
         connection.execute("BEGIN IMMEDIATE")
-        workspace = workspace_or_404(connection, workspace_id)
+        workspace = active_workspace(connection, workspace_id)
         changed = connection.execute(
             "UPDATE replay_orders SET status = 'cancelled', resolved_on = ? "
             "WHERE id = ? AND workspace_id = ? AND status = 'open'", (workspace["as_of"], order_id, workspace_id),
@@ -383,7 +405,7 @@ def settle(workspace_id):
     connection = get_db()
     with connection:
         connection.execute("BEGIN IMMEDIATE")
-        workspace = workspace_or_404(connection, workspace_id)
+        workspace = active_workspace(connection, workspace_id)
         if next_date(connection, workspace) is not None:
             abort(409, "Advance through the remaining sessions before final settlement.")
         if release_replay_sales(connection, workspace, workspace["as_of"], final=True):
