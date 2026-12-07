@@ -1,12 +1,16 @@
 {% extends 'base.html' %}
 {% block title %}Options · FinOS{% endblock %}
 {% block content %}
-<div class="section-heading"><div><h1>Options</h1><p>Buy calls and puts on stocks and ETFs. Contracts cover {{ multiplier }} shares, are priced with Black-Scholes and cash-settle at expiry. Long positions only.</p></div></div>
+<div class="section-heading"><div><h1>Options</h1><p>Buy calls and puts on stocks and ETFs. Contracts cover {{ multiplier }} shares, are priced with Black-Scholes and cash-settle at expiry. Long positions only, including two-leg straddles and strangles.</p></div></div>
 <nav class="chips" aria-label="Underlying">{% for a in assets %}<a class="tag" href="{{ url_for('derivs.options', symbol=a.symbol) }}"{% if asset and asset.symbol == a.symbol %} aria-current="page"{% endif %}>{{ a.symbol }}</a>{% endfor %}</nav>
 {% if asset %}
 {% for exp in chain %}
 <section class="terminal spotlight" aria-label="{{ asset.symbol }} chain {{ exp.name }}">
   <header class="terminal-heading"><h2>{{ asset.symbol }} · expires {{ exp.name }}</h2><span>Spot {{ spot | money }}</span></header>
+  <form class="watch-actions" method="post" action="{{ url_for('derivs.option_strategy') }}">{{ csrf() }}
+    <input type="hidden" name="underlying" value="{{ asset.symbol }}"><input type="hidden" name="expiry" value="{{ exp.expiry }}">
+    <select name="strategy" aria-label="Strategy"><option value="straddle">Long straddle (call + put, same strike)</option><option value="strangle">Long strangle (wider strikes, cheaper)</option></select>
+    <input name="contracts" value="1" inputmode="numeric" size="3" aria-label="Strategy contracts"><button class="secondary" type="submit">Open strategy</button></form>
   <div class="table-wrap" tabindex="0" role="region" aria-label="Chain"><table>
     <thead><tr><th scope="col" class="number">Call bid / ask</th><th scope="col" class="number">Strike</th><th scope="col" class="number">Put bid / ask</th><th scope="col">Trade</th></tr></thead>
     <tbody>{% for r in exp.rows %}<tr>

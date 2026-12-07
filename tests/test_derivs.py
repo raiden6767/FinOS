@@ -43,6 +43,21 @@ class DerivsTest(unittest.TestCase):
         self.assertEqual(self.q("SELECT kind FROM cash_journals ORDER BY id DESC LIMIT 1")[0][0], "option")
         self.clean()
 
+    def test_straddle_and_strangle_buy_two_legs_atomically(self):
+        self.register("dv5")
+        self.post("/options/strategy", underlying="AAPL", strategy="straddle", expiry="1", contracts="1")
+        rows = self.q("SELECT kind, strike FROM option_positions ORDER BY kind")
+        self.assertEqual([r[0] for r in rows], ["call", "put"])
+        self.assertEqual(rows[0][1], rows[1][1])
+        self.post("/options/strategy", underlying="AAPL", strategy="strangle", expiry="2", contracts="1")
+        self.assertEqual(self.q("SELECT COUNT(*) FROM option_positions")[0][0], 4)
+        cash = self.q("SELECT cash FROM users")[0][0]
+        r = self.post("/options/strategy", underlying="AAPL", strategy="straddle", expiry="1", contracts="100")
+        self.assertIn(b"buying power", r.data)
+        self.assertEqual(self.q("SELECT cash FROM users")[0][0], cash)  # failed order leaves nothing behind
+        self.assertEqual(self.q("SELECT COUNT(*) FROM option_positions")[0][0], 4)
+        self.clean()
+
     def test_short_margin_and_cover(self):
         self.register("dv4")
         self.post("/shorts", action="short", symbol="BTC", units="0.05")

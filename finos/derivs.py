@@ -188,6 +188,53 @@ def options():
                            multiplier=MULTIPLIER, spot=asset.price(stage) if asset else 0, stage=stage)
 
 
+def _buy_leg(connection, uid, asset, kind, strike, expiry, qty, stage, available):
+    """Pay the ask for one option leg and add it to the position; returns the premium in cents."""
+    cost = quote(asset, kind, strike, expiry, stage)[1] * MULTIPLIER * qty
+    if cost > available:
+        raise ValueError("Your buying power cannot cover that premium.")
+    post_entry(connection, uid, -cost, "option", f"Buy {qty} {asset.symbol} {kind} {strike}")
+    held = connection.execute(
+        "SELECT id FROM option_positions WHERE user_id = ? AND underlying = ? AND kind = ? AND strike = ? AND expiry_stage = ?",
+        (uid, asset.symbol, kind, strike, expiry)).fetchone()
+    if held:
+        connection.execute("UPDATE option_positions SET contracts = contracts + ? WHERE id = ?", (qty, held["id"]))
+    else:
+        connection.execute("INSERT INTO option_positions (user_id, underlying, kind, strike, expiry_stage, contracts) "
+                           "VALUES (?, ?, ?, ?, ?, ?)", (uid, asset.symbol, kind, strike, expiry, qty))
+    return cost
+
+
+@derivs.post("/options/strategy")
+def option_strategy():
+    """Buy both legs of a long straddle (same strike) or strangle (put one strike down, call one strike up)."""
+    if (r := guard()):
+        return r
+    connection, uid, f = get_db(), g.user["id"], request.form
+    asset = ASSETS.get(f.get("underlying", ""))
+    try:
+        name, expiry, qty = f.get("strategy"), int(f.get("expiry", "0")), int(f.get("contracts", "0"))
+        if asset is None or asset.kind not in VOL or name not in ("straddle", "strangle") or not 1 <= qty <= 100:
+            raise ValueError("Choose a strategy, underlying and a quantity from 1 to 100.")
+        with connection:
+            connection.execute("BEGIN IMMEDIATE")
+            acct, available = account(connection)
+            stage = acct["stage"]
+            if acct["session_closed"] or not stage < expiry < len(MARKET_STAGES):
+                raise ValueError("That expiry is not available to trade.")
+            ladder = strikes(asset, stage)
+            mid = ladder[len(ladder) // 2]
+            legs = [("call", mid), ("put", mid)] if name == "straddle" else [("call", ladder[-2]), ("put", ladder[1])]
+            total = 0
+            for kind, strike in legs:
+                total += _buy_leg(connection, uid, asset, kind, strike, expiry, qty, stage, available - total)
+            snapshot(connection, uid)
+        flash(f"Opened a {name} on {asset.symbol}: {qty} x 2 legs for ${total / 100:,.2f}.", "success")
+    except ValueError as error:
+        flash(str(error) or "Invalid strategy order.", "error")
+    return redirect(url_for("derivs.options", symbol=asset.symbol if asset else None), code=303)
+
+
 @derivs.post("/options/trade")
 def option_trade():
     if (r := guard()):
@@ -213,15 +260,7 @@ def option_trade():
                 "SELECT id, contracts FROM option_positions WHERE user_id = ? AND underlying = ? AND kind = ? AND strike = ? "
                 "AND expiry_stage = ?", (uid, asset.symbol, kind, strike, expiry)).fetchone()
             if action == "buy":
-                cost = ask * MULTIPLIER * qty
-                if cost > available:
-                    raise ValueError("Your buying power cannot cover that premium.")
-                post_entry(connection, uid, -cost, "option", f"Buy {qty} {asset.symbol} {kind} {strike}")
-                if held:
-                    connection.execute("UPDATE option_positions SET contracts = contracts + ? WHERE id = ?", (qty, held["id"]))
-                else:
-                    connection.execute("INSERT INTO option_positions (user_id, underlying, kind, strike, expiry_stage, contracts) "
-                                       "VALUES (?, ?, ?, ?, ?, ?)", (uid, asset.symbol, kind, strike, expiry, qty))
+                cost = _buy_leg(connection, uid, asset, kind, strike, expiry, qty, stage, available)
                 flash(f"Bought {qty} {asset.symbol} {kind}(s) for ${cost / 100:,.2f}.", "success")
             else:
                 if not held or held["contracts"] < qty:
