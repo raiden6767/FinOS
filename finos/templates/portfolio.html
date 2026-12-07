@@ -2,22 +2,47 @@
 {% block title %}Portfolio · FinOS{% endblock %}
 {% block content %}
 <div class="section-heading"><h1>Portfolio</h1><a class="button" href="{{ url_for('markets') }}">Browse markets</a></div>
-<dl class="metrics">
-  <div><dt>Portfolio value</dt><dd>{{ equity | money }}</dd><small>{{ '+' if change > 0 else '' }}{{ change | money }} since opening</small></div>
-  <div><dt>Available cash</dt><dd>{{ wallet.cash | money }}</dd></div>
-  <div><dt>Holdings value</dt><dd>{{ holdings_total | money }}</dd></div>
+<dl class="metrics stats">
+  <div class="stat"><dt class="stat-title">Portfolio value</dt><dd class="stat-value">{{ equity | money }}</dd><small class="stat-desc">{{ '+' if change > 0 else '' }}{{ change | money }} since opening</small></div>
+  <div class="stat"><dt class="stat-title">Available cash</dt><dd class="stat-value">{{ wallet.cash | money }}</dd></div>
+  <div class="stat"><dt class="stat-title">Holdings value</dt><dd class="stat-value">{{ holdings_total | money }}</dd></div>
 </dl>
-<section class="panel scenario">
+<section class="panel market-progress" aria-labelledby="market-heading">
+ <div class="scenario">
   <div>
-    <h2>{{ stages[wallet.stage] }}</h2>
-    <p>Practice market · Stage {{ wallet.stage + 1 }} of {{ stages | length }}</p>
+    <h2 id="market-heading">Practice market</h2>
+    <p>Stage {{ wallet.stage + 1 }} of {{ stages | length }} · {{ stages[wallet.stage] }}</p>
   </div>
   {% if wallet.stage + 1 < stages | length %}
     <form action="{{ url_for('advance') }}" method="post">{{ csrf() }}
       <input type="hidden" name="stage" value="{{ wallet.stage }}"><button class="secondary" type="submit">Advance to {{ stages[wallet.stage + 1] | lower }}</button>
     </form>
-  {% else %}<a href="{{ url_for('lesson', slug='price-moves') }}">Review how prices moved</a>{% endif %}
+  {% else %}<a href="#practice-review">See practice results</a>{% endif %}
+ </div>
+ <ol class="steps-horizontal market-steps" aria-label="Market stages">
+  {% for name in stages %}
+    <li class="step{% if loop.index0 <= wallet.stage %} step-primary{% endif %}"{% if loop.index0 == wallet.stage %} aria-current="step"{% endif %}>{{ name }}</li>
+  {% endfor %}
+ </ol>
 </section>
+{% if wallet.stage == stages | length - 1 %}
+<section class="panel practice-review" id="practice-review" aria-labelledby="review-heading">
+  <h2 id="review-heading">Practice results</h2>
+  {% if trade_count %}
+    <p>You filled <strong>{{ trade_count }} {{ 'order' if trade_count == 1 else 'orders' }}</strong>. Your portfolio is worth <strong>{{ equity | money }}</strong>, a change of <strong>{{ '%+.1f%%' | format(return_pct * 100) }}</strong> from opening.</p>
+    {% if largest_symbol %}
+      <p>Your largest holding, <strong>{{ largest_symbol }}</strong>, makes up <strong>{{ '%.1f%%' | format(largest_weight * 100) }}</strong> of your total portfolio. The larger that share, the more one instrument’s price can move your portfolio.</p>
+      <a href="{{ url_for('lesson', slug='position-size') }}">Practice position sizing</a>
+    {% else %}
+      <p>Your portfolio is now entirely in cash. Compare your sell prices with your buy prices in Recent trades.</p>
+      <a href="{{ url_for('lesson', slug='price-moves') }}">Review how price moves affect holdings</a>
+    {% endif %}
+  {% else %}
+    <p>You reached Recovery with your opening cash intact. Place an order to see how a holding changes your portfolio.</p>
+    <a href="{{ url_for('markets') }}">Find an instrument to practice with</a>
+  {% endif %}
+</section>
+{% endif %}
 <section class="portfolio-section">
   <h2>Holdings</h2>
   {% if holdings %}
