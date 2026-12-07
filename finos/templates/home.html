@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="hero">
+  <div>
+    <h1>Learn to trade by practicing.</h1>
+    <p>Start with $10,000 in virtual cash. Follow a lesson, place a simulated trade, and see how market moves affect your portfolio.</p>
+    <a class="button" href="{{ url_for('register') }}">Start practicing</a>
+  </div>
+  <div class="hero-card">
+    <span>Starting wallet</span>
+    <strong>$10,000<span>.00</span></strong>
+    <p>Practice with stocks, ETFs, and crypto in a four-stage synthetic market.</p>
+  </div>
+</section>
+<div class="steps">
+  <article><h2>Learn the basics</h2><p>Understand market orders, position sizing, and portfolio value.</p></article>
+  <article><h2>Place a trade</h2><p>Preview how many units you’ll buy or sell and the total in virtual USD.</p></article>
+  <article><h2>See what changed</h2><p>Move through a rally and pullback and compare your holdings.</p></article>
+</div>
+{% endblock %}
