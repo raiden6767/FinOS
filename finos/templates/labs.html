@@ -15,7 +15,10 @@
 <a class="secondary" href="{{ url_for('labs.index') }}">Back to Strategy Lab</a>
 <section class="panel">
   <h2>{{ saved.symbol }} · {{ saved.venue }}</h2>
-  <p>{{ saved.start_date }} to {{ saved.end_date }} · {{ report.count }} bars{% if report.rebalance %} · Portfolio rebalancing{% elif report.grid %} · Long-only grid{% elif report.dca %} · Dollar-cost averaging{% elif not report.rules %} · SMA {{ saved.fast }} / {{ saved.slow }}{% endif %}</p>
+  <p>{{ saved.start_date }} to {{ saved.end_date }} · {{ report.count }} bars{% if report.copy_strategy %} · Simulated copy strategy{% elif report.rebalance %} · Portfolio rebalancing{% elif report.grid %} · Long-only grid{% elif report.dca %} · Dollar-cost averaging{% elif not report.rules %} · SMA {{ saved.fast }} / {{ saved.slow }}{% endif %}</p>
+  {% if report.copy_strategy %}
+  <p>{{ report.copy_strategy.name }} uses SMA {{ report.copy_strategy.fast }} / {{ report.copy_strategy.slow }} with {{ report.copy_strategy.leader_allocation }}% cash per entry. Follower purchases have a {{ report.copy_strategy.follower_allocation }}% exposure cap at execution.</p>
+  {% endif %}
   {% if report.rebalance %}
   <p>Target weights {{ report.rebalance.instruments[0] }} {{ report.rebalance.weights[0] }}% and {{ report.rebalance.instruments[1] }} {{ report.rebalance.weights[1] }}%. Rebalances run every {{ report.rebalance.cadence }} shared recorded session(s).</p>
   {% endif %}
@@ -77,9 +80,21 @@
       <dt>{{ name }} ending shares</dt><dd>{{ result.ending_quantities[loop.index0] }}</dd>
       {% endfor %}
     {% endif %}
+    {% if report.copy_strategy %}
+      <dt>Leader return</dt><dd>{{ '%.2f%%' | format(result.leader.total_return * 100) }}</dd>
+      <dt>Leader fills</dt><dd>{{ result.leader.trades | length }}</dd>
+    {% endif %}
     <dt>Fills</dt><dd>{{ result.trades | length }}</dd>
     <dt>Execution costs</dt><dd>{{ result.costs | money }}</dd>
   </dl>
+  {% if report.copy_strategy and result.leader.trades %}
+    <details><summary>Leader fills</summary>
+      <div class="table-wrap" role="region" aria-label="{{ label }} leader fills" tabindex="0">
+        <table><thead><tr><th scope="col">Date</th><th scope="col">Side</th><th scope="col">Shares</th><th scope="col">Price</th></tr></thead>
+        <tbody>{% for trade in result.leader.trades %}<tr><td>{{ trade.date }}</td><td>{{ trade.side }}</td><td>{{ trade.quantity }}</td><td>{{ trade.price | money }}</td></tr>{% endfor %}</tbody></table>
+      </div>
+    </details>
+  {% endif %}
   {% if result.trades %}
     <details><summary>Model fills</summary>
       <div class="table-wrap" role="region" aria-label="{{ label }} model fills" tabindex="0">
@@ -184,6 +199,22 @@
     <label>First instrument target (%) <input type="number" name="weight" value="50" min="1" max="99" step="1" required></label>
     <label>Interval in shared sessions <input type="number" name="cadence" value="5" min="1" max="120" step="1" required></label>
     <button type="submit">Run rebalancing backtest</button>
+  </form>
+</section>
+{% endif %}
+{% if instruments %}
+<section class="panel">
+  <h2>Backtest a simulated copy strategy</h2>
+  <p>Follow a local rule-based trader with a separate virtual balance. The follower can try to match a position only after the leader’s recorded fill, subject to its own cash, exposure cap, and modeled liquidity.</p>
+  <form method="post" action="{{ url_for('labs.create') }}">
+    {{ csrf() }}
+    <input type="hidden" name="strategy" value="copy">
+    {{ data_range(instruments) }}
+    <label>Trader profile <select name="profile" required>
+      {% for key, profile in profiles.items() %}<option value="{{ key }}">{{ profile.name }} · SMA {{ profile.fast }} / {{ profile.slow }} · {{ profile.allocation }}% per entry</option>{% endfor %}
+    </select></label>
+    <label>Follower exposure cap at purchase (%) <input type="number" name="allocation" value="25" min="1" max="100" step="1" required></label>
+    <button type="submit">Run copy backtest</button>
   </form>
 </section>
 {% endif %}

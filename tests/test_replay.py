@@ -116,6 +116,10 @@ class ReplayTest(unittest.TestCase):
         self.assertEqual(page.status_code, 200)
         self.assertIn(b"Portfolio rebalancing", page.data)
         self.assertIn(b"Instrument</th>", page.data)
+        copied = self.post(self.client, "/labs/backtests", instrument="1", start="2020-01-02",
+                           end="2020-01-26", strategy="copy", profile="short-trend", allocation="25")
+        self.assertEqual(copied.status_code, 303)
+        self.assertIn(b"Leader return", self.client.get(copied.location).data)
         other = self.app.test_client()
         self.register(other, "other_lab_user")
         self.assertEqual(other.get(response.location).status_code, 404)

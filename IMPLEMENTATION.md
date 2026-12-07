@@ -87,7 +87,7 @@
 - [x] Backtest fixed-dollar DCA with an independent schedule per segment, fee-aware cash limits, and next-open volume caps. §9, AC-19 (DCA slice)
 - [x] Backtest a long-only price grid with per-interval lots, close crossings, next-open price limits and shared volume caps. §9, AC-19 (grid slice)
 - [x] Backtest scheduled two-asset USD rebalancing on shared dates with target weights, cash and volume controls, and a matching buy-and-hold benchmark. §9, AC-19 (rebalancing slice)
-- [ ] Implement simulated copy strategies. §9, AC-19
+- [x] Backtest simulated copy strategies with published SMA profiles, a one-session delay after leader fills, and a separate follower balance and exposure cap. §9, AC-19 (copy slice)
 
 ## P7 — reports, final review and operations
 
