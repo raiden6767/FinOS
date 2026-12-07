@@ -13,7 +13,6 @@
   <meta name="theme-color" content="#050a09">
   <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='icon-192.png') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='dist/islands.css') }}">
   <script defer src="{{ url_for('static', filename='dist/islands.js') }}"></script>
 </head>
 <body{% if g.user %} class="workspace" data-auth="1"{% endif %}>
