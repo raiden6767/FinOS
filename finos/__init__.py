@@ -10,7 +10,9 @@ from flask import (
 )
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from .catalog import register_cli
 from .content import ASSETS, LESSONS, MARKET_STAGES
+from .db import close_db, get_db as db, migrate
 
 STARTING_CASH = 1_000_000
 MAX_UNITS = 10_000_000
@@ -44,21 +46,10 @@ def create_app(config=None):
         app.config.update(config)
     Path(app.config["DATABASE"]).parent.mkdir(parents=True, exist_ok=True)
 
-    def db():
-        if "db" not in g:
-            g.db = sqlite3.connect(app.config["DATABASE"])
-            g.db.row_factory = sqlite3.Row
-            g.db.execute("PRAGMA foreign_keys = ON")
-        return g.db
-
-    @app.teardown_appcontext
-    def close_db(_error):
-        connection = g.pop("db", None)
-        if connection is not None:
-            connection.close()
-
+    app.teardown_appcontext(close_db)
     with app.app_context():
-        db().executescript(Path(__file__).with_name("schema.sql").read_text(encoding="utf-8"))
+        migrate(db())
+    register_cli(app)
 
     @app.before_request
     def load_user_and_check_csrf():

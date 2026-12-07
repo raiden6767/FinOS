@@ -1,0 +1,4 @@
+symbol,name,venue,currency,asset_class
+AAPL,Apple Inc.,XNAS,USD,equity
+MSFT,Microsoft Corporation,XNAS,USD,equity
+NVDA,NVIDIA Corporation,XNAS,USD,equity

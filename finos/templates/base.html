@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}FinOS{% endblock %}</title>
+  <script src="{{ url_for('static', filename='theme.js') }}"></script>
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
   <script defer src="{{ url_for('static', filename='app.js') }}"></script>
 </head>
@@ -29,6 +30,7 @@
           {{ csrf() }}<span>{{ g.user.username }}</span><button class="quiet" type="submit">Sign out</button>
         </form>
       {% endif %}
+      <button class="secondary theme-control" type="button" data-theme-control hidden>Light theme</button>
     </div>
   </header>
   <main class="shell" id="content">
