@@ -318,10 +318,46 @@ def create_app(config=None):
     @signed_in
     def spot_orders():
         items = db().execute(
-            "SELECT * FROM spot_limits WHERE user_id = ? ORDER BY status = 'open' DESC, id DESC LIMIT 100",
+            "SELECT o.*, r.id AS replacement FROM spot_limits o LEFT JOIN spot_limits r ON r.replaces_id = o.id "
+            "WHERE o.user_id = ? ORDER BY o.status = 'open' DESC, o.id DESC LIMIT 100",
             (g.user["id"],),
         ).fetchall()
         return render_template("spot_orders.html", orders=items)
+
+    @app.post("/orders/<int:order_id>/amend")
+    @signed_in
+    def amend_spot_order(order_id):
+        connection = db()
+        user_id = g.user["id"]
+        try:
+            units = parse_units(request.form.get("units", "").strip())
+            price = cents(request.form.get("limit_price", "").strip())
+            if not price:
+                raise ValueError("Enter a positive limit price.")
+            with connection:
+                connection.execute("BEGIN IMMEDIATE")
+                original = connection.execute(
+                    "SELECT * FROM spot_limits WHERE id = ? AND user_id = ?", (order_id, user_id),
+                ).fetchone()
+                if original is None:
+                    abort(404)
+                if connection.execute("SELECT 1 FROM spot_limits WHERE replaces_id = ?", (order_id,)).fetchone():
+                    flash("This order already has a replacement.", "success")
+                    return redirect(url_for("spot_orders"), code=303)
+                account = spot_wallet(connection, user_id)
+                if original["status"] != "open" or account["session_closed"]:
+                    abort(409, "Only an open limit order can be replaced.")
+                connection.execute("UPDATE spot_limits SET status = 'cancelled' WHERE id = ?", (order_id,))
+                fill_id = submit_limit(
+                    connection, account, user_id, secrets.token_hex(16), ASSETS[original["symbol"]],
+                    original["side"], units, price, fee_bps, app.config["SPOT_SCHEDULED_SETTLEMENT"],
+                    replaces_id=order_id,
+                )
+        except ValueError as error:
+            flash(str(error), "error")
+            return redirect(url_for("spot_orders"), code=303)
+        flash("Replacement filled." if fill_id else "Replacement queued with new priority.", "success")
+        return redirect(url_for("spot_orders"), code=303)
 
     @app.post("/orders/<int:order_id>/cancel")
     @signed_in

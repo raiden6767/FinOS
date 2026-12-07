@@ -302,6 +302,25 @@ class FinOSTest(unittest.TestCase):
         self.post("/portfolio/close-session")
         self.assertEqual(self.rows("SELECT status FROM spot_limits ORDER BY id"), [("cancelled",), ("expired",)])
 
+    def test_amendment_replaces_atomically_and_moves_behind_existing_orders(self):
+        self.register()
+        self.post("/markets/AAPL", side="buy", units="1", order_type="limit",
+                  limit_price="150", **self.order("AAPL"))
+        self.post("/markets/BTC", side="buy", units="0.05", order_type="limit",
+                  limit_price="60000", **self.order("BTC"))
+        failure = self.post("/orders/1/amend", units="1000", limit_price="180")
+        self.assertIn(b"cannot cover", failure.data)
+        self.assertEqual(self.rows("SELECT status FROM spot_limits WHERE id = 1"), [("open",)])
+        done = self.post("/orders/1/amend", units="2", limit_price="180")
+        self.assertIn(b"new priority", done.data)
+        self.assertIn(b"already has a replacement", self.post("/orders/1/amend", units="2", limit_price="180").data)
+        self.assertEqual(self.rows("SELECT status, replaces_id FROM spot_limits ORDER BY id"),
+                         [("cancelled", None), ("open", None), ("open", 1)])
+        self.post("/portfolio/advance", stage="0")
+        self.post("/portfolio/advance", stage="1")
+        self.assertEqual(self.rows("SELECT symbol FROM trades ORDER BY id"), [("BTC",), ("AAPL",)])
+        self.assertEqual(self.app.test_cli_runner().invoke(args=["reconcile"]).exit_code, 0)
+
 
 if __name__ == "__main__":
     unittest.main()
