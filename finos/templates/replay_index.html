@@ -7,9 +7,9 @@
   <h2>New workspace</h2>
   {% if instruments %}
     <form class="filters" method="post">{{ csrf() }}
-      <label>Instrument <select name="instrument_id" required>
-        {% for item in instruments %}<option value="{{ item.id }}">{{ item.symbol }} · {{ item.venue }} · {{ item.name }}</option>{% endfor %}
-      </select></label>
+      <fieldset class="replay-choices"><legend>Instruments (choose up to 10)</legend>
+        {% for item in instruments %}<label><input type="checkbox" name="instrument_id" value="{{ item.id }}"{% if instruments | length == 1 %} checked{% endif %}> {{ item.symbol }} · {{ item.venue }} · {{ item.name }}</label>{% endfor %}
+      </fieldset>
       <label>Start date <input type="date" name="start_date"></label>
       <button type="submit">Create replay</button>
     </form>
