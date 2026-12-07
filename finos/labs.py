@@ -5,10 +5,11 @@ from datetime import date
 
 from flask import Blueprint, abort, g, redirect, render_template, request, url_for
 
-from .backtest import MAX_BARS, run
+from .backtest import MAX_BARS, run, run_rules
 from .calculators import CALCULATORS
 from .db import get_db
 from .monte_carlo import DEFAULTS, FIELDS, simulate
+from .strategy_rules import INDICATORS, OPERATORS, Rules
 
 labs = Blueprint("labs", __name__, url_prefix="/labs")
 
@@ -31,7 +32,8 @@ def index():
         "SELECT r.id, i.symbol, r.created_at FROM backtest_runs r JOIN instruments i ON i.id = r.instrument_id "
         "WHERE r.user_id = ? ORDER BY r.id DESC LIMIT 30", (g.user["id"],),
     ).fetchall()
-    return render_template("labs.html", instruments=instruments, runs=runs)
+    return render_template("labs.html", instruments=instruments, runs=runs,
+                           indicators=INDICATORS, operators=OPERATORS)
 
 
 @labs.post("/backtests")
@@ -43,7 +45,7 @@ def create():
         start, end = (date.fromisoformat(request.form.get(field, "")).isoformat() for field in ("start", "end"))
         if end < start:
             raise ValueError
-        fast, slow = (int(request.form.get(field, "")) for field in ("fast", "slow"))
+
     except ValueError:
         abort(400, "Choose an instrument, chronological date range, and integer windows.")
     connection = get_db()
@@ -58,18 +60,28 @@ def create():
         (instrument_id, start, end, MAX_BARS + 1),
     ).fetchall()
     try:
-        search = request.form.get("search", "")
-        if search not in ("", "nearby"):
-            raise ValueError("Choose a supported parameter search.")
-        result = run(bars, fast, slow, 365 if instrument["asset_class"] == "crypto" else 252,
-                     optimize=search == "nearby")
+        periods = 365 if instrument["asset_class"] == "crypto" else 252
+        mode = request.form.get("strategy", "sma")
+        if mode == "rules":
+            result = run_rules(bars, Rules.parse(request.form), periods)
+        elif mode == "sma":
+            search = request.form.get("search", "")
+            if search not in ("", "nearby"):
+                raise ValueError("Choose a supported parameter search.")
+            try:
+                fast, slow = (int(request.form.get(field, "")) for field in ("fast", "slow"))
+            except ValueError:
+                raise ValueError("Choose integer SMA windows.") from None
+            result = run(bars, fast, slow, periods, optimize=search == "nearby")
+        else:
+            raise ValueError("Choose a supported strategy.")
     except ValueError as error:
         abort(400, str(error))
     with connection:
         saved = connection.execute(
             "INSERT INTO backtest_runs (user_id, instrument_id, start_date, end_date, fast, slow, result) "
             "VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (g.user["id"], instrument_id, start, end, result["fast"], result["slow"], json.dumps(result, allow_nan=False)),
+            (g.user["id"], instrument_id, start, end, result.get("fast", 0), result.get("slow", 0), json.dumps(result, allow_nan=False)),
         )
     return redirect(url_for("labs.report", run_id=saved.lastrowid), code=303)
 

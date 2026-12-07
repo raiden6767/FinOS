@@ -1,5 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Strategy Lab · FinOS{% endblock %}
+{% macro data_range(instruments) %}
+  <label>Instrument <select name="instrument" required>{% for instrument in instruments %}<option value="{{ instrument.id }}">{{ instrument.symbol }} · {{ instrument.venue }}</option>{% endfor %}</select></label>
+  <label>First date <input type="date" name="start" required></label>
+  <label>Last date <input type="date" name="end" required></label>
+{% endmacro %}
 {% block content %}
 <section class="page-intro">
   <p class="eyebrow">Historical experiments</p>
@@ -10,7 +15,16 @@
 <a class="secondary" href="{{ url_for('labs.index') }}">Back to Strategy Lab</a>
 <section class="panel">
   <h2>{{ saved.symbol }} · {{ saved.venue }}</h2>
-  <p>{{ saved.start_date }} to {{ saved.end_date }} · {{ report.count }} bars · SMA {{ saved.fast }} / {{ saved.slow }}</p>
+  <p>{{ saved.start_date }} to {{ saved.end_date }} · {{ report.count }} bars{% if not report.rules %} · SMA {{ saved.fast }} / {{ saved.slow }}{% endif %}</p>
+  {% if report.rules %}
+  <dl>
+    {% for title, rule in [('Entry', report.rules.entry), ('Exit', report.rules.exit)] %}
+    <dt>{{ title }}</dt><dd>{{ report.indicators[rule.indicator] }} · {{ report.operators[rule.operator] }} {{ rule.threshold }}</dd>
+    {% endfor %}
+    <dt>Cash allocation per entry</dt><dd>{{ report.rules.allocation }}%</dd>
+    <dt>Close-based stop</dt><dd>{{ (report.rules.stop ~ '% below cost') if report.rules.stop else 'Off' }}</dd>
+  </dl>
+  {% endif %}
   <p>Source import batches {{ report.batches | join(', ') }}. Each segment starts with {{ 10000000 | money }} and no positions.</p>
   {% if report.search %}
   <details class="chart-data">
@@ -68,9 +82,7 @@
   {% if instruments %}
   <form method="post" action="{{ url_for('labs.create') }}">
     {{ csrf() }}
-    <label>Instrument <select name="instrument" required>{% for instrument in instruments %}<option value="{{ instrument.id }}">{{ instrument.symbol }} · {{ instrument.venue }}</option>{% endfor %}</select></label>
-    <label>First date <input type="date" name="start" required></label>
-    <label>Last date <input type="date" name="end" required></label>
+    {{ data_range(instruments) }}
     <label>Fast window <input type="number" name="fast" min="2" max="119" value="5" required></label>
     <label>Slow window <input type="number" name="slow" min="3" max="120" value="20" required></label>
     <label>Parameter search <select name="search">
@@ -84,6 +96,33 @@
   {% endif %}
   <p>The strategy buys when the fast average is above the slow average and exits when it falls to or below it. A close can trigger a fill only at the next recorded open. The fill uses at most 1% of prior daily volume, with a 5 bp half-spread, 5 bp slippage and 10 bp commission. The last 30% of recorded dates are reserved for a separate holdout evaluation.</p>
 </section>
+{% if instruments %}
+<section class="panel">
+  <h2>Build a strategy</h2>
+  <p>Choose one entry rule and one exit rule. Conditions use the last recorded close. If both are true, the exit rule wins. A triggered stop fills at the next eligible open and can lose more than the threshold.</p>
+  <form method="post" action="{{ url_for('labs.create') }}">
+    {{ csrf() }}
+    <input type="hidden" name="strategy" value="rules">
+    {{ data_range(instruments) }}
+    {% for key, label, threshold in [('entry', 'Entry condition', 1), ('exit', 'Exit condition', -1)] %}
+    <fieldset>
+      <legend>{{ label }}</legend>
+      <label>Indicator <select name="{{ key }}_indicator">
+        {% for value, name in indicators.items() %}<option value="{{ value }}">{{ name }}</option>{% endfor %}
+      </select></label>
+      <label>Comparison <select name="{{ key }}_operator">
+        {% for value, name in operators.items() %}<option value="{{ value }}"{% if key == 'exit' and value == 'lte' %} selected{% endif %}>{{ name }}</option>{% endfor %}
+      </select></label>
+      <label>Threshold <input type="number" name="{{ key }}_threshold" value="{{ threshold }}" min="-100" max="1000" step="1" required></label>
+    </fieldset>
+    {% endfor %}
+    <label>Cash allocation per entry (%) <input type="number" name="allocation" value="25" min="1" max="100" step="1" required></label>
+    <label>Close-based stop (%) <input type="number" name="stop" value="5" min="0" max="99" step="1" required aria-describedby="stop-help"></label>
+    <p id="stop-help">Use 0 to turn the stop off.</p>
+    <button type="submit">Run rule-based backtest</button>
+  </form>
+</section>
+{% endif %}
 {% if runs %}
 <section class="panel">
   <h2>Recent reports</h2>

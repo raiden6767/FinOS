@@ -56,3 +56,34 @@ class BacktestTest(unittest.TestCase):
         self.assertEqual((first["fast"], first["slow"]), (candidates[0]["fast"], candidates[0]["slow"]))
         self.assertEqual(first["search"]["warmup"], max(row["slow"] for row in candidates))
         self.assertTrue(all(left["total_return"] >= right["total_return"] for left, right in zip(candidates, candidates[1:])))
+
+    def test_rules_allowlist_causal_equality_and_stop_after_gap(self):
+        from finos.backtest import run_rules
+        from finos.strategy_rules import Rules
+
+        fields = dict(entry_indicator="roc", entry_operator="gte", entry_threshold="10",
+                      exit_indicator="roc", exit_operator="lte", exit_threshold="-50", allocation="25", stop="5")
+        rules = Rules.parse(fields)
+        series = bars([10_000] * 10 + [11_000, 9_500, 10_500] + [10_000] * 12, volume=1_000_000)
+        series[12]["open_cents"] = 8_000
+        self.assertEqual(rules.signals(series)[10], True)
+        result = run_rules(series, rules, 252)
+        buy, sell = result["training"]["trades"][:2]
+        self.assertEqual((buy["signal"], buy["date"], buy["quantity"]),
+                         ("2020-01-11", "2020-01-12", 249))
+        self.assertEqual((sell["signal"], sell["date"], sell["price"]),
+                         ("2020-01-12", "2020-01-13", 7992))
+        changed = [dict(row) for row in series]
+        changed[17]["close_cents"] = 35_000
+        self.assertEqual(result["training"], run_rules(changed, rules, 252)["training"])
+        for update in (dict(entry_indicator="arbitrary"), dict(exit_operator="eval"),
+                       dict(allocation="101"), dict(stop="-1"), dict(entry_threshold="1.1")):
+            with self.subTest(update=update), self.assertRaises(ValueError):
+                Rules.parse(dict(fields, **update))
+
+    def test_conflicting_rule_signals_prioritize_exit(self):
+        from finos.strategy_rules import Condition, Rules
+
+        condition = Condition("sma_gap", "gte", 0)
+        rules = Rules(condition, condition, 100, 0)
+        self.assertEqual(rules.signals(bars([10_000] * 10)), [None] * 9 + [False])
