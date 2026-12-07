@@ -25,10 +25,11 @@
 - [x] Attribute synthetic spot sales to FIFO purchase lots, migrate past sales, show realized and unrealized P&L, and reconcile lot allocations. AC-08, AC-12, AC-16 (synthetic spot slice)
 - [x] Charge and preview synthetic spot fees, include them in buying power and FIFO accounting, and expose immutable owner-scoped fill receipts with journal references. AC-06, AC-08, AC-16 (immediate spot fills)
 - [x] Settle synthetic stock and ETF fills in the next session, block sale of unsettled shares and spending of unsettled proceeds, and release final deliveries once at session close. AC-08, AC-16, AC-23 (synthetic spot settlement)
-- [ ] Add multi-instrument workspaces, replay snapshots/reset, automated playback, corporate actions, replay integration with the shared ledger, and replay fees. AC-06, AC-08, AC-12, AC-16, AC-18
+- [x] Apply the shared integer-cent fee policy to historical replay fills and enforce buying power with fees included. AC-06, AC-16 (single-instrument replay)
+- [ ] Add multi-instrument workspaces, replay snapshots/reset, automated playback, corporate actions, and replay integration with the shared ledger. AC-06, AC-08, AC-12, AC-16, AC-18
 - [x] Require an actual account buy fill as well as a passed quiz for the first guided lesson. AC-17 (first trade)
 - **P1 remains open.** Seven synthetic instruments, basic spot orders, the cash subledger, the verified first trade, and a single-instrument replay are usable. General scenario workspaces and full securities settlement are outstanding.
-- **P1 verification:** 18 tests including fee-aware FIFO, receipt ownership, duplicate fills, migration and idempotent settlement, JavaScript syntax checks, sample import and database reconciliation. The replay browser check verified chart style switching, keyboard OHLCV inspection, motion pause and next-open partial fills. An earlier P1 trade ticket render was reviewed at 360, 768, 1024 and 1440 px. Full keyboard and assistive-technology checks remain open.
+- **P1 verification:** 19 tests including fee-aware FIFO, receipt ownership, duplicate fills, migration, idempotent settlement and replay-fee boundaries, plus JavaScript syntax checks, sample import and database reconciliation. The replay browser check verified chart style switching, keyboard OHLCV inspection, motion pause and next-open partial fills. An earlier P1 trade ticket render was reviewed at 360, 768, 1024 and 1440 px. Full keyboard and assistive-technology checks remain open.
 
 ## P2 — execution and market tools
 

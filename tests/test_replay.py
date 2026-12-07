@@ -5,12 +5,19 @@ from pathlib import Path
 
 from finos import create_app
 from finos.db import get_db
+from finos.fees import affordable_shares
 from finos.history import import_history
 
 HEADER = b"symbol,venue,asset_class,date,open,high,low,close,volume\n"
 
 
 class ReplayTest(unittest.TestCase):
+    def test_fee_is_part_of_replay_buying_power(self):
+        self.assertEqual(affordable_shares(10000, 10000, 10), 0)
+        self.assertEqual(affordable_shares(10010, 10000, 10), 1)
+        self.assertEqual(affordable_shares(20019, 10000, 10), 1)
+        self.assertEqual(affordable_shares(20020, 10000, 10), 2)
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -65,13 +72,13 @@ class ReplayTest(unittest.TestCase):
         self.post(self.client, workspace + "/step", as_of="2020-01-02")
         self.post(self.client, workspace + "/step", as_of="2020-01-02")
         page = self.client.get(workspace).data
-        self.assertIn(b"$9,640.00", page)
+        self.assertIn(b"$9,639.64", page)
         self.assertIn(b"Partial", page)
         self.assertNotIn(b"2020-01-07", page)
         with self.app.app_context():
             connection = get_db()
-            row = connection.execute("SELECT filled_units, fill_price, fill_total FROM replay_orders").fetchone()
-            self.assertEqual(tuple(row), (3000, 12000, 36000))
+            row = connection.execute("SELECT filled_units, fill_price, fill_total, fee FROM replay_orders").fetchone()
+            self.assertEqual(tuple(row), (3000, 12000, 36000, 36))
             self.assertEqual(connection.execute("SELECT cash FROM users").fetchone()[0], 1_000_000)
 
     def test_cancel_ownership_and_pinned_data(self):
