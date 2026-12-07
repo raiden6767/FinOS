@@ -20,6 +20,15 @@
     {% if pending_cash %}<form action="{{ url_for('replay.settle', workspace_id=workspace.id) }}" method="post">{{ csrf() }}<button class="secondary" type="submit">Settle final proceeds</button></form>{% endif %}
   {% endif %}
 </div>
+{% if workspace.start_on %}
+<details class="panel replay-restart">
+  <summary>Restart on the same dataset</summary>
+  <p>Create a fresh wallet at {{ workspace.start_on }}. The current workspace and its fills remain available.</p>
+  <form action="{{ url_for('replay.restart', workspace_id=workspace.id) }}" method="post">{{ csrf() }}
+    <button class="secondary" type="submit" name="confirm" value="restart">Start fresh workspace</button>
+  </form>
+</details>
+{% endif %}
 <dl class="metrics">
   <div><dt>Replay equity</dt><dd>{{ equity | money }}</dd></div>
   <div><dt>Buying power</dt><dd>{{ (cash - pending_cash) | money }}</dd>{% if pending_cash %}<small>{{ pending_cash | money }} unsettled</small>{% endif %}</div>

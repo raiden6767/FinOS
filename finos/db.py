@@ -22,6 +22,7 @@ MIGRATIONS = (
     (11, ROOT / "migrations" / "011_replay_cash_journal.sql"),
     (12, ROOT / "migrations" / "012_replay_fifo.sql"),
     (13, ROOT / "migrations" / "013_replay_settlement.sql"),
+    (14, ROOT / "migrations" / "014_replay_origin.sql"),
 )
 
 

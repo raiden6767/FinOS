@@ -99,8 +99,8 @@ def index():
                 abort(400, "There is no imported session on or after the selected start date.")
             first = min(coverage, key=lambda row: (row["first"], row["instrument_id"]))
             workspace_id = connection.execute(
-                "INSERT INTO replay_workspaces (user_id, instrument_id, as_of, batch_ceiling, starting_cash) "
-                "VALUES (?, ?, ?, ?, ?)", (g.user["id"], first["instrument_id"], first["first"],
+                "INSERT INTO replay_workspaces (user_id, instrument_id, as_of, start_on, batch_ceiling, starting_cash) "
+                "VALUES (?, ?, ?, ?, ?, ?)", (g.user["id"], first["instrument_id"], first["first"], first["first"],
                                           max(row["ceiling"] for row in coverage), STARTING_CASH),
             ).lastrowid
             connection.executemany("INSERT INTO replay_instruments VALUES (?, ?)",
@@ -270,6 +270,21 @@ def resolve_order(connection, workspace, order, instrument, bar):
             connection.execute("INSERT INTO replay_settlements (order_id) VALUES (?)", (order["id"],))
 
 
+def copy_workspace_shell(connection, workspace, as_of):
+    copied_id = connection.execute(
+        "INSERT INTO replay_workspaces (user_id, instrument_id, as_of, start_on, batch_ceiling, starting_cash) "
+        "VALUES (?, ?, ?, ?, ?, ?)",
+        (workspace["user_id"], workspace["instrument_id"], as_of, workspace["start_on"],
+         workspace["batch_ceiling"], workspace["starting_cash"]),
+    ).lastrowid
+    connection.execute(
+        "INSERT INTO replay_instruments (workspace_id, instrument_id) "
+        "SELECT ?, instrument_id FROM replay_instruments WHERE workspace_id = ?", (copied_id, workspace["id"]),
+    )
+    post_replay_cash(connection, copied_id, workspace["starting_cash"])
+    return copied_id
+
+
 @replay.post("/<int:workspace_id>/fork")
 def fork(workspace_id):
     connection = get_db()
@@ -278,15 +293,7 @@ def fork(workspace_id):
         workspace = workspace_or_404(connection, workspace_id)
         if request.form.get("as_of") != workspace["as_of"]:
             abort(409, "Replay advanced. Reload before forking this workspace.")
-        fork_id = connection.execute(
-            "INSERT INTO replay_workspaces (user_id, instrument_id, as_of, batch_ceiling, starting_cash) "
-            "SELECT user_id, instrument_id, as_of, batch_ceiling, starting_cash FROM replay_workspaces "
-            "WHERE id = ?", (workspace_id,),
-        ).lastrowid
-        connection.execute(
-            "INSERT INTO replay_instruments (workspace_id, instrument_id) "
-            "SELECT ?, instrument_id FROM replay_instruments WHERE workspace_id = ?", (fork_id, workspace_id),
-        )
+        fork_id = copy_workspace_shell(connection, workspace, workspace["as_of"])
         connection.execute(
             "INSERT INTO replay_orders (workspace_id, order_key, side, units, submitted_on, status, "
             "filled_units, fill_price, fill_total, resolved_on, reason, fee, instrument_id) "
@@ -294,7 +301,6 @@ def fork(workspace_id):
             "resolved_on, reason, fee, COALESCE(instrument_id, ?) FROM replay_orders "
             "WHERE workspace_id = ? ORDER BY id", (fork_id, workspace["instrument_id"], workspace_id),
         )
-        post_replay_cash(connection, fork_id, workspace["starting_cash"])
         connection.execute(
             "INSERT INTO replay_cash_journals (workspace_id, order_id, wallet_amount, clearing_amount, created_at) "
             "SELECT ?, copied.id, j.wallet_amount, j.clearing_amount, j.created_at "
@@ -318,6 +324,19 @@ def fork(workspace_id):
         )
     flash("Workspace copied at the current session with its wallet, holdings, and orders.", "success")
     return redirect(url_for(".detail", workspace_id=fork_id), code=303)
+
+
+@replay.post("/<int:workspace_id>/restart")
+def restart(workspace_id):
+    connection = get_db()
+    with connection:
+        connection.execute("BEGIN IMMEDIATE")
+        workspace = workspace_or_404(connection, workspace_id)
+        if request.form.get("confirm") != "restart" or workspace["start_on"] is None:
+            abort(400, "Confirm that you want a fresh account on the same dataset.")
+        new_workspace = copy_workspace_shell(connection, workspace, workspace["start_on"])
+    flash("Started a fresh replay. Your original workspace is still available.", "success")
+    return redirect(url_for(".detail", workspace_id=new_workspace), code=303)
 
 
 @replay.post("/<int:workspace_id>/cancel/<int:order_id>")
