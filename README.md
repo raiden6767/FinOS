@@ -27,7 +27,7 @@ Open http://127.0.0.1:5000 and create an account. SQLite creates `instance/finos
 1. Register and open the first lesson.
 2. Find AAPL in **Markets**. Preview one share, then place the practice order.
 3. Check **Portfolio** to see your remaining cash and the fill.
-4. Advance from Opening to Rally, Pullback, and Recovery. Quotes change for your account each time you advance. The final stage stays available for trading.
+4. Advance from Opening to Rally, Pullback, and Recovery. In Recovery, review how your portfolio changed, how many trades you filled, and how much of your portfolio is in its largest holding. You can keep practicing at Recovery prices.
 5. Return to **Learn** and check your understanding. FinOS saves completed quizzes.
 
 Every quote is synthetic. The sample prices move through a fixed offline scenario and round to $10 increments so fractional trades are exact to the cent. Orders support 0.001-unit increments and fill immediately at the displayed quote. The app uses real instrument identifiers for recognition, with virtual funds and no connections to live feeds or brokers. This release covers immediate buy and sell orders and guided basics. Advanced order types, leverage, derivatives, and AI mentoring are outside this release. A future optional mentoring integration belongs on the backend and would run only for the final session review.
