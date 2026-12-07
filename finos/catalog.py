@@ -1,8 +1,6 @@
 """Import operator-supplied identity-only CSV data without network access."""
 
-import csv
 import hashlib
-import io
 import re
 from datetime import date
 from pathlib import Path
@@ -10,42 +8,31 @@ from urllib.parse import urlsplit
 
 import click
 
+from .audit import import_auditor
+from .dataset_files import MAX_BYTES, choose_format, dataset_rows
 from .db import get_db
 
 HEADER = ["symbol", "name", "venue", "currency", "asset_class"]
-MAX_BYTES = 2_000_000
-MAX_ROWS = 20_000
 
 
-def parse_catalog(data):
-    if len(data) > MAX_BYTES:
-        raise ValueError("Catalog files must be 2 MB or smaller.")
-    try:
-        reader = csv.reader(io.StringIO(data.decode("utf-8-sig"), newline=""), strict=True)
-        if next(reader, None) != HEADER:
-            raise ValueError("Expected CSV columns: " + ", ".join(HEADER))
-        rows = []
-        identities = set()
-        for values in reader:
-            row_number = reader.line_num
-            if len(rows) >= MAX_ROWS or len(values) != len(HEADER):
-                raise ValueError(f"Line {row_number}: too many rows or unexpected column count.")
-            symbol, name, venue, currency, asset_class = (value.strip() for value in values)
-            symbol, venue, currency, asset_class = symbol.upper(), venue.upper(), currency.upper(), asset_class.lower()
-            if (not re.fullmatch(r"[A-Z0-9][A-Z0-9.\-]{0,19}", symbol)
-                    or not re.fullmatch(r"[A-Z0-9]{4,12}", venue)
-                    or not re.fullmatch(r"[A-Z]{3}", currency)
-                    or asset_class not in {"equity", "etf", "crypto"}
-                    or not 1 <= len(name) <= 120 or not name.isprintable()
-                    or name[0] in "=+-@"):
-                raise ValueError(f"Line {row_number}: invalid symbol, name, venue, currency, or asset class.")
-            identity = (symbol, venue, asset_class)
-            if identity in identities:
-                raise ValueError(f"Line {row_number}: duplicate instrument identity in this file.")
-            identities.add(identity)
-            rows.append((symbol, name, venue, currency, asset_class))
-    except (csv.Error, UnicodeError) as error:
-        raise ValueError("Catalog must be valid UTF-8 CSV.") from error
+def parse_catalog(data, file_format='csv'):
+    rows = []
+    identities = set()
+    for location, values in dataset_rows(data, HEADER, file_format):
+        symbol, name, venue, currency, asset_class = (value.strip() for value in values)
+        symbol, venue, currency, asset_class = symbol.upper(), venue.upper(), currency.upper(), asset_class.lower()
+        if (not re.fullmatch(r"[A-Z0-9][A-Z0-9.\-]{0,19}", symbol)
+                or not re.fullmatch(r"[A-Z0-9]{4,12}", venue)
+                or not re.fullmatch(r"[A-Z]{3}", currency)
+                or asset_class not in {"equity", "etf", "crypto"}
+                or not 1 <= len(name) <= 120 or not name.isprintable()
+                or name[0] in "=+-@"):
+            raise ValueError(f"{location}: invalid symbol, name, venue, currency, or asset class.")
+        identity = (symbol, venue, asset_class)
+        if identity in identities:
+            raise ValueError(f"{location}: duplicate instrument identity in this file.")
+        identities.add(identity)
+        rows.append((symbol, name, venue, currency, asset_class))
     if not rows:
         raise ValueError("Catalog contains no instruments.")
     return rows
@@ -114,12 +101,12 @@ def register_cli(app):
     @click.option("--permission-note", required=True)
     @click.option("--dry-run", is_flag=True)
     def import_instruments(file, source_url, retrieved_on, permission_note, dry_run):
-        """Validate or import an instrument identity CSV."""
+        """Validate or import an instrument identity CSV or JSON file."""
         try:
             validate_source(source_url, retrieved_on, permission_note)
             with file.open("rb") as stream:
                 data = stream.read(MAX_BYTES + 1)
-            rows = parse_catalog(data)
+            rows = parse_catalog(data, choose_format(file.name))
         except (OSError, ValueError) as error:
             raise click.ClickException(str(error)) from error
         checksum = hashlib.sha256(data).hexdigest()
@@ -127,7 +114,8 @@ def register_cli(app):
             click.echo(f"Validated {len(rows)} identities. SHA-256: {checksum}")
             return
         connection = get_db()
-        batch, added = import_rows(connection, rows, source_url, retrieved_on, permission_note, checksum)
+        batch, added = import_rows(connection, rows, source_url, retrieved_on, permission_note, checksum,
+                                   audit=import_auditor(connection, 'identities', checksum))
         total = connection.execute("SELECT COUNT(*) FROM instruments").fetchone()[0]
         action = "Imported" if added else "Already imported"
         click.echo(f"{action} {len(rows)} identities in batch {batch}. Catalog total: {total}.")

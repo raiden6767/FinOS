@@ -1,6 +1,5 @@
 """Local dataset administration through strictly validated CSV imports."""
 
-import csv
 from hashlib import sha256
 import json
 
@@ -8,7 +7,9 @@ import click
 from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, url_for
 from itsdangerous import BadData, URLSafeTimedSerializer
 
-from .catalog import MAX_BYTES, import_rows, parse_catalog, validate_source
+from .audit import import_auditor
+from .catalog import import_rows, parse_catalog, validate_source
+from .dataset_files import MAX_BYTES, choose_format
 from .db import get_db
 from .dividends import load_dividends
 from .history import import_history
@@ -48,21 +49,24 @@ def index():
 
 @admin.post("/import")
 def upload():
-    values = {key: request.form.get(key, "").strip() for key in ("dataset", "source_url", "retrieved_on", "permission_note")}
+    values = {key: request.form.get(key, "").strip() for key in ("dataset", "source_url", "retrieved_on", "permission_note", "unadjusted")}
     try:
         file = request.files.get("dataset_file")
-        if file is None or not file.filename or not file.filename.casefold().endswith(".csv"):
-            raise ValueError("Choose a CSV file.")
+        if file is None or not file.filename:
+            raise ValueError("Choose a CSV or JSON file.")
+        file_format = choose_format(file.filename)
         data = file.stream.read(MAX_BYTES + 1)
         if len(data) > MAX_BYTES:
-            raise ValueError("Choose a CSV no larger than 2 MB.")
+            raise ValueError("Choose a file no larger than 2 MB.")
         dataset = values["dataset"]
         if dataset not in DATASETS:
             raise ValueError("Choose a supported dataset.")
+        if dataset == "dividends" and values["unadjusted"] != "yes":
+            raise ValueError("Confirm that matching historical prices are unadjusted for dividends.")
         metadata = (values["source_url"], values["retrieved_on"], values["permission_note"])
         validate_source(*metadata)
         checksum = sha256(data).hexdigest()
-        fingerprint = sha256(json.dumps([g.user["id"], dataset, *metadata, checksum]).encode()).hexdigest()
+        fingerprint = sha256(json.dumps([g.user["id"], dataset, file_format, *metadata, values["unadjusted"], checksum]).encode()).hexdigest()
         signer = URLSafeTimedSerializer(current_app.secret_key, salt="finos-admin-import")
         action = request.form.get("action")
         if action not in ("preview", "commit"):
@@ -72,16 +76,15 @@ def upload():
             raise ValueError("The file or source fields changed. Preview the current upload again.")
         connection = get_db()
 
+        write_audit = import_auditor(connection, dataset, checksum, g.user["id"])
+
         def audit(batch_id, rows):
             if not connection.execute("SELECT 1 FROM users WHERE id = ? AND is_admin = 1", (g.user["id"],)).fetchone():
                 abort(403)
-            connection.execute(
-                "INSERT INTO admin_audit (actor_id, action, subject, detail) VALUES (?, 'dataset import', ?, ?)",
-                (g.user["id"], dataset, f"Rows {rows}; batch {batch_id or '—'}; SHA-256 {checksum}"),
-            )
+            write_audit(batch_id, rows)
 
         if dataset == "identities":
-            rows = parse_catalog(data)
+            rows = parse_catalog(data, file_format)
             if committing:
                 batch, added = import_rows(connection, rows, *metadata, checksum, audit=audit)
                 status = f"{'Imported' if added else 'Already imported'} {len(rows)} identities in batch {batch}."
@@ -89,10 +92,10 @@ def upload():
                 status = f"Validated {len(rows)} identities. SHA-256: {checksum}"
         else:
             importer = import_history if dataset == "history" else load_dividends
-            status = importer(connection, data, *metadata, not committing, audit=audit)
+            status = importer(connection, data, *metadata, not committing, audit=audit, file_format=file_format)
     except BadData:
         return dashboard(error="Preview this upload again before importing.", values=values), 422
-    except (ValueError, csv.Error) as error:
+    except ValueError as error:
         return dashboard(error=str(error), values=values), 422
     if committing:
         flash(status, "success")

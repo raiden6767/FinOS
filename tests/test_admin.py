@@ -32,12 +32,12 @@ class AdminTest(unittest.TestCase):
         result = self.app.test_cli_runner().invoke(args=["set-admin", "local_operator", *options])
         self.assertEqual(result.exit_code, 0, result.output)
 
-    def upload(self, dataset, data, action="preview", token="", filename="dataset.csv", include_csrf=True):
+    def upload(self, dataset, data, action="preview", token="", filename="dataset.csv", include_csrf=True, unadjusted="yes"):
         with self.client.session_transaction() as session:
             csrf = session["csrf"] if include_csrf else ""
         return self.client.post("/admin/import", data=dict(
             dataset=dataset, dataset_file=(io.BytesIO(data), filename), csrf=csrf, action=action, token=token,
-            source_url="https://example.com/dataset", retrieved_on="2020-01-06", permission_note="Test fixture",
+            source_url="https://example.com/dataset", retrieved_on="2020-01-06", permission_note="Test fixture", unadjusted=unadjusted,
         ))
 
     @staticmethod
@@ -87,3 +87,41 @@ class AdminTest(unittest.TestCase):
         self.assertIn(b"2020-01-02 to 2020-01-02", dashboard.data)
         for label in (b"identities", b"history", b"dividends"):
             self.assertIn(label, dashboard.data)
+
+    def test_json_imports_preserve_raw_checksum_and_cli_imports_are_audited(self):
+        from hashlib import sha256
+
+        self.role()
+        identities = b'[{"symbol":"TEST","name":"Example","venue":"XNYS","currency":"USD","asset_class":"equity"}]'
+        preview = self.upload("identities", identities, filename="identities.json")
+        self.assertEqual(preview.status_code, 200)
+        self.assertIn(sha256(identities).hexdigest().encode(), preview.data)
+        self.assertEqual(self.upload("identities", identities, "commit", self.token(preview),
+                                     filename="identities.csv").status_code, 422)
+        self.assertEqual(self.upload("identities", identities, "commit", self.token(preview),
+                                     filename="identities.json").status_code, 303)
+        price_data = (b'[{"symbol":"TEST","venue":"XNYS","asset_class":"equity","date":"2020-01-02",'
+                      b'"open":100,"high":110,"low":90,"close":105.15,"volume":400}]')
+        path = Path(self.app.config["DATABASE"]).parent / "prices.json"
+        path.write_bytes(price_data)
+        options = ["--source-url", "https://example.com/prices", "--retrieved-on", "2020-01-06",
+                   "--permission-note", "Test fixture"]
+        runner = self.app.test_cli_runner()
+        self.assertEqual(runner.invoke(args=["import-history", str(path), *options, "--dry-run"]).exit_code, 0)
+        report = runner.invoke(args=["import-history", str(path), *options])
+        self.assertEqual(report.exit_code, 0, report.output)
+        self.assertEqual(runner.invoke(args=["import-history", str(path), *options]).exit_code, 0)
+        self.assertEqual(self.upload("dividends", DIVIDENDS, unadjusted="").status_code, 422)
+        with self.app.app_context():
+            connection = get_db()
+            self.assertEqual(connection.execute("SELECT close_cents FROM historical_daily_bars").fetchone()[0], 10515)
+            events = connection.execute("SELECT actor_id, subject, detail FROM admin_audit WHERE action = 'dataset import' "
+                                        "ORDER BY id").fetchall()
+            self.assertEqual([(row["actor_id"], row["subject"]) for row in events], [(1, "identities"), (None, "history")])
+            self.assertIn(sha256(price_data).hexdigest(), events[-1]["detail"])
+
+    def test_json_schema_rejects_duplicate_keys_incorrect_shapes_and_value_types(self):
+        self.role()
+        for invalid in (b'{"symbol":"TEST"}', b'[{"symbol":"TEST","symbol":"DUP"}]',
+                        b'[{"symbol":true,"name":"Test","venue":"XNYS","currency":"USD","asset_class":"equity"}]'):
+            self.assertEqual(self.upload("identities", invalid, filename="invalid.json").status_code, 422)

@@ -15,8 +15,8 @@
   </dl>
 </section>
 <section class="panel">
-  <h2>Import CSV</h2>
-  <p>Choose a file up to 2 MB. FinOS validates the schema and contents locally.</p>
+  <h2>Import a dataset</h2>
+  <p>Choose a CSV or JSON file up to 2 MB. FinOS validates the schema and contents locally.</p>
   {% if message %}<p class="notice success" role="status">{{ message }}</p>{% endif %}
   {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
   {% if token %}<p>To import, select the same file again and submit within 15 minutes.</p>{% endif %}
@@ -26,12 +26,13 @@
     <label>Dataset <select name="dataset">
       {% for key, name in datasets.items() %}<option value="{{ key }}"{% if values.get('dataset') == key %} selected{% endif %}>{{ name }}</option>{% endfor %}
     </select></label>
-    <label>CSV file <input type="file" name="dataset_file" accept=".csv,text/csv" required></label>
+    <label>Dataset file <input type="file" name="dataset_file" accept=".csv,.json,text/csv,application/json" required></label>
     <label>Source URL <input type="url" name="source_url" value="{{ values.get('source_url', '') }}" maxlength="500" required></label>
     <label>Retrieval date <input type="date" name="retrieved_on" value="{{ values.get('retrieved_on', '') }}" required></label>
     <label>License or permission note <textarea name="permission_note" rows="3" maxlength="500" required>{{ values.get('permission_note', '') }}</textarea></label>
-    <button class="{{ 'secondary' if token else 'button' }}" name="action" value="preview" type="submit">Preview CSV</button>
-    {% if token %}<button name="action" value="commit" type="submit">Import validated CSV</button>{% endif %}
+    <label><input type="checkbox" name="unadjusted" value="yes"{% if values.get('unadjusted') == 'yes' %} checked{% endif %}> For cash dividends, confirm matching prices are unadjusted</label>
+    <button class="{{ 'secondary' if token else 'button' }}" name="action" value="preview" type="submit">Preview file</button>
+    {% if token %}<button name="action" value="commit" type="submit">Import validated file</button>{% endif %}
   </form>
 </section>
 <section class="panel">
