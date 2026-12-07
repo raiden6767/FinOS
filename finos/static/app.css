@@ -696,7 +696,7 @@ table th { font-family: var(--display); }
 .nav-group { display: grid; gap: .15rem; }
 .nav-label { margin: 0 0 .15rem; padding-inline: .7rem; font: 800 .66rem var(--font); letter-spacing: .12em; text-transform: uppercase; color: #5e776b; }
 .workspace .bar nav a { min-height: 2.35rem; padding: .35rem .7rem; border-radius: .65rem; font-size: .92rem; }
-.workspace .bar nav a[aria-current] { background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 22%, transparent), transparent); color: var(--accent-hot); box-shadow: inset 3px 0 0 var(--accent); border-radius: .3rem .65rem .65rem .3rem; }
+.workspace .bar nav a[aria-current] { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-hot); border-radius: .65rem; }
 .side-foot { display: grid; gap: .7rem; margin-top: auto; }
 .session-card { display: grid; gap: .6rem; padding: .85rem; border: 1px solid var(--line-strong); border-radius: .9rem; background: var(--raised); }
 .session-top { display: grid; grid-template-columns: auto 1fr; gap: .1rem .5rem; align-items: center; }
