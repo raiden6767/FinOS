@@ -23,7 +23,7 @@ from .indicators import METRICS, OVERLAYS, calculate
 from .inventory import spot_costs
 from .ledger import journal_cash, net_funding, post_cash, register_ledger_cli
 from .market_series import daily_bars
-from .advanced import advanced, extras
+from .advanced import activate_brackets, advanced, extras
 from .derivs import derivs, extra_equity, settle_derivatives
 from .insights import insights
 from .pro import check_alerts, pro
@@ -160,7 +160,13 @@ def create_app(config=None):
             return line(tail), line(window)
 
         tape = [{"symbol": a.symbol, "price": a.price(stage), "change": change(a)} for a in ASSETS.values() if a.listed(stage)]
-        return {"tape": tape, "spark": spark, "change_of": change, "candles": candles, "sma_points": sma_points}
+        side = None
+        if g.get("user"):
+            held = sum(total_cents(a.price(stage), r["units"]) for r in db().execute(
+                "SELECT symbol, units FROM positions WHERE user_id = ?", (g.user["id"],)) for a in [ASSETS[r["symbol"]]])
+            side = {"stage": stage, "stages": len(MARKET_STAGES), "stage_name": MARKET_STAGES[stage],
+                    "equity": g.user["cash"] + held + extra_equity(db(), g.user["id"], stage)}
+        return {"side": side, "tape": tape, "spark": spark, "change_of": change, "candles": candles, "sma_points": sma_points}
 
     @app.template_filter("money")
     def money(cents):
@@ -395,6 +401,14 @@ def create_app(config=None):
                 delayed = app.config["SPOT_SCHEDULED_SETTLEMENT"]
                 if limit_price is None:
                     execute_fill(connection, wallet, user_id, order_id, asset, side, units, price, fee_bps, delayed)
+                    if side == "buy" and request.form.get("bracket_take") and request.form.get("bracket_stop"):
+                        take, stop = cents(request.form["bracket_take"]), cents(request.form["bracket_stop"])
+                        if not stop < price < take:
+                            raise ValueError("Bracket exits need a stop below the fill price and a take-profit above it.")
+                        connection.execute("INSERT INTO bracket_pending (user_id, symbol, units, take, stop) VALUES (?, ?, ?, ?, ?)",
+                                           (user_id, symbol, units, take, stop))
+                        for note in activate_brackets(connection, user_id, wallet["stage"]):
+                            flash(note, "success")
                 else:
                     tif = request.form.get("tif", "gtc")
                     if tif not in ("gtc", "day", "ioc"):
@@ -641,13 +655,14 @@ def create_app(config=None):
             ).rowcount
             if moved:
                 release_due(connection, g.user["id"], int(stage) + 1)
+                bracket_notes = activate_brackets(connection, g.user["id"], int(stage) + 1)
                 listed = allocate_ipos(connection, g.user["id"], int(stage) + 1)
                 triggered = check_alerts(connection, g.user["id"], int(stage) + 1)
                 notes = settle_derivatives(connection, g.user["id"], int(stage) + 1)
                 fills = match_spot_orders(connection, g.user["id"], int(stage) + 1, app.config["SPOT_SCHEDULED_SETTLEMENT"])
                 mark_equity(connection, g.user["id"], "advance")
         if moved:
-            flash(f"The market moved. Resting orders filled: {fills}." + (f" IPO allocations received: {listed}." if listed else "") + (f" Alerts triggered: {', '.join(triggered)}." if triggered else "") + (f" {'; '.join(notes)}." if notes else ""), "success")
+            flash(f"The market moved. Resting orders filled: {fills}." + (f" IPO allocations received: {listed}." if listed else "") + (f" Alerts triggered: {', '.join(triggered)}." if triggered else "") + (f" {'; '.join(notes + bracket_notes)}." if notes or bracket_notes else ""), "success")
         return redirect(url_for("portfolio"), code=303)
 
     @app.post("/portfolio/close-session")

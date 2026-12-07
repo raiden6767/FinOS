@@ -55,3 +55,18 @@ class AdvancedTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BracketTest(unittest.TestCase):
+    setUp, hidden, post, register = (base.FinOSTest.__dict__[n] for n in ("setUp", "hidden", "post", "register"))
+
+    def test_bracket_places_oco_after_crypto_buy(self):
+        self.register("brk1")
+        r = self.client.get("/markets/BTC")
+        self.post("/markets/BTC", side="buy", order_type="market", units="0.1", stage="0", order_id=self.hidden(r, "order_id"),
+                  bracket_take="75000", bracket_stop="60000")
+        with self.app.app_context():
+            from finos.db import get_db
+            rows = get_db().execute("SELECT status, order_type FROM spot_limits ORDER BY id").fetchall()
+            self.assertEqual([tuple(x) for x in rows], [("open", "stop_market"), ("open", "limit")])
+            self.assertEqual(get_db().execute("SELECT COUNT(*) FROM bracket_pending").fetchone()[0], 0)

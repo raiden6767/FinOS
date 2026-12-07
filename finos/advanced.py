@@ -55,6 +55,36 @@ def price_arg(raw):
     return int(Decimal(raw.strip()) * 100)
 
 
+def place_oco(connection, account, user_id, asset, units, take, stop):
+    from .spot import submit_order  # noqa: PLC0415
+    group, stop_key, take_key = secrets.token_hex(8), secrets.token_hex(16), secrets.token_hex(16)
+    # Stop leg first and excluded from reservations, so both legs can cover the same units.
+    submit_order(connection, account, user_id, stop_key, asset, "sell", units, stop, 0, False,
+                 order_type="stop_market", stop_price=stop)
+    extras(connection, stop_key, user_id, oco_group=group, oco_role="stop")
+    submit_order(connection, account, user_id, take_key, asset, "sell", units, take, 0, False)
+    extras(connection, take_key, user_id, oco_group=group, oco_role="take")
+
+
+def activate_brackets(connection, user_id, stage):
+    """Turn pending bracket exits into live OCO orders once the entry units are sellable."""
+    from .spot import held_units, sellable_units, wallet  # noqa: PLC0415
+    notes = []
+    for row in connection.execute("SELECT * FROM bracket_pending WHERE user_id = ? ORDER BY id", (user_id,)).fetchall():
+        asset = ASSETS[row["symbol"]]
+        quote = asset.price(stage)
+        if not row["stop"] < quote < row["take"]:
+            connection.execute("DELETE FROM bracket_pending WHERE id = ?", (row["id"],))
+            notes.append(f"{row['symbol']} bracket skipped: price left the exit range")
+            continue
+        if sellable_units(connection, user_id, row["symbol"], held_units(connection, user_id, row["symbol"])) < row["units"]:
+            continue  # entry still settling; try again next session
+        place_oco(connection, wallet(connection, user_id), user_id, asset, row["units"], row["take"], row["stop"])
+        connection.execute("DELETE FROM bracket_pending WHERE id = ?", (row["id"],))
+        notes.append(f"{row['symbol']} bracket exits are live")
+    return notes
+
+
 @advanced.post("/markets/<symbol>/advanced")
 def place(symbol):
     from . import parse_units  # noqa: PLC0415
@@ -96,13 +126,7 @@ def place(symbol):
                 take, stop = price_arg(request.form.get("take", "")), price_arg(request.form.get("stop", ""))
                 if not stop < quote < take:
                     raise ValueError("Set the stop below the current price and the take-profit above it.")
-                group, stop_key, take_key = secrets.token_hex(8), secrets.token_hex(16), secrets.token_hex(16)
-                # Stop leg first and excluded from reservations, so both legs can cover the same units.
-                submit_order(connection, account, user_id, stop_key, asset, "sell", units, stop, fee_bps, delayed,
-                             order_type="stop_market", stop_price=stop)
-                extras(connection, stop_key, user_id, oco_group=group, oco_role="stop")
-                submit_order(connection, account, user_id, take_key, asset, "sell", units, take, fee_bps, delayed)
-                extras(connection, take_key, user_id, oco_group=group, oco_role="take")
+                place_oco(connection, account, user_id, asset, units, take, stop)
                 flash("Exit protection set. Whichever level is reached first cancels the other.", "success")
             else:
                 raise ValueError("Choose an advanced order type.")

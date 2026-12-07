@@ -1,5 +1,39 @@
 // Live ticks (indicative), heatmap intensity, and the command palette.
 document.addEventListener("DOMContentLoaded", () => {
+  // Drag to reorder: containers marked data-drag with draggable children carrying data-id; order persists locally.
+  document.querySelectorAll("[data-drag]").forEach(box => {
+    const key = "finos-order:" + box.dataset.drag;
+    const items = () => [...box.querySelectorAll(":scope > [data-id]")];
+    try {
+      const saved = JSON.parse(localStorage.getItem(key) || "[]");
+      saved.forEach(id => { const el = items().find(i => i.dataset.id === id); if (el) box.append(el); });
+    } catch (_) { /* ignore corrupt saved order */ }
+    const save = () => { try { localStorage.setItem(key, JSON.stringify(items().map(i => i.dataset.id))); } catch (_) { /* storage off */ } };
+    let drag = null;
+    box.addEventListener("dragstart", e => { drag = e.target.closest("[data-id]"); if (drag) { drag.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", drag.dataset.id); } });
+    box.addEventListener("dragover", e => { const t = e.target.closest("[data-id]"); if (drag && t && t !== drag) { e.preventDefault(); t.classList.add("drop-target"); } });
+    box.addEventListener("dragleave", e => { const t = e.target.closest("[data-id]"); if (t) t.classList.remove("drop-target"); });
+    box.addEventListener("drop", e => {
+      const t = e.target.closest("[data-id]");
+      if (!drag || !t || t === drag) return;
+      e.preventDefault(); t.classList.remove("drop-target");
+      const all = items();
+      all.indexOf(drag) < all.indexOf(t) ? t.after(drag) : t.before(drag);
+      save();
+    });
+    box.addEventListener("dragend", () => { drag?.classList.remove("dragging"); box.querySelectorAll(".drop-target").forEach(i => i.classList.remove("drop-target")); drag = null; });
+    // Keyboard alternative: Alt+Arrow moves the focused tile.
+    box.addEventListener("keydown", e => {
+      const el = e.target.closest("[data-id]");
+      if (!el || !e.altKey || !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
+      e.preventDefault();
+      const back = e.key === "ArrowLeft" || e.key === "ArrowUp";
+      const sib = back ? el.previousElementSibling : el.nextElementSibling;
+      if (sib) { back ? sib.before(el) : sib.after(el); el.focus(); save(); }
+    });
+    items().forEach(i => { if (!i.hasAttribute("tabindex") && i.tagName !== "A") i.tabIndex = 0; });
+  });
+  document.querySelectorAll("[data-palette-open]").forEach(b => b.addEventListener("click", () => document.dispatchEvent(new Event("palette:open"))));
   document.querySelectorAll("[data-heat]").forEach(el => el.style.setProperty("--i", el.dataset.heat));
   const fmt = cents => "$" + (cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   let symbols = [];
@@ -69,6 +103,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (event.key === "Enter" && shown[index]) location.href = shown[index][1];
     }
   });
+  document.addEventListener("palette:open", open);
   input.addEventListener("input", () => { index = 0; render(); });
   box.addEventListener("click", event => { if (event.target === box) close(); });
 });

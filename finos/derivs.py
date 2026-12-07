@@ -306,3 +306,20 @@ def shorts():
         rows.append({**dict(r_), "price": price, "pnl": total_cents(r_["entry_price"], r_["units"]) - total_cents(price, r_["units"]),
                      "stop": r_["entry_price"] * LIQUIDATE_AT // 100})
     return render_template("shorts.html", rows=rows, assets=[a for a in ASSETS.values() if a.listed(stage) and a.kind != "Fund"], margin=SHORT_MARGIN)
+
+
+# ---- chart wall ----------------------------------------------------------------------------------------------
+DEFAULT_WALL = ("AAPL", "BTC", "CL", "GC", "EURUSD", "SPY")
+
+
+@derivs.get("/charts")
+def charts():
+    if (r := guard()):
+        return r
+    stage = g.user["stage"]
+    from .watchlist import symbols as watched_symbols  # noqa: PLC0415
+    picked = [s for s in request.args.getlist("s") if s in ASSETS and ASSETS[s].listed(stage)][:9]
+    if not picked:
+        picked = [s for s in watched_symbols(get_db(), g.user["id"]) if s in ASSETS and ASSETS[s].listed(stage)][:6] or list(DEFAULT_WALL)
+    return render_template("charts.html", tiles=[ASSETS[s] for s in picked], picked=picked,
+                           assets=[a for a in ASSETS.values() if a.listed(stage)])

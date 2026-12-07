@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block title %}Chart wall · FinOS{% endblock %}
+{% block content %}
+<div class="section-heading"><div><h1>Chart wall</h1><p>Watch up to nine instruments side by side. Defaults to your watchlist.</p></div></div>
+<details class="wall-pick"><summary>Choose instruments</summary>
+  <form method="get" class="wall-form">
+    <div class="wall-options">{% for a in assets %}<label class="tag"><input class="sr-only" type="checkbox" name="s" value="{{ a.symbol }}"{% if a.symbol in picked %} checked{% endif %}><span>{{ a.symbol }}</span></label>{% endfor %}</div>
+    <button type="submit">Show charts</button>
+  </form>
+</details>
+<div class="wall" data-drag="wall">
+  {% for a in tiles %}{% set c = change_of(a) %}
+  <a class="wall-tile terminal" draggable="true" data-id="{{ a.symbol }}" href="{{ url_for('ticket', symbol=a.symbol) }}">
+    <header><strong class="ticker">{{ a.symbol }}</strong><small>{{ a.name }}</small></header>
+    <div class="wall-price"><span class="number" data-live="{{ a.symbol }}">{{ a.price(g.user.stage) | money }}</span><span class="chip {{ 'gain' if c > 0 else 'loss' if c < 0 else '' }}">{{ '%+.2f%%' | format(c) }}</span></div>
+    <svg class="spark big {{ 'down' if c < 0 else '' }}" viewBox="0 0 96 28" preserveAspectRatio="none" aria-hidden="true"><polyline pathLength="1" points="{{ spark(a) }}"/></svg>
+  </a>
+  {% endfor %}
+</div>
+{% endblock %}

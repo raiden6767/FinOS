@@ -44,6 +44,7 @@ MIGRATIONS = (
     (32, ROOT / "migrations" / "032_order_extras.sql"),
     (33, ROOT / "migrations" / "033_cash_kinds.sql"),
     (34, ROOT / "migrations" / "034_derivatives.sql"),
+    (35, ROOT / "migrations" / "035_brackets.sql"),
 )
 
 
