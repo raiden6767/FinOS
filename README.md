@@ -164,3 +164,10 @@ Exit wins when both conditions match. A triggered stop stays active until
 the position is closed, subject to the next-open fill and volume rules.
 Open gaps can cause losses beyond the stop threshold. Reports save the
 actual rules and retain the same chronological training/holdout split.
+
+Use **Backtest dollar-cost averaging** in Labs to schedule a fixed-dollar
+budget per purchase and an interval measured in recorded sessions. Each
+segment starts with its own cash and schedule. Purchases occur at the
+next recorded open after each scheduled close, and any unspent budget
+stays in cash. Missed purchases do not accumulate. The comparison uses
+the same initial capital for buy and hold, with no subsequent deposits.

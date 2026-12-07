@@ -84,7 +84,8 @@
 - [x] Save private seeded Monte Carlo experiments with an interactive percentile chart, tabular results, and stated model assumptions. §9 (simulation slice)
 - [x] Compare a bounded grid of nearby SMA windows with shared warm-up, training-only ranking, and one holdout evaluation. §9, AC-19 (optimization slice)
 - [x] Build and save allowlisted indicator entry/exit rules with fixed cash allocation and a close-based stop. §9, AC-19 (rule builder slice)
-- [ ] Implement grid, DCA, rebalancing and simulated copy strategies. §9, AC-19
+- [x] Backtest fixed-dollar DCA with an independent schedule per segment, fee-aware cash limits, and next-open volume caps. §9, AC-19 (DCA slice)
+- [ ] Implement grid, rebalancing and simulated copy strategies. §9, AC-19
 
 ## P7 — reports, final review and operations
 

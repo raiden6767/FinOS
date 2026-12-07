@@ -12,7 +12,7 @@ SLIPPAGE_BPS = 5
 MAX_BARS = 1000
 
 
-def segment(bars, signals, start, end, periods_per_year, allocation=100, stop=0):
+def segment(bars, signals, start, end, periods_per_year, allocation=100, stop=0, installment=None):
     cash, shares, entry_cost, costs, turnover = START_CASH, 0, 0, 0, 0
     trades, equity, realized, returns = [], [], [], []
     stop_triggered = False
@@ -23,7 +23,7 @@ def segment(bars, signals, start, end, periods_per_year, allocation=100, stop=0)
         if index:
             prior = bars[index - 1]
             cap = prior["volume"] // 100
-            buying = signals[index - 1] is True and not shares
+            buying = signals[index - 1] is True and (installment is not None or not shares)
             if stop and shares and prior["close_cents"] * shares * 100 <= entry_cost * (100 - stop):
                 stop_triggered = True
             selling = (signals[index - 1] is False or stop_triggered) and shares > 0
@@ -32,14 +32,14 @@ def segment(bars, signals, start, end, periods_per_year, allocation=100, stop=0)
                 spread = (raw * SPREAD_BPS + 9999) // 10000
                 slippage = (raw * SLIPPAGE_BPS + 9999) // 10000
                 price = raw + spread + slippage if buying else max(1, raw - spread - slippage)
-                budget = cash * allocation // 100
+                budget = min(cash, installment) if installment is not None else cash * allocation // 100
                 quantity = min(cap, affordable_shares(budget, price, FEE_BPS) if buying else shares)
                 if quantity:
                     total = quantity * price
                     fee = execution_fee(total, FEE_BPS)
                     if buying:
-                        entry_cost = total + fee
-                        cash -= entry_cost
+                        entry_cost += total + fee
+                        cash -= total + fee
                         shares += quantity
                     else:
                         basis = entry_cost * quantity // shares
@@ -140,3 +140,24 @@ def run_rules(bars, rules, periods_per_year):
                 holdout=segment(bars, signals, split, len(bars), periods_per_year, rules.allocation, rules.stop),
                 batches=sorted({bar["batch_id"] for bar in bars}), count=len(bars),
                 periods_per_year=periods_per_year, **rules.describe())
+
+
+def run_dca(bars, installment, cadence, periods_per_year):
+    """Spend up to a fixed cash budget at each scheduled next-open opportunity."""
+    if not 100 <= installment <= START_CASH or not 1 <= cadence <= 120:
+        raise ValueError("Choose an installment of $1 to $100,000 and an interval of 1 to 120 sessions.")
+    split = len(bars) * 7 // 10
+    if not 6 <= len(bars) <= MAX_BARS:
+        raise ValueError(f"Select between 6 and {MAX_BARS} historical bars.")
+
+    def evaluate(start, end):
+        signals = [None] * end
+        for close_index in range(start, end - 1, cadence):
+            signals[close_index] = True
+        result = segment(bars, signals, start, end, periods_per_year, installment=installment)
+        result["scheduled"] = sum(signal is True for signal in signals)
+        return result
+
+    return dict(training=evaluate(0, split), holdout=evaluate(split, len(bars)),
+                batches=sorted({bar["batch_id"] for bar in bars}), count=len(bars),
+                periods_per_year=periods_per_year, dca=dict(installment=installment, cadence=cadence))
