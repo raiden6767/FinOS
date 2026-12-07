@@ -28,7 +28,7 @@
   <p>Up to {{ report.dca.installment | money }} every {{ report.dca.cadence }} recorded session(s), using the initial cash balance.</p>
   {% endif %}
   {% if report.rules %}
-  <dl>
+  <dl class="kv">
     {% for title, rule in [('Entry', report.rules.entry), ('Exit', report.rules.exit)] %}
     <dt>{{ title }}</dt><dd>{{ report.indicators[rule.indicator] }} · {{ report.operators[rule.operator] }} {{ rule.threshold }}</dd>
     {% endfor %}
@@ -63,7 +63,7 @@
 <section class="panel">
   <h2>{{ label }}</h2>
   <p>{{ result.equity[0].date }} to {{ result.equity[-1].date }}</p>
-  <dl>
+  <dl class="kv">
     {% for name, value in [('Total return', result.total_return), ('Buy-and-hold return', result.benchmark),
           ('Maximum drawdown', result.drawdown), ('Winning exits', result.win_rate),
           ('Turnover relative to starting cash', result.turnover)] %}

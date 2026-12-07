@@ -35,6 +35,15 @@ class SmokeTest(unittest.TestCase):
         fx = daily_bars(ASSETS["EURUSD"], 0)
         self.assertLess(max(b["high"] for b in fx), ASSETS["EURUSD"].price(0) * 1.02)
 
+    def test_errors_render_a_branded_page_and_api_errors_are_json(self):
+        self.register("err1x")
+        page = self.client.get("/definitely-missing")
+        self.assertEqual(page.status_code, 404)
+        self.assertIn(b"That page does not exist", page.data)
+        api = self.client.get("/api/definitely-missing")
+        self.assertEqual(api.status_code, 404)
+        self.assertEqual(api.get_json()["error"], "Not Found")
+
 
 if __name__ == "__main__":
     unittest.main()

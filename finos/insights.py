@@ -7,6 +7,7 @@ from collections import defaultdict
 from flask import Blueprint, g, jsonify, redirect, render_template, url_for
 
 from .content import ASSETS, MARKET_STAGES
+from .market_series import session_change
 
 insights = Blueprint("insights", __name__)
 
@@ -33,9 +34,7 @@ def pct(asset, stage, base):
 
 def stage_changes(stage):
     """Percent change since the previous stage for every instrument listed at `stage`."""
-    if stage == 0:
-        return {}
-    return {a.symbol: pct(a, stage, stage - 1) for a in ASSETS.values() if a.listed(stage)}
+    return {a.symbol: session_change(a, stage) for a in ASSETS.values() if a.listed(stage)}
 
 
 def headlines(stage):

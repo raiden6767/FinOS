@@ -21,6 +21,45 @@ class DerivsTest(unittest.TestCase):
         for path in ("/funding", "/options", "/options?symbol=AAPL", "/shorts"):
             self.assertEqual(self.client.get(path).status_code, 200, path)
 
+    def test_cannot_sell_unowned_on_any_order_path(self):
+        self.register("dv0")
+        base_form = dict(units="1", side="sell")
+        cash = self.q("SELECT cash FROM users")[0][0]
+        self.post("/markets/AAPL", order_id="a" * 32, order_type="market", **base_form)
+        self.post("/markets/AAPL", order_id="b" * 32, order_type="limit", limit_price="1.00", **base_form)
+        self.post("/markets/AAPL", order_id="c" * 32, order_type="stop_market", stop_price="1.00", **base_form)
+        self.post("/markets/AAPL/depth", order_key="d" * 32, tif="IOC", **base_form)
+        self.assertEqual(self.q("SELECT COUNT(*) FROM positions")[0][0], 0)
+        self.assertEqual(self.q("SELECT cash FROM users")[0][0], cash)
+        self.assertEqual(self.q("SELECT COUNT(*) FROM short_positions")[0][0], 0)
+        self.clean()
+
+    def test_large_order_needs_confirmation_and_shorts_toggle_csv_risk(self):
+        self.register("dv9")
+        order = base.FinOSTest.order.__get__(self)("AAPL")
+        order.pop("confirm")
+        r = self.post("/markets/AAPL", side="buy", order_type="market", units="40", **order)
+        self.assertIn(b"over 25% of your cash", r.data)
+        self.assertEqual(self.q("SELECT COUNT(*) FROM trades")[0][0], 0)
+        r = self.post("/markets/AAPL", side="buy", order_type="market", units="40", confirm="1", **order)
+        self.assertEqual(self.q("SELECT COUNT(*) FROM trades")[0][0], 1)
+        csv = self.client.get("/export/trades.csv")
+        self.assertEqual(csv.mimetype, "text/csv")
+        self.assertIn(b"AAPL", csv.data)
+        page = self.client.get("/portfolio").data
+        self.assertIn(b"Exposure by asset class", page)
+        self.assertIn(b"Concentrated", page)
+        self.post("/shorts", action="toggle")
+        r = self.post("/shorts", action="short", symbol="UNG", units="1")
+        self.assertIn(b"turned off", r.data)
+        self.assertEqual(self.q("SELECT COUNT(*) FROM short_positions")[0][0], 0)
+        self.post("/shorts", action="toggle")
+        self.post("/shorts", action="short", symbol="UNG", units="1")
+        self.assertEqual(self.q("SELECT COUNT(*) FROM short_positions")[0][0], 1)
+        r = self.post("/shorts", action="cover", symbol="UNG", units="1")
+        self.assertIn(b"Realized", r.data)
+        self.clean()
+
     def test_deposit_withdraw_reconcile(self):
         self.register("dv2")
         self.post("/funding", action="deposit", amount="500.00")
@@ -90,6 +129,48 @@ class DerivsTest(unittest.TestCase):
         self.post("/portfolio/advance", stage="0")  # AAPL $200 at expiry: bull put spread finishes out of the money
         self.assertEqual(self.q("SELECT COUNT(*) FROM option_spreads")[0][0], 0)
         self.assertGreaterEqual(self.q("SELECT cash FROM users")[0][0], before + received - 1)
+        self.clean()
+
+    def test_written_options_hold_collateral_and_settle(self):
+        self.register("dv8")
+        before = self.q("SELECT cash FROM users")[0][0]
+        self.post("/options/write", underlying="UNG", kind="put", strike="1400", expiry="1", contracts="1")
+        collateral = self.q("SELECT collateral FROM option_writes")[0][0]
+        self.assertEqual(collateral, 1400 * 100)  # puts are cash-secured at the strike
+        received = self.q("SELECT cash FROM users")[0][0] - before
+        self.assertGreater(received, 0)
+        r = self.post("/options/write", underlying="UNG", kind="call", strike="1400", expiry="1", contracts="100")
+        self.assertIn(b"collateral", r.data)  # 100 contracts is far beyond buying power
+        self.post("/options/write", underlying="UNG", kind="call", strike="1540", expiry="2", contracts="1")
+        self.assertEqual(self.q("SELECT COUNT(*) FROM option_writes WHERE kind = 'call'")[0][0], 1)
+        self.post("/options/write", underlying="UNG", kind="call", strike="1540", expiry="2", contracts="1", action="close")
+        self.assertEqual(self.q("SELECT COUNT(*) FROM option_writes WHERE kind = 'call'")[0][0], 0)
+        self.post("/portfolio/advance", stage="0")  # UNG $15.40 at expiry: the written 14.00 put finishes worthless
+        self.assertEqual(self.q("SELECT COUNT(*) FROM option_writes")[0][0], 0)
+        self.assertGreater(self.q("SELECT cash FROM users")[0][0], before)
+        self.clean()
+
+    def test_portfolio_and_statement_show_shorts_and_options(self):
+        self.register("dv9")
+        self.post("/shorts", action="short", symbol="TSLA", units="2")
+        self.post("/options/trade", underlying="AAPL", kind="call", strike="19000", expiry="1", contracts="1", action="buy")
+        page = self.client.get("/portfolio").data
+        self.assertIn(b"Shorts and options", page)
+        self.assertIn(b"TSLA", page)
+        self.assertIn(b"Long call", page)
+        statement = self.client.get("/analytics").data
+        self.assertNotIn(b"None None", statement)
+        self.assertIn(b"Short TSLA", statement)
+
+    def test_closing_the_session_covers_open_shorts(self):
+        self.register("dv10")
+        self.post("/shorts", action="short", symbol="TSLA", units="2")
+        for stage in range(3):
+            self.post("/portfolio/advance", stage=str(stage))
+        self.assertGreaterEqual(self.q("SELECT COUNT(*) FROM short_positions")[0][0] + 1, 1)  # may have been margin-called already
+        self.post("/portfolio/close-session")
+        self.assertEqual(self.q("SELECT COUNT(*) FROM short_positions")[0][0], 0)
+        self.assertGreaterEqual(self.q("SELECT cash FROM users")[0][0], 0)
         self.clean()
 
     def test_short_margin_and_cover(self):
