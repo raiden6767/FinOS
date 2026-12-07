@@ -72,6 +72,10 @@ Authenticated `GET /api/market/AAPL/candles?tf=1D` returns synthetic daily OHLC 
 
 For USD cash dividends, run `python -m flask --app finos import-dividends --help` with the virtual environment. Supply licensed CSV rows with `symbol,venue,asset_class,record_date,pay_date,dividend` and use `--unadjusted` only for matching prices that exclude dividend adjustments. Create a new workspace after importing. The simulator credits gross income using shares held after record-date fills, on the first visible workspace session on or after the pay date. Payments are credited after next-open order execution. This educational record-date model omits broker settlement, ex-date and withholding rules. The repo bundles no historical dividends.
 
+## Market discovery
+
+In **Markets**, save instruments to your **Watchlist** and reorder them with the move controls. The full market list can sort by gains or losses since the preceding synthetic stage.
+
 ## Tests
 
 Run with the virtual environment’s Python:

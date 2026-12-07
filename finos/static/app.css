@@ -208,6 +208,9 @@ legend { margin-bottom: .4rem; font-weight: 600; }
 .replay-choices label { display: flex; align-items: center; gap: .5rem; min-height: 2.4rem; }
 .replay-choices input[type="checkbox"] { display: inline-block; width: 1rem; margin: 0; accent-color: var(--green); }
 .replay-instruments { gap: .4rem; margin-bottom: .9rem; }
+.market-views { gap: .4rem; padding: .65rem 1rem 0; }
+.watch-actions { display: flex; gap: .35rem; }
+.watch-actions button { min-height: 2.75rem; }
 .replay-restart { margin-top: .8rem; }
 .replay-restart summary { cursor: pointer; }
 .replay-restart p { margin-top: .65rem; }

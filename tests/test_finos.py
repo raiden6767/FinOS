@@ -244,6 +244,26 @@ class FinOSTest(unittest.TestCase):
         self.assertIn(b"Trading has closed", self.post("/markets/AAPL", side="buy", units="1", **saved_ticket).data)
         self.assertEqual(self.app.test_cli_runner().invoke(args=["reconcile"]).exit_code, 0)
 
+    def test_watchlist_order_and_movers_are_account_scoped(self):
+        self.register()
+        self.post("/watchlist/AAPL", action="add", source="ticket")
+        self.post("/watchlist/BTC", action="add")
+        self.post("/watchlist/AAPL", action="add")
+        url = "/markets?view=watchlist"
+        initial = self.client.get(url).get_data(as_text=True)
+        self.assertEqual(re.findall(r'class="ticker">([^<]+)', initial), ["AAPL", "BTC"])
+        self.post("/watchlist/BTC", action="up", view="watchlist")
+        ordered = self.client.get(url).get_data(as_text=True)
+        self.assertEqual(re.findall(r'class="ticker">([^<]+)', ordered), ["BTC", "AAPL"])
+        self.post("/watchlist/AAPL", action="remove", view="watchlist")
+        self.assertNotIn(b"Apple", self.client.get(url).data)
+        self.post("/portfolio/advance", stage="0")
+        sorted_page = self.client.get("/markets?sort=gainers").get_data(as_text=True)
+        self.assertEqual(re.findall(r'class="ticker">([^<]+)', sorted_page)[0], "BTC")
+        self.client = self.app.test_client()
+        self.register("other")
+        self.assertIn(b"Your watchlist is empty", self.client.get(url).data)
+
 
 if __name__ == "__main__":
     unittest.main()
