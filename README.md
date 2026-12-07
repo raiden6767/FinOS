@@ -219,3 +219,10 @@ Exports contain the signed-in account’s records in UTC, with amounts in
 integer cents and quantities in milliunits. Posted wallet cash includes
 any proceeds awaiting settlement. The FIFO export reports simulated gains
 before any tax calculation.
+
+In a historical replay workspace or checkpoint, open **Replay report**
+to see equity, change from starting cash, fees, FIFO gains, dividend
+income, and pending settlement. The orders, cash ledger, and realized
+gains CSVs belong to that workspace. Orders use simulated session dates,
+cash entries include actual booking times in UTC, and dividends appear
+as separate balanced cash entries.

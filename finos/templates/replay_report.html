@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Historical replay report · FinOS{% endblock %}
+{% block content %}
+<section class="page-intro">
+  <p class="eyebrow">Historical replay · modeled fills</p>
+  <h1>Replay report</h1>
+  <p>{{ workspace.checkpoint_name or workspace.symbol }} · {{ workspace.start_on or workspace.as_of }} to {{ workspace.as_of }}</p>
+</section>
+<dl class="metrics stats">
+  <div class="stat"><dt class="stat-title">Equity</dt><dd class="stat-value">{{ equity | money }}</dd></div>
+  <div class="stat"><dt class="stat-title">Change from start</dt><dd class="stat-value">{{ (equity - workspace.starting_cash) | money }}</dd></div>
+  <div class="stat"><dt class="stat-title">Available cash</dt><dd class="stat-value">{{ (cash - pending) | money }}</dd></div>
+</dl>
+<section class="panel">
+  <h2>Session activity</h2>
+  <dl class="receipt-grid">
+    <div><dt>Orders</dt><dd>{{ summary.orders }}</dd></div>
+    <div><dt>Filled or partly filled</dt><dd>{{ summary.fills }}</dd></div>
+    <div><dt>Execution fees</dt><dd>{{ summary.fees | money }}</dd></div>
+    <div><dt>Realized P&amp;L</dt><dd>{{ gains | money }}</dd></div>
+    <div><dt>Dividend income</dt><dd>{{ dividends | money }}</dd></div>
+    <div><dt>Unsettled sales</dt><dd>{{ pending | money }}</dd></div>
+  </dl>
+</section>
+<section class="panel">
+  <h2>Download workspace records</h2>
+  <p>Order dates are simulated session dates. Cash booking times use UTC. Amounts use integer cents and quantities use thousandths of a unit.</p>
+  <ul>{% for key, data in exports.items() %}
+    <li><a href="{{ url_for('reports.replay_export', workspace_id=workspace.id, key=key) }}">{{ data.label }} CSV</a></li>
+  {% endfor %}</ul>
+  <a class="button secondary" href="{{ url_for('replay.detail', workspace_id=workspace.id) }}">Back to replay</a>
+</section>
+{% endblock %}

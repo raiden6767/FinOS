@@ -2,6 +2,7 @@
 {% block title %}{{ instrument.symbol }} replay · FinOS{% endblock %}
 {% block content %}
 <a class="back" href="{{ url_for('replay.index') }}">← Historical replay</a>
+<a class="button secondary" href="{{ url_for('reports.replay_report', workspace_id=workspace.id) }}">Replay report</a>
 <div class="section-heading"><h1>{{ instrument.symbol }} <span class="subtle">{{ instrument.name }} · {{ instrument.venue }}</span></h1>
   <form action="{{ url_for('replay.fork', workspace_id=workspace.id) }}" method="post">{{ csrf() }}
     <input type="hidden" name="as_of" value="{{ workspace.as_of }}">
