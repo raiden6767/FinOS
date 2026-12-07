@@ -1,11 +1,14 @@
 {% extends 'base.html' %}
-{% block title %}{{ workspace.symbol }} replay · FinOS{% endblock %}
+{% block title %}{{ instrument.symbol }} replay · FinOS{% endblock %}
 {% block content %}
 <a class="back" href="{{ url_for('replay.index') }}">← Historical replay</a>
-<div class="section-heading"><h1>{{ workspace.symbol }} <span class="subtle">{{ workspace.name }} · {{ workspace.venue }}</span></h1>
+<div class="section-heading"><h1>{{ instrument.symbol }} <span class="subtle">{{ instrument.name }} · {{ instrument.venue }}</span></h1>
+  <form action="{{ url_for('replay.fork', workspace_id=workspace.id) }}" method="post">{{ csrf() }}
+    <input type="hidden" name="as_of" value="{{ workspace.as_of }}"><button class="secondary" type="submit">Copy this workspace</button>
+  </form>
   {% if has_next %}
     <form class="replay-controls" action="{{ url_for('replay.step', workspace_id=workspace.id) }}" method="post" data-replay-step="{{ workspace.id }}">{{ csrf() }}
-      <input type="hidden" name="as_of" value="{{ workspace.as_of }}"><button type="submit">Advance one session</button>
+      <input type="hidden" name="as_of" value="{{ workspace.as_of }}"><input type="hidden" name="instrument" value="{{ instrument.id }}"><button type="submit">Advance one session</button>
       <div class="replay-playback" data-playback hidden>
         <label>Playback speed <select data-replay-speed><option value="5000">Every 5 seconds</option><option value="2000">Every 2 seconds</option><option value="1000">Every second</option></select></label>
         <button type="button" class="secondary" data-replay-toggle>Play</button>
@@ -19,33 +22,50 @@
   <div><dt>Replay cash</dt><dd>{{ cash | money }}</dd></div>
   <div><dt>Shares held</dt><dd>{{ units | quantity }}</dd></div>
 </dl>
+{% if instruments | length > 1 %}
+<nav class="replay-instruments" aria-label="Workspace instruments">
+  {% for item in instruments %}<a href="{{ url_for('replay.detail', workspace_id=workspace.id, instrument=item.id) }}"{% if item.id == instrument.id %} aria-current="page"{% endif %}>{{ item.symbol }} · {{ item.venue }}</a>{% endfor %}
+</nav>
+{% endif %}
 <div class="trade-layout">
   <section class="terminal quote-panel" aria-labelledby="replay-chart-heading">
     <header class="terminal-heading"><h2 id="replay-chart-heading">Historical daily prices</h2><span>USD</span></header>
+    {% if mark %}
     <div class="quote-value">{{ mark.close | money }}</div>
-    <p class="chart-note">As of <time datetime="{{ workspace.as_of }}">{{ workspace.as_of }}</time>. <a href="{{ mark.source_url }}">Data source</a></p>
-    {% set chart_label = workspace.symbol ~ ' historical replay prices' %}
+    <p class="chart-note">Workspace date <time datetime="{{ workspace.as_of }}">{{ workspace.as_of }}</time> · Last close <time datetime="{{ mark.date }}">{{ mark.date }}</time>. <a href="{{ mark.source_url }}">Data source</a></p>
+    {% set chart_label = instrument.symbol ~ ' historical replay prices' %}
     {% include 'chart_panel.html' %}
+    {% else %}<p class="empty-chart">This instrument has no visible bar yet. Advance the workspace to its first recorded session.</p>{% endif %}
   </section>
   <section class="panel order-ticket">
     <h2>Replay market order</h2>
     <p>Fills target the next recorded open. The simulation caps fills at 1% of the prior session’s volume and cancels any remainder. Simulated fee {{ '%.2f%%' | format(fee_bps / 100) }} of the filled value.</p>
-    {% if has_next and not pending %}
+    {% if can_order and not pending %}
     <form action="{{ url_for('replay.submit', workspace_id=workspace.id) }}" method="post" class="stack">
-      {{ csrf() }}<input type="hidden" name="as_of" value="{{ workspace.as_of }}"><input type="hidden" name="order_key" value="{{ order_key }}">
+      {{ csrf() }}<input type="hidden" name="as_of" value="{{ workspace.as_of }}"><input type="hidden" name="order_key" value="{{ order_key }}"><input type="hidden" name="instrument" value="{{ instrument.id }}">
       <label>Side <select name="side"><option value="buy">Buy</option><option value="sell">Sell</option></select></label>
       <label>Shares <input type="number" name="units" min="1" max="99999" step="1" value="1" required></label>
       <button type="submit">Queue next-session order</button>
     </form>
-    {% elif pending %}<p>Advance a session to execute the queued order, or cancel it below.</p>
-    {% else %}<p>New orders are unavailable at the end of the dataset.</p>{% endif %}
+    {% elif pending %}<p>An order is queued for its instrument’s next recorded open. You can cancel it below.</p>
+    {% else %}<p>Orders need a visible price and a later recorded session for this instrument.</p>{% endif %}
   </section>
 </div>
+{% if holdings %}
+<section class="portfolio-section"><h2>Workspace holdings</h2>
+  <div class="terminal table-wrap" role="region" tabindex="0" aria-label="Replay holdings">
+    <table><thead><tr><th scope="col">Instrument</th><th scope="col" class="number">Shares</th><th scope="col" class="number">Last close</th></tr></thead>
+    <tbody>{% for item, amount in holdings %}
+      <tr><th scope="row"><a href="{{ url_for('replay.detail', workspace_id=workspace.id, instrument=item.id) }}">{{ item.symbol }}</a></th><td class="number">{{ amount | quantity }}</td><td class="number">{{ item.close | money }}</td></tr>
+    {% endfor %}</tbody></table>
+  </div>
+</section>
+{% endif %}
 <section class="portfolio-section"><h2>Recent replay orders</h2>
   <div class="terminal table-wrap" role="region" tabindex="0" aria-label="Replay orders">
     <table><thead><tr><th scope="col">Submitted</th><th scope="col">Side</th><th scope="col" class="number">Requested</th><th scope="col" class="number">Filled</th><th scope="col" class="number">Fill price</th><th scope="col" class="number">Fee</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
     <tbody>{% for order in orders %}
-      <tr><td>{{ order.submitted_on }}</td><th scope="row">{{ order.side | capitalize }}</th><td class="number">{{ order.units | quantity }}</td><td class="number">{{ order.filled_units | quantity }}</td><td class="number">{{ order.fill_price | money if order.fill_price is not none else '—' }}</td>
+      <tr><td>{{ order.submitted_on }}</td><th scope="row">{{ order.side | capitalize }} {{ order.symbol }}</th><td class="number">{{ order.units | quantity }}</td><td class="number">{{ order.filled_units | quantity }}</td><td class="number">{{ order.fill_price | money if order.fill_price is not none else '—' }}</td>
         <td class="number">{{ order.fee | money if order.fill_price is not none else '—' }}</td><td>{{ order.status | capitalize }}{% if order.reason %}<small class="order-reason">{{ order.reason }}</small>{% endif %}</td>
         <td>{% if order.status == 'open' %}<form action="{{ url_for('replay.cancel', workspace_id=workspace.id, order_id=order.id) }}" method="post">{{ csrf() }}<button class="secondary" type="submit">Cancel</button></form>{% endif %}</td></tr>
     {% else %}<tr><td colspan="8">No replay orders yet.</td></tr>{% endfor %}</tbody></table>

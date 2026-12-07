@@ -1,4 +1,4 @@
-"""Single-instrument daily replay with next-open execution and a 1% volume cap."""
+"""Multi-instrument daily replay with a shared wallet and next-open execution."""
 
 import re
 import secrets
@@ -30,22 +30,55 @@ def workspace_or_404(connection, workspace_id):
 
 
 def balances(connection, workspace):
-    movement = connection.execute(
-        "SELECT COALESCE(SUM((CASE side WHEN 'buy' THEN -fill_total ELSE fill_total END) - fee), 0) AS cash, "
-        "COALESCE(SUM(CASE side WHEN 'buy' THEN filled_units ELSE -filled_units END), 0) AS units "
-        "FROM replay_orders WHERE workspace_id = ?", (workspace["id"],),
-    ).fetchone()
-    return workspace["starting_cash"] + movement["cash"], movement["units"]
+    movements = connection.execute(
+        "SELECT COALESCE(instrument_id, ?) AS instrument, "
+        "SUM((CASE side WHEN 'buy' THEN -fill_total ELSE fill_total END) - fee) AS cash, "
+        "SUM(CASE side WHEN 'buy' THEN filled_units ELSE -filled_units END) AS units "
+        "FROM replay_orders WHERE workspace_id = ? GROUP BY COALESCE(instrument_id, ?)",
+        (workspace["instrument_id"], workspace["id"], workspace["instrument_id"]),
+    ).fetchall()
+    return workspace["starting_cash"] + sum(row["cash"] for row in movements), {
+        row["instrument"]: row["units"] for row in movements
+    }
+
+
+def workspace_instruments(connection, workspace):
+    return connection.execute(
+        "SELECT i.id, i.symbol, i.name, i.venue, (SELECT close_cents FROM historical_daily_bars "
+        "WHERE instrument_id = i.id AND trade_date <= ? AND batch_id <= ? "
+        "ORDER BY trade_date DESC LIMIT 1) AS close FROM replay_instruments a "
+        "JOIN instruments i ON i.id = a.instrument_id WHERE a.workspace_id = ? ORDER BY i.symbol, i.venue",
+        (workspace["as_of"], workspace["batch_ceiling"], workspace["id"]),
+    ).fetchall()
+
+
+def selected_instrument(workspace, instruments, value):
+    if value and not re.fullmatch("[0-9]{1,18}", value):
+        abort(404)
+    instrument_id = int(value) if value else workspace["instrument_id"]
+    instrument = next((item for item in instruments if item["id"] == instrument_id), None)
+    if instrument is None:
+        abort(404)
+    return instrument
+
+
+def next_date(connection, workspace):
+    return connection.execute(
+        "SELECT MIN(b.trade_date) FROM historical_daily_bars b JOIN replay_instruments a "
+        "ON a.instrument_id = b.instrument_id WHERE a.workspace_id = ? AND b.trade_date > ? AND b.batch_id <= ?",
+        (workspace["id"], workspace["as_of"], workspace["batch_ceiling"]),
+    ).fetchone()[0]
 
 
 @replay.route("", methods=["GET", "POST"])
 def index():
     connection = get_db()
     if request.method == "POST":
-        instrument = request.form.get("instrument_id", "")
+        selection = request.form.getlist("instrument_id")
         start = request.form.get("start_date", "")
-        if not re.fullmatch("[0-9]{1,18}", instrument):
-            abort(400, "Choose an instrument with imported daily price data.")
+        if not 1 <= len(selection) <= 10 or any(not re.fullmatch("[0-9]{1,18}", item) for item in selection):
+            abort(400, "Choose 1 to 10 instruments with imported daily price data.")
+        instruments = list(dict.fromkeys(map(int, selection)))
         if start:
             try:
                 if date.fromisoformat(start).isoformat() != start:
@@ -54,17 +87,22 @@ def index():
                 abort(400, "Enter a valid calendar start date.")
         with connection:
             connection.execute("BEGIN IMMEDIATE")
+            placeholders = ", ".join("?" for _ in instruments)
             coverage = connection.execute(
-                "SELECT MIN(CASE WHEN trade_date >= ? THEN trade_date END) AS first, "
-                "MAX(batch_id) AS ceiling FROM historical_daily_bars WHERE instrument_id = ?",
-                (start, int(instrument)),
-            ).fetchone()
-            if coverage["first"] is None:
+                "SELECT instrument_id, MIN(CASE WHEN trade_date >= ? THEN trade_date END) AS first, "
+                f"MAX(batch_id) AS ceiling FROM historical_daily_bars WHERE instrument_id IN ({placeholders}) "
+                "GROUP BY instrument_id", (start, *instruments),
+            ).fetchall()
+            if len(coverage) != len(instruments) or any(row["first"] is None for row in coverage):
                 abort(400, "There is no imported session on or after the selected start date.")
+            first = min(coverage, key=lambda row: (row["first"], row["instrument_id"]))
             workspace_id = connection.execute(
                 "INSERT INTO replay_workspaces (user_id, instrument_id, as_of, batch_ceiling, starting_cash) "
-                "VALUES (?, ?, ?, ?, ?)", (g.user["id"], int(instrument), coverage["first"], coverage["ceiling"], STARTING_CASH),
+                "VALUES (?, ?, ?, ?, ?)", (g.user["id"], first["instrument_id"], first["first"],
+                                          max(row["ceiling"] for row in coverage), STARTING_CASH),
             ).lastrowid
+            connection.executemany("INSERT INTO replay_instruments VALUES (?, ?)",
+                                   [(workspace_id, instrument) for instrument in instruments])
         return redirect(url_for(".detail", workspace_id=workspace_id), code=303)
     instruments = connection.execute(
         "SELECT id, symbol, name, venue FROM instruments i WHERE EXISTS "
@@ -83,27 +121,35 @@ def detail(workspace_id):
     with connection:
         connection.execute("BEGIN")
         workspace = workspace_or_404(connection, workspace_id)
+        instruments = workspace_instruments(connection, workspace)
+        instrument = selected_instrument(workspace, instruments, request.args.get("instrument", ""))
         bars = connection.execute(
             "SELECT trade_date AS date, open_cents AS open, high_cents AS high, low_cents AS low, "
             "close_cents AS close, volume, source_url, retrieved_on FROM historical_daily_bars b "
             "JOIN historical_batches s ON s.id = b.batch_id WHERE instrument_id = ? AND trade_date <= ? "
             "AND batch_id <= ? ORDER BY trade_date DESC LIMIT 120",
-            (workspace["instrument_id"], workspace["as_of"], workspace["batch_ceiling"]),
+            (instrument["id"], workspace["as_of"], workspace["batch_ceiling"]),
         ).fetchall()
-        has_next = connection.execute(
+        has_next = next_date(connection, workspace) is not None
+        instrument_has_next = connection.execute(
             "SELECT 1 FROM historical_daily_bars WHERE instrument_id = ? AND trade_date > ? AND batch_id <= ? LIMIT 1",
-            (workspace["instrument_id"], workspace["as_of"], workspace["batch_ceiling"]),
+            (instrument["id"], workspace["as_of"], workspace["batch_ceiling"]),
         ).fetchone() is not None
         cash, units = balances(connection, workspace)
+        holdings = [(item, units[item["id"]]) for item in instruments if units.get(item["id"], 0)]
         orders = connection.execute(
-            "SELECT * FROM replay_orders WHERE workspace_id = ? ORDER BY id DESC LIMIT 25", (workspace_id,),
+            "SELECT o.*, i.symbol FROM replay_orders o JOIN instruments i ON i.id = COALESCE(o.instrument_id, ?) "
+            "WHERE o.workspace_id = ? ORDER BY o.id DESC LIMIT 25", (workspace["instrument_id"], workspace_id),
         ).fetchall()
     series = [{key: row[key] for key in ("date", "open", "high", "low", "close", "volume")}
               for row in reversed(bars)]
-    return render_template("replay.html", workspace=workspace, bars=series, mark=bars[0],
-                           cash=cash, units=units, equity=cash + (units * bars[0]["close"] + 500) // 1000,
+    equity = cash + sum((quantity * item["close"] + 500) // 1000 for item, quantity in holdings)
+    return render_template("replay.html", workspace=workspace, bars=series, mark=bars[0] if bars else None,
+                           instrument=instrument, instruments=instruments, holdings=holdings,
+                           cash=cash, units=units.get(instrument["id"], 0), equity=equity,
                            orders=orders, pending=orders and orders[0]["status"] == "open",
-                           has_next=has_next, order_key=secrets.token_hex(16),
+                           has_next=has_next, can_order=bool(bars) and instrument_has_next,
+                           order_key=secrets.token_hex(16),
                            fee_bps=current_app.config["SPOT_FEE_BPS"])
 
 
@@ -119,29 +165,34 @@ def submit(workspace_id):
     with connection:
         connection.execute("BEGIN IMMEDIATE")
         workspace = workspace_or_404(connection, workspace_id)
+        instrument = selected_instrument(workspace, workspace_instruments(connection, workspace),
+                                         request.form.get("instrument", ""))
+        destination = url_for(".detail", workspace_id=workspace_id, instrument=instrument["id"])
         if connection.execute("SELECT 1 FROM replay_orders WHERE workspace_id = ? AND order_key = ?",
                               (workspace_id, key)).fetchone():
-            return redirect(url_for(".detail", workspace_id=workspace_id), code=303)
+            return redirect(destination, code=303)
         if request.form.get("as_of") != workspace["as_of"]:
             abort(409, "Replay advanced. Reload the workspace before submitting.")
         if connection.execute("SELECT 1 FROM replay_orders WHERE workspace_id = ? AND status = 'open'",
                               (workspace_id,)).fetchone():
             abort(409, "Resolve the existing order first.")
+        if instrument["close"] is None:
+            abort(409, "Wait for the instrument's first visible session.")
         next_bar = connection.execute(
             "SELECT 1 FROM historical_daily_bars WHERE instrument_id = ? AND trade_date > ? AND batch_id <= ? LIMIT 1",
-            (workspace["instrument_id"], workspace["as_of"], workspace["batch_ceiling"]),
+            (instrument["id"], workspace["as_of"], workspace["batch_ceiling"]),
         ).fetchone()
         if next_bar is None:
             abort(409, "The imported history has reached its last session.")
         cash, owned = balances(connection, workspace)
-        if (side == "sell" and units > owned) or (side == "buy" and cash <= 0):
+        if (side == "sell" and units > owned.get(instrument["id"], 0)) or (side == "buy" and cash <= 0):
             abort(400, "Insufficient holdings or cash.")
         connection.execute(
-            "INSERT INTO replay_orders (workspace_id, order_key, side, units, submitted_on) VALUES (?, ?, ?, ?, ?)",
-            (workspace_id, key, side, units, workspace["as_of"]),
+            "INSERT INTO replay_orders (workspace_id, order_key, side, units, submitted_on, instrument_id) VALUES (?, ?, ?, ?, ?, ?)",
+            (workspace_id, key, side, units, workspace["as_of"], instrument["id"]),
         )
     flash("Order queued for the next session.", "success")
-    return redirect(url_for(".detail", workspace_id=workspace_id), code=303)
+    return redirect(destination, code=303)
 
 
 @replay.post("/<int:workspace_id>/step")
@@ -150,33 +201,40 @@ def step(workspace_id):
     with connection:
         connection.execute("BEGIN IMMEDIATE")
         workspace = workspace_or_404(connection, workspace_id)
+        selected = selected_instrument(workspace, workspace_instruments(connection, workspace),
+                                       request.form.get("instrument", ""))
+        destination = url_for(".detail", workspace_id=workspace_id, instrument=selected["id"])
         if request.form.get("as_of") != workspace["as_of"]:
-            return redirect(url_for(".detail", workspace_id=workspace_id), code=303)
-        bar = connection.execute(
-            "SELECT trade_date, open_cents FROM historical_daily_bars "
-            "WHERE instrument_id = ? AND trade_date > ? AND batch_id <= ? ORDER BY trade_date LIMIT 1",
-            (workspace["instrument_id"], workspace["as_of"], workspace["batch_ceiling"]),
-        ).fetchone()
-        if bar is None:
-            return redirect(url_for(".detail", workspace_id=workspace_id), code=303)
+            return redirect(destination, code=303)
+        new_date = next_date(connection, workspace)
+        if new_date is None:
+            return redirect(destination, code=303)
         order = connection.execute("SELECT * FROM replay_orders WHERE workspace_id = ? AND status = 'open'",
                                    (workspace_id,)).fetchone()
         if order:
-            resolve_order(connection, workspace, order, bar)
-        connection.execute("UPDATE replay_workspaces SET as_of = ? WHERE id = ?", (bar["trade_date"], workspace_id))
-    return redirect(url_for(".detail", workspace_id=workspace_id), code=303)
+            instrument = order["instrument_id"] or workspace["instrument_id"]
+            bar = connection.execute(
+                "SELECT trade_date, open_cents FROM historical_daily_bars "
+                "WHERE instrument_id = ? AND trade_date = ? AND batch_id <= ?",
+                (instrument, new_date, workspace["batch_ceiling"]),
+            ).fetchone()
+            if bar:
+                resolve_order(connection, workspace, order, instrument, bar)
+        connection.execute("UPDATE replay_workspaces SET as_of = ? WHERE id = ?", (new_date, workspace_id))
+    return redirect(destination, code=303)
 
 
-def resolve_order(connection, workspace, order, bar):
+def resolve_order(connection, workspace, order, instrument, bar):
     cash, owned = balances(connection, workspace)
     price = bar["open_cents"]
     prior_volume = connection.execute(
-        "SELECT volume FROM historical_daily_bars WHERE instrument_id = ? AND trade_date = ?",
-        (workspace["instrument_id"], workspace["as_of"]),
+        "SELECT volume FROM historical_daily_bars WHERE instrument_id = ? AND trade_date <= ? AND batch_id <= ? "
+        "ORDER BY trade_date DESC LIMIT 1",
+        (instrument, workspace["as_of"], workspace["batch_ceiling"]),
     ).fetchone()["volume"]
     volume_cap = prior_volume // 100
     fee_bps = current_app.config["SPOT_FEE_BPS"]
-    capacity = affordable_shares(cash, price, fee_bps) if order["side"] == "buy" else owned // 1000
+    capacity = affordable_shares(cash, price, fee_bps) if order["side"] == "buy" else owned.get(instrument, 0) // 1000
     shares = min(order["units"] // 1000, volume_cap, capacity)
     if shares:
         status = "filled" if shares * 1000 == order["units"] else "partial"
@@ -191,6 +249,34 @@ def resolve_order(connection, workspace, order, bar):
         (status, shares * 1000, price if shares else None, shares * price,
          execution_fee(shares * price, fee_bps), bar["trade_date"], reason, order["id"]),
     )
+
+
+@replay.post("/<int:workspace_id>/fork")
+def fork(workspace_id):
+    connection = get_db()
+    with connection:
+        connection.execute("BEGIN IMMEDIATE")
+        workspace = workspace_or_404(connection, workspace_id)
+        if request.form.get("as_of") != workspace["as_of"]:
+            abort(409, "Replay advanced. Reload before forking this workspace.")
+        fork_id = connection.execute(
+            "INSERT INTO replay_workspaces (user_id, instrument_id, as_of, batch_ceiling, starting_cash) "
+            "SELECT user_id, instrument_id, as_of, batch_ceiling, starting_cash FROM replay_workspaces "
+            "WHERE id = ?", (workspace_id,),
+        ).lastrowid
+        connection.execute(
+            "INSERT INTO replay_instruments (workspace_id, instrument_id) "
+            "SELECT ?, instrument_id FROM replay_instruments WHERE workspace_id = ?", (fork_id, workspace_id),
+        )
+        connection.execute(
+            "INSERT INTO replay_orders (workspace_id, order_key, side, units, submitted_on, status, "
+            "filled_units, fill_price, fill_total, resolved_on, reason, fee, instrument_id) "
+            "SELECT ?, order_key, side, units, submitted_on, status, filled_units, fill_price, fill_total, "
+            "resolved_on, reason, fee, COALESCE(instrument_id, ?) FROM replay_orders "
+            "WHERE workspace_id = ? ORDER BY id", (fork_id, workspace["instrument_id"], workspace_id),
+        )
+    flash("Workspace copied at the current session with its wallet, holdings, and orders.", "success")
+    return redirect(url_for(".detail", workspace_id=fork_id), code=303)
 
 
 @replay.post("/<int:workspace_id>/cancel/<int:order_id>")

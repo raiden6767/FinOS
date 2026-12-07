@@ -204,6 +204,11 @@ legend { margin-bottom: .4rem; font-weight: 600; }
 .replay-controls, .replay-playback { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; }
 .replay-playback label { font-size: .82rem; color: var(--muted); }
 .replay-playback select { min-height: 2.75rem; }
+.replay-choices { flex: 1 1 100%; }
+.replay-choices label { display: flex; align-items: center; gap: .5rem; min-height: 2.4rem; }
+.replay-choices input[type="checkbox"] { display: inline-block; width: 1rem; margin: 0; accent-color: var(--green); }
+.replay-instruments { gap: .4rem; margin-bottom: .9rem; }
+.empty-chart { padding: 1rem; }
 .quote-panel { box-shadow: 0 24px 56px -46px var(--green); }
 .quote-value { animation: quote-in 360ms ease-out both; }
 .landing-intro { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: clamp(1rem, 4vw, 3rem); align-items: center; margin: 1rem 0 2.5rem; }

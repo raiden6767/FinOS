@@ -107,3 +107,54 @@ class ReplayTest(unittest.TestCase):
         self.assertIn(b"End of imported history", page)
         self.assertEqual(self.post(self.client, "/replay", instrument_id="1", start_date="2020-99-99").status_code, 400)
         self.assertEqual(self.post(self.client, "/replay", instrument_id="1", start_date="2020-02-01").status_code, 400)
+
+    def test_multiple_instruments_share_cash_and_match_only_on_their_own_session(self):
+        with self.app.app_context():
+            connection = get_db()
+            with connection:
+                connection.execute("INSERT INTO instruments VALUES (2, 'OTHER', 'Other Asset', 'XNAS', 'USD', 'equity', 1)")
+            self.import_bars(
+                b"OTHER,XNAS,equity,2020-01-04,50,55,49,52,1000\n"
+                b"OTHER,XNAS,equity,2020-01-08,60,65,57,62,1000\n"
+            )
+        response = self.post(self.client, "/replay", instrument_id=["1", "2"])
+        self.assertEqual(response.status_code, 303)
+        workspace = response.location
+        other = self.client.get(workspace + "?instrument=2")
+        self.assertIn(b"no visible bar yet", other.data)
+        self.assertNotIn(b"2020-01-04", other.data)
+        self.assertEqual(self.client.get(workspace + "?instrument=3").status_code, 404)
+        self.post(self.client, workspace + "/step", as_of="2020-01-02")
+        self.queue(workspace, "2020-01-03", units="2")
+        self.post(self.client, workspace + "/step", as_of="2020-01-03")
+        waiting = self.client.get(workspace + "?instrument=2")
+        self.assertIn(b"2020-01-04", waiting.data)
+        self.assertIn(b"$10,000.00", waiting.data)
+        self.assertNotIn(b"2020-01-07", waiting.data)
+        self.post(self.client, workspace + "/step", as_of="2020-01-04", instrument="2")
+        other_page = self.client.get(workspace + "?instrument=2").data
+        key = re.search(rb'name="order_key" value="([a-f0-9]+)"', other_page).group(1).decode()
+        self.assertEqual(self.post(self.client, workspace + "/order", as_of="2020-01-07", instrument="2",
+                                   side="buy", units="1", order_key=key).status_code, 303)
+        self.post(self.client, workspace + "/step", as_of="2020-01-07", instrument="2")
+        final = self.client.get(workspace + "?instrument=2").data
+        self.assertIn(b"$9,679.68", final)
+        self.assertIn(b"$10,025.68", final)
+        with self.app.app_context():
+            orders = get_db().execute(
+                "SELECT instrument_id, resolved_on, fill_price FROM replay_orders ORDER BY id",
+            ).fetchall()
+        self.assertEqual([tuple(row) for row in orders], [(1, "2020-01-07", 13000), (2, "2020-01-08", 6000)])
+
+    def test_fork_preserves_wallet_and_leaves_source_unchanged(self):
+        workspace = self.start()
+        self.queue(workspace, "2020-01-02")
+        self.post(self.client, workspace + "/step", as_of="2020-01-02")
+        response = self.post(self.client, workspace + "/fork", as_of="2020-01-03")
+        self.assertEqual(response.status_code, 303)
+        copied = response.location
+        self.assertNotEqual(workspace, copied)
+        self.assertIn(b"$9,639.64", self.client.get(copied).data)
+        self.post(self.client, copied + "/step", as_of="2020-01-03")
+        self.assertNotIn(b"2020-01-07", self.client.get(workspace).data)
+        self.assertIn(b"2020-01-07", self.client.get(copied).data)
