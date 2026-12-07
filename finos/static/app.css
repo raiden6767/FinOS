@@ -92,6 +92,22 @@ legend { margin-bottom: .4rem; font-weight: 600; }
 .choice { display: flex; gap: .55rem; padding: .55rem; margin-top: .4rem; border: 1px solid var(--line); border-radius: .5rem; font-weight: 400; cursor: pointer; }
 .choice:has(:checked) { background: var(--tint); border-color: var(--green); }
 .choice input { align-self: start; margin-top: .35rem; accent-color: var(--green); }
+[hidden] { display: none !important; }
+::selection { background: var(--lime); color: var(--green-dark); }
+.market-steps { list-style: none; padding: 0; margin: 1.15rem 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; }
+.market-steps .step { border-top: .25rem solid var(--line); padding-top: .4rem; color: var(--muted); font-size: .875rem; }
+.market-steps .step-primary { border-color: var(--green); }
+.market-steps [aria-current] { color: var(--ink); font-weight: 700; }
+.practice-review { margin-top: 1rem; background: var(--tint); }
+.practice-review p { max-width: 68ch; }
+.lesson-progress { display: block; width: min(26rem, 100%); height: .65rem; accent-color: var(--green); margin: .3rem 0 1.5rem; }
+.lesson-list { list-style: none; padding: 0; margin: 0; border-block: 1px solid var(--line); }
+.lesson-list li { display: grid; grid-template-columns: 2rem 1fr auto; gap: .75rem 1rem; align-items: start; padding: 1.2rem .35rem; }
+.lesson-list li + li { border-top: 1px solid var(--line); }
+.lesson-list h2, .lesson-list p { margin-bottom: .3rem; }
+.lesson-list p { max-width: 62ch; }
+.lesson-index { color: var(--muted); font-variant-numeric: tabular-nums; }
+.lesson-list a, .table-wrap a { display: inline-flex; align-items: center; min-height: 2.75rem; }
 .notice { padding: .75rem 1rem; border-radius: .5rem; border: 1px solid var(--line); }
 .success { background: var(--tint); color: var(--green-dark); }
 .error { background: #fcebe4; color: #762b25; }
@@ -103,4 +119,6 @@ legend { margin-bottom: .4rem; font-weight: 600; }
   .bar { gap: .25rem .65rem; }
   .bar nav { order: 1; width: 100%; }
   td, th { padding: .7rem; }
+  .lesson-list li { grid-template-columns: 1.2rem 1fr; }
+  .lesson-list li > a { grid-column: 2; }
 }
