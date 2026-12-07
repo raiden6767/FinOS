@@ -258,6 +258,9 @@ def create_app(config=None):
             trades = connection.execute(
                 "SELECT * FROM trades WHERE user_id = ? ORDER BY id DESC LIMIT 20", (user_id,),
             ).fetchall()
+            trade_count = connection.execute(
+                "SELECT COUNT(*) FROM trades WHERE user_id = ?", (user_id,),
+            ).fetchone()[0]
         holdings = [
             (ASSETS[row["symbol"]], row["units"],
              total_cents(ASSETS[row["symbol"]].price(wallet["stage"]), row["units"]))
@@ -265,9 +268,13 @@ def create_app(config=None):
         ]
         holdings_total = sum(value for _, _, value in holdings)
         equity = wallet["cash"] + holdings_total
+        largest_holding = max(holdings, key=lambda holding: holding[2], default=None)
         return render_template(
             "portfolio.html", wallet=wallet, holdings=holdings, holdings_total=holdings_total,
             equity=equity, change=equity - STARTING_CASH, trades=trades, stages=MARKET_STAGES,
+            trade_count=trade_count, return_pct=(equity - STARTING_CASH) / STARTING_CASH,
+            largest_symbol=largest_holding[0].symbol if largest_holding else None,
+            largest_weight=largest_holding[2] / equity if largest_holding else 0,
         )
 
     @app.post("/portfolio/advance")
