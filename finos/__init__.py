@@ -675,10 +675,13 @@ def create_app(config=None):
             ).rowcount
             if closed:
                 release_due(connection, g.user["id"], len(MARKET_STAGES))
+                from .derivs import cover_all_shorts  # noqa: PLC0415
+                covered = cover_all_shorts(connection, g.user["id"], len(MARKET_STAGES) - 1)
                 connection.execute("UPDATE spot_limits SET status = 'expired' WHERE user_id = ? AND status = 'open'",
                                    (g.user["id"],))
                 mark_equity(connection, g.user["id"], "close")
-                flash("Synthetic trading closed and all pending deliveries settled.", "success")
+                flash("Synthetic trading closed and all pending deliveries settled."
+                      + (f" {covered} open short(s) were covered at the closing price." if covered else ""), "success")
         return redirect(url_for("portfolio"), code=303)
 
     return app

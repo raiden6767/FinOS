@@ -182,6 +182,17 @@ def settle_derivatives(connection, user_id, stage):
     return notes
 
 
+def cover_all_shorts(connection, user_id, stage):
+    """Buy back every open short at the session price; used when the practice session closes."""
+    covered = 0
+    for row in connection.execute("SELECT * FROM short_positions WHERE user_id = ?", (user_id,)).fetchall():
+        cost = total_cents(ASSETS[row["symbol"]].price(stage), row["units"])
+        post_entry(connection, user_id, -cost, "short", f"Closing cover {row['symbol']}")
+        connection.execute("DELETE FROM short_positions WHERE id = ?", (row["id"],))
+        covered += 1
+    return covered
+
+
 # ---- helpers -------------------------------------------------------------------------------------------------
 def account(connection):
     from .spot import available_cash  # noqa: PLC0415

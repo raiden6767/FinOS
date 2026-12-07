@@ -33,7 +33,7 @@ class FuzzTest(unittest.TestCase):
                 s = rnd.choice(syms)
                 stage = str(rnd.randint(0, 3))
                 kind = rnd.choice(("buy", "sell", "limit", "stop", "depth", "short", "cover", "opt", "write", "spread",
-                                   "strat", "adv", "ipo", "alert", "fund", "advance"))
+                                   "strat", "adv", "ipo", "alert", "fund", "advance", "advance", "close"))
                 u = rnd.choice(("1", "2", "0.5", "10", "100", "0", "-1", "abc", "9999999"))
                 if kind in ("opt", "write"):
                     from finos.derivs import VOL, strikes  # noqa: PLC0415
@@ -71,6 +71,8 @@ class FuzzTest(unittest.TestCase):
                     r = self.post("/alerts", symbol=s, direction=rnd.choice(("above", "below")), price=rnd.choice(("100.00", "0", "q")))
                 elif kind == "fund":
                     r = self.post("/funding", action=rnd.choice(("deposit", "withdraw")), amount=rnd.choice(("100", "5000", "0", "-5", "99999999")))
+                elif kind == "close":
+                    r = self.post("/portfolio/close-session")
                 else:
                     r = self.post("/portfolio/advance", stage=stage)
                 self.assertLess(r.status_code, 500, f"seed {seed} step {step} {kind} {s} {u}")

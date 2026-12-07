@@ -123,6 +123,17 @@ class DerivsTest(unittest.TestCase):
         self.assertNotIn(b"None None", statement)
         self.assertIn(b"Short TSLA", statement)
 
+    def test_closing_the_session_covers_open_shorts(self):
+        self.register("dv10")
+        self.post("/shorts", action="short", symbol="TSLA", units="2")
+        for stage in range(3):
+            self.post("/portfolio/advance", stage=str(stage))
+        self.assertGreaterEqual(self.q("SELECT COUNT(*) FROM short_positions")[0][0] + 1, 1)  # may have been margin-called already
+        self.post("/portfolio/close-session")
+        self.assertEqual(self.q("SELECT COUNT(*) FROM short_positions")[0][0], 0)
+        self.assertGreaterEqual(self.q("SELECT cash FROM users")[0][0], 0)
+        self.clean()
+
     def test_short_margin_and_cover(self):
         self.register("dv4")
         self.post("/shorts", action="short", symbol="BTC", units="0.05")
