@@ -233,3 +233,17 @@ class ReplayTest(unittest.TestCase):
         with self.app.app_context():
             releases = get_db().execute("SELECT order_id, released_on FROM replay_settlements").fetchall()
         self.assertEqual([tuple(row) for row in releases], [(2, "2020-01-07")])
+
+    def test_restart_uses_saved_start_date_and_a_fresh_wallet(self):
+        workspace = self.post(self.client, "/replay", instrument_id="1", start_date="2020-01-03").location
+        self.queue(workspace, "2020-01-03", units="1")
+        self.post(self.client, workspace + "/step", as_of="2020-01-03")
+        self.assertEqual(self.post(self.client, workspace + "/restart").status_code, 400)
+        restarted = self.post(self.client, workspace + "/restart", confirm="restart").location
+        self.assertNotEqual(restarted, workspace)
+        page = self.client.get(restarted).data
+        self.assertIn(b' datetime="2020-01-03"', page)
+        self.assertNotIn(b"2020-01-07", page)
+        self.assertIn(b"No replay orders yet", page)
+        self.assertIn(b"$10,000.00", page)
+        self.assertIn(b"Buy TEST", self.client.get(workspace).data)
