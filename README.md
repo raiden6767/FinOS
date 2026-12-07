@@ -226,3 +226,11 @@ income, and pending settlement. The orders, cash ledger, and realized
 gains CSVs belong to that workspace. Orders use simulated session dates,
 cash entries include actual booking times in UTC, and dividends appear
 as separate balanced cash entries.
+
+The spot **Practice session summary** shows the first and latest
+recorded equity, the session state, and unsettled sale proceeds.
+Accounts created before equity snapshots use their first recorded
+baseline. The **Tax exercise** applies your hypothetical rates to
+positive net realized gains within each holding-period group, using
+UTC trade booking dates and optional sale-date filters. It uses
+simulated USD FIFO lots and no actual jurisdiction’s tax schedule.

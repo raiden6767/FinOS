@@ -4,6 +4,7 @@ import sqlite3
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from pathlib import Path
 from threading import Barrier
 
@@ -218,6 +219,7 @@ class FinOSTest(unittest.TestCase):
         report = self.client.get("/reports/")
         self.assertIn("−$0.38".encode(), report.data)
         self.assertIn(b"$9,999.62", report.data)
+        self.assertIn(b"Practice session summary", report.data)
         fills = self.client.get("/reports/fills.csv")
         self.assertEqual(fills.headers["Content-Disposition"], 'attachment; filename="finos-fills.csv"')
         self.assertEqual(fills.headers["Cache-Control"], "no-store")
@@ -432,6 +434,38 @@ class FinOSTest(unittest.TestCase):
         self.register("other")
         self.assertNotIn(b"$10,010.00", self.client.get("/portfolio").data)
 
+
+    def test_tax_exercise_groups_matched_lots_by_holding_period_and_sale_date(self):
+        self.register()
+        with closing(sqlite3.connect(self.path)) as connection, connection:
+            connection.execute("PRAGMA foreign_keys = ON")
+            owner = connection.execute("SELECT id FROM users WHERE username = 'learner'").fetchone()[0]
+            for key, side, amount, day in (
+                ("short-buy", "buy", 1000, "2022-01-10"),
+                ("short-sale", "sell", 900, "2022-01-20"),
+                ("long-buy", "buy", 1000, "2021-01-01"),
+                ("long-sale", "sell", 1500, "2022-02-20"),
+            ):
+                connection.execute(
+                    "INSERT INTO trades (user_id, order_id, symbol, side, units, price, total, executed_at) "
+                    "VALUES (?, ?, 'AAPL', ?, 1000, ?, ?, ?)", (owner, key, side, amount, amount, day),
+                )
+            connection.executemany(
+                "INSERT INTO spot_lot_matches (sell_id, buy_id, units, cost, proceeds) VALUES (?, ?, 1000, 1000, ?)",
+                [(2, 1, 900), (4, 3, 1500)],
+            )
+        url = "/reports/tax-exercise"
+        rates = dict(short_rate="20", long_rate="10", long_days="365")
+        report = self.post(url, **rates)
+        self.assertIn(b"Estimated tax $0.50", report.data)
+        self.assertIn("−$1.00".encode(), report.data)
+        self.assertIn(b"$5.00", report.data)
+        self.assertIn(b"Estimated tax $0.00", self.post(url, **rates, end="2022-01-31").data)
+        self.assertEqual(self.post(url, **rates, start="2022-03-01", end="2022-01-01").status_code, 422)
+        self.assertEqual(self.post(url, **dict(rates, long_rate="101")).status_code, 422)
+        self.client = self.app.test_client()
+        self.register("other_tax_user")
+        self.assertIn(b"Estimated tax $0.00", self.post(url, **rates).data)
 
 if __name__ == "__main__":
     unittest.main()
