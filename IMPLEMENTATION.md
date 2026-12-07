@@ -21,10 +21,11 @@
 - [x] Add immutable balanced USD cash journals for account opening and fills, backfill existing accounts, and reconcile current cash. AC-08, AC-16 (cash slice)
 - [x] Verify concurrent orders cannot double-spend and provide local reconciliation of posted cash and net fill quantities. AC-08, AC-16 (current spot model)
 - [x] Validate and store local 1D USD equity/ETF OHLCV with immutable import keys, strict price precision, repeat import detection and batch provenance. AC-04, AC-05 (ingestion only)
-- [ ] Add securities lot accounting, fees, settlement and historical replay. AC-04, AC-06, AC-08, AC-12, AC-16
+- [x] Add owner-scoped single-instrument historical replay with separate wallets, a persisted manual clock, pinned datasets, next-open fills and a prior-volume cap. Verify no future bars, repeated request handling, cancelled and partial orders, and cross-account authorization. AC-04, AC-06, AC-09, AC-18 (daily replay slice)
+- [ ] Add multi-instrument workspaces, replay snapshots/reset, automated playback, corporate actions, shared ledger integration, securities lots and fees. AC-06, AC-08, AC-12, AC-16, AC-18
 - [x] Require an actual account buy fill as well as a passed quiz for the first guided lesson. AC-17 (first trade)
-- **P1 remains open.** Seven synthetic instruments, basic spot orders, the cash subledger, and the verified first trade are usable. Workspace isolation across multiple scenarios, historical replay, and the full ledger are outstanding.
-- **P1 verification:** 13 tests, JavaScript syntax checks, sample import, database reconciliation, and screenshots of the rendered trade ticket at 360, 768, 1024 and 1440 px. Full keyboard and assistive-technology checks remain open.
+- **P1 remains open.** Seven synthetic instruments, basic spot orders, the cash subledger, the verified first trade, and a single-instrument replay are usable. General scenario workspaces and full securities settlement are outstanding.
+- **P1 verification:** 15 tests, JavaScript syntax checks, sample import and database reconciliation. The replay browser check verified chart style switching, keyboard OHLCV inspection, motion pause and next-open partial fills. An earlier P1 trade ticket render was reviewed at 360, 768, 1024 and 1440 px. Full keyboard and assistive-technology checks remain open.
 
 ## P2 — execution and market tools
 
@@ -52,6 +53,7 @@
 ## P6 — charts, replay, research and labs
 
 - [ ] Advanced chart types, indicators and drawings with fixtures. AC-04, AC-05
+- [x] Native line, area, candlestick and OHLC views with range and pointer/keyboard inspection. AC-05 (chart controls slice)
 - [ ] Validated historical OHLCV import and replay, point-in-time research, snapshots and reproducible scenarios. AC-04, AC-18
 - [ ] Bounded rule-based strategies, backtesting and calculators with benchmark, costs and no-look-ahead tests. AC-19
 
@@ -64,6 +66,7 @@
 ## P8 — release
 
 - [ ] Measure documented load and rendering performance, complete data coverage review, and run full responsive, accessibility and financial regression suites. AC-03, AC-22, AC-25
+- [x] Add bottom navigation on small screens and an optional animated background with local pause and reduced-motion support. §3 (responsive slice)
 
 ## Data, decisions and limits
 

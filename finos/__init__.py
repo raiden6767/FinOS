@@ -16,6 +16,7 @@ from .db import close_db, get_db as db, migrate
 from .history import register_history_cli
 from .ledger import journal_cash, post_cash, register_ledger_cli
 from .market_series import daily_bars
+from .replay import replay
 
 STARTING_CASH = 1_000_000
 MAX_UNITS = 10_000_000
@@ -54,6 +55,7 @@ def create_app(config=None):
         migrate(db())
     register_cli(app)
     register_history_cli(app)
+    app.register_blueprint(replay)
     register_ledger_cli(app)
 
     @app.before_request
@@ -101,7 +103,9 @@ def create_app(config=None):
     def home():
         if g.user:
             return redirect(url_for("portfolio"))
-        return render_template("home.html", assets=ASSETS.values())
+        featured = ASSETS["AAPL"]
+        return render_template("home.html", assets=ASSETS.values(), featured=featured,
+                               bars=daily_bars(featured, 0))
 
     @app.route("/register", methods=["GET", "POST"])
     def register():

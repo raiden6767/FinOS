@@ -21,6 +21,9 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icon }}"/></svg>{{ label }}
             </a>
           {% endfor %}
+          <a href="{{ url_for('replay.index') }}"{% if request.blueprint == 'replay' %} aria-current="page"{% endif %}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9a9 9 0 1 1 1 8M3 4v5h5m4-2v6l4 2"/></svg>Replay
+          </a>
         {% else %}
           <a href="{{ url_for('login') }}">Sign in</a>
         {% endif %}
@@ -30,11 +33,18 @@
           {{ csrf() }}<span>{{ g.user.username }}</span><button class="quiet" type="submit">Sign out</button>
         </form>
       {% endif %}
-      <button class="secondary theme-control" type="button" data-theme-control hidden>Light theme</button>
+      <div class="display-controls">
+        <button class="secondary theme-control" type="button" data-theme-control hidden>Light theme</button>
+        <button class="secondary theme-control" type="button" data-motion-control hidden>Pause motion</button>
+      </div>
     </div>
   </header>
   <main class="shell" id="content">
-    <aside class="practice">Practice environment <span>•</span> Synthetic prices <span>•</span> Virtual USD</aside>
+    <aside class="practice">
+      {% if request.blueprint == 'replay' %}Historical replay <span>•</span> Modeled fills
+      {% else %}Practice environment <span>•</span> Synthetic prices{% endif %}
+      <span>•</span> Virtual USD
+    </aside>
     {% for category, message in get_flashed_messages(with_categories=true) %}
       <p class="notice {{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</p>
     {% endfor %}
