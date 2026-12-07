@@ -39,6 +39,14 @@ MIGRATIONS = (
     (27, ROOT / "migrations" / "027_admin_audit.sql"),
     (28, ROOT / "migrations" / "028_history_archive.sql"),
     (29, ROOT / "migrations" / "029_dividend_archive.sql"),
+    (30, ROOT / "migrations" / "030_ipo.sql"),
+    (31, ROOT / "migrations" / "031_alerts.sql"),
+    (32, ROOT / "migrations" / "032_order_extras.sql"),
+    (33, ROOT / "migrations" / "033_cash_kinds.sql"),
+    (34, ROOT / "migrations" / "034_derivatives.sql"),
+    (35, ROOT / "migrations" / "035_brackets.sql"),
+    (36, ROOT / "migrations" / "036_option_spreads.sql"),
+    (37, ROOT / "migrations" / "037_credit_spreads.sql"),
 )
 
 
@@ -59,7 +67,18 @@ def close_db(_error):
 
 
 def migrate(connection):
+    """Apply pending migrations with foreign keys off (table rebuilds), then verify them."""
     connection.execute("PRAGMA journal_mode = WAL")
+    connection.execute("PRAGMA foreign_keys = OFF")
+    try:
+        _migrate(connection)
+        if connection.execute("PRAGMA foreign_key_check").fetchall():
+            raise RuntimeError("Migration left foreign key violations.")
+    finally:
+        connection.execute("PRAGMA foreign_keys = ON")
+
+
+def _migrate(connection):
     with connection:
         connection.execute("BEGIN IMMEDIATE")
         connection.execute(

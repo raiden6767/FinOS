@@ -28,8 +28,3 @@ CREATE TABLE IF NOT EXISTS trades (
 
 CREATE INDEX IF NOT EXISTS trades_user_history ON trades (user_id, id DESC);
 
-CREATE TABLE IF NOT EXISTS learned (
-    user_id INTEGER NOT NULL REFERENCES users(id),
-    lesson TEXT NOT NULL,
-    PRIMARY KEY (user_id, lesson)
-);

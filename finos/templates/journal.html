@@ -3,7 +3,6 @@
 {% block content %}
 {% if fields %}
 <section class="page-intro">
-  <p class="eyebrow">Trading journal</p>
   <h1>{{ 'Edit entry' if entry else 'New journal entry' }}</h1>
   {% if fill %}
   <p>Linked fill <a href="{{ url_for('fill_receipt', fill_id=fill.id) }}">{{ fill.side | capitalize }} {{ fill.symbol }} · {{ fill.executed_at }} UTC</a></p>
@@ -42,7 +41,6 @@
 {% endif %}
 {% else %}
 <section class="page-intro">
-  <p class="eyebrow">Portfolio</p>
   <h1>Trading journal</h1>
   <p>Record your trade plan, then review what happened.</p>
 </section>

@@ -1,29 +1,61 @@
 {% extends 'base.html' %}
 {% block content %}
-<section class="landing-intro">
-  <div class="landing-copy">
-    <h1>Build confidence<br>before risking capital.</h1>
-    <p>Start with $10,000 in virtual buying power. Explore charts, place simulated orders, and learn to read the results.</p>
-    <a class="button" href="{{ url_for('register') }}">Create practice account</a>
+{% macro marquee(words) %}<div class="lp-track" aria-hidden="true">{% for _ in range(2) %}{% for w in words %}<span>{{ w }}</span>{% endfor %}{% endfor %}</div>{% endmacro %}
+<section class="lp-hero">
+  <div>
+    <h1 class="lp-display">Trade everything.<mark>Risk nothing.</mark></h1>
+    <p class="lp-lead">A full paper-trading desk with $10,000 in virtual cash. Stocks, ETFs, mutual funds, bonds, forex, crypto, gold, oil futures, options, short selling and IPOs. Real order types, live-moving prices and a market that reacts to the news.</p>
+    <div class="lp-cta">
+      <a class="button" href="{{ url_for('register') }}">Open practice account</a>
+      <a class="button secondary" href="{{ url_for('login') }}">Sign in</a>
+    </div>
+    <dl class="lp-facts">
+      <div><dd>{{ assets | length }}</dd><dt>Instruments</dt></div>
+      <div><dd>$10,000</dd><dt>Starting cash</dt></div>
+      <div><dd>0</dd><dt>Real money at risk</dt></div>
+    </dl>
   </div>
-  <div class="terminal quote-panel landing-chart">
-    <header class="terminal-heading"><h2>{{ featured.symbol }} <span>{{ featured.name }}</span></h2><span>Synthetic · USD</span></header>
+  <div class="terminal quote-panel hero-chart">
+    <header class="terminal-heading"><h2>{{ featured.symbol }} <span>{{ featured.name }}</span></h2><span>Simulated · USD</span></header>
     <div class="quote-value">{{ bars[-1].close | money }}</div>
     {% set chart_label = featured.symbol ~ ' synthetic daily prices' %}
     {% include 'chart_panel.html' %}
   </div>
 </section>
-<section class="terminal" aria-labelledby="preview-heading">
-<header class="terminal-heading"><h2 id="preview-heading">Market watch</h2><span>Opening scenario</span></header>
-<div class="table-wrap" role="region" aria-label="Opening quotes" tabindex="0">
-  <table>
-    <thead><tr><th scope="col">Instrument</th><th scope="col">Asset class</th><th class="number" scope="col">Synthetic price</th></tr></thead>
-    <tbody>
-    {% for asset in assets %}
-      <tr><th scope="row"><strong class="ticker">{{ asset.symbol }}</strong><small>{{ asset.name }}</small></th><td>{{ asset.kind }}</td><td class="number">{{ asset.price(0) | money }}</td></tr>
-    {% endfor %}
-    </tbody>
-  </table>
-</div>
+
+<div class="lp-band">{{ marquee(['No real money', 'Stocks', 'Forex', 'Crypto', 'Gold', 'Oil', 'Zero risk']) }}</div>
+<div class="lp-band">{{ marquee(['Options', 'Short selling', 'Trailing stops', 'OCO exits', 'IPOs', 'Backtests']) }}</div>
+
+<section class="lp-paper">
+  <div class="lp-in"><p class="lp-big">Every order, fill and fee is modeled. Limits reserve cash, stops <em>wait for the market</em>, and nothing is guessed.</p></div>
+</section>
+
+<section class="lp-section" aria-labelledby="doors-h">
+  <div class="lp-head"><h2 id="doors-h">One desk. Every market.</h2><p>Trade the whole board from a single account, then see how you did.</p></div>
+  <ul class="lp-doors">
+    <li><a class="lp-door" href="{{ url_for('register') }}"><b>→</b><span class="tag">{{ assets | length }} instruments</span><strong>Stocks, funds and bonds</strong><span>Stocks, ETFs, mutual funds and Treasuries, all with sparklines and a live ticker.</span></a></li>
+    <li><a class="lp-door" href="{{ url_for('register') }}"><b>→</b><span class="tag">Forex &amp; futures</span><strong>Currencies and commodities</strong><span>Major currency pairs, crude, gold, metals, grains and index futures.</span></a></li>
+    <li><a class="lp-door" href="{{ url_for('register') }}"><b>→</b><span class="tag">IPO calendar</span><strong>Get in before the listing</strong><span>Subscribe at the offer price, get a partial allocation, then trade the debut.</span></a></li>
+    <li><a class="lp-door" href="{{ url_for('register') }}"><b>→</b><span class="tag">Options &amp; shorts</span><strong>Go long, short or hedge</strong><span>Calls and puts, margin short selling, trailing stops and OCO exits.</span></a></li>
+    <li><a class="lp-door" href="{{ url_for('register') }}"><b>→</b><span class="tag">Insights</span><strong>Heatmap, news, alerts</strong><span>Movers, sector performance, headlines from the tape and price alerts that fire on their own.</span></a></li>
+    <li><a class="lp-door" href="{{ url_for('register') }}"><b>→</b><span class="tag">Analytics</span><strong>Beat the leaderboard</strong><span>Equity curve, drawdown, win rate and a ranking against every other paper trader.</span></a></li>
+  </ul>
+</section>
+
+<section class="lp-paper">
+  <div class="lp-in">
+    <div class="lp-head"><h2>Up and trading in a minute.</h2><p>No card, no deposit, no catch.</p></div>
+    <ol class="lp-steps">
+      <li><strong>Make an account</strong><p>Pick a username and a password. You start with $10,000 in virtual cash.</p></li>
+      <li><strong>Pick a market</strong><p>Browse the heatmap, read the news, then open a ticket on anything that moves you.</p></li>
+      <li><strong>Move the clock</strong><p>Advance the session and watch limits fill, stops trigger and IPOs list.</p></li>
+    </ol>
+    <div class="lp-classes" aria-label="Asset classes">{% for k in ['Stocks', 'ETFs', 'Mutual funds', 'Bonds', 'Forex', 'Crypto', 'Oil', 'Gold', 'Index futures', 'Options', 'Shorting', 'IPOs'] %}<span>{{ k }}</span>{% endfor %}</div>
+  </div>
+</section>
+
+<section class="lp-final">
+  <h2>Start with $10,000. Trade like it counts.</h2>
+  <a class="button" href="{{ url_for('register') }}">Open practice account</a>
 </section>
 {% endblock %}

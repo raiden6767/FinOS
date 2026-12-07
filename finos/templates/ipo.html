@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+{% block title %}IPO calendar · FinOS{% endblock %}
+{% block content %}
+<div class="section-heading">
+  <div><h1>IPO calendar</h1><p>Subscribe before listing. Cash is held at the offer price; allocations are partial and settle when the stock lists. Available to subscribe: <strong>{{ available | money }}</strong></p></div>
+</div>
+<div class="ipo-grid">
+{% for asset in offerings %}
+  {% set sub = subscriptions.get(asset.symbol) %}
+  {% set listed = asset.listed(stage) %}
+  <section class="terminal spotlight tilt" aria-label="{{ asset.name }} offering">
+    <h2><span class="ticker">{{ asset.symbol }}</span> {{ asset.name }}</h2>
+    <p><span class="tag">{{ asset.sector }}</span> <span class="tag">{{ 'Listed' if listed else 'Pricing at ' + stages[asset.listing_stage] }}</span></p>
+    <p>{{ asset.about }}</p>
+    <dl>
+      <dt>Offer price</dt><dd class="number">{{ asset.offer | money }}</dd>
+      <dt>Typical allocation</dt><dd class="number">{{ allocation[asset.symbol] }}% of requested shares</dd>
+      {% if listed %}<dt>Last price</dt><dd class="number">{{ asset.price(stage) | money }}</dd>{% endif %}
+    </dl>
+    {% if listed %}
+      {% if sub %}<p>Allocated {{ sub.allocated_shares }} of {{ sub.shares }} requested shares at the offer price.</p>{% endif %}
+      <a class="trade-link" href="{{ url_for('ticket', symbol=asset.symbol) }}">Trade {{ asset.symbol }}</a>
+    {% elif sub %}
+      <p>Subscribed for {{ sub.shares }} shares · {{ sub.reserved_cash | money }} held.</p>
+      <form method="post" action="{{ url_for('ipo.subscribe', symbol=asset.symbol) }}">{{ csrf() }}
+        <button class="secondary" name="action" value="cancel">Cancel subscription</button>
+      </form>
+    {% elif closed %}
+      <p>The session is closed.</p>
+    {% else %}
+      <form method="post" action="{{ url_for('ipo.subscribe', symbol=asset.symbol) }}">{{ csrf() }}
+        <label>Shares<input name="shares" inputmode="numeric" pattern="[0-9]{1,5}" required placeholder="e.g. 50"></label>
+        <button type="submit">Subscribe</button>
+      </form>
+    {% endif %}
+  </section>
+{% endfor %}
+</div>
+{% endblock %}

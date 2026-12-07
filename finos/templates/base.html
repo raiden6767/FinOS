@@ -7,43 +7,81 @@
   <script src="{{ url_for('static', filename='theme.js') }}"></script>
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
   <script defer src="{{ url_for('static', filename='app.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='fx.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='live.js') }}"></script>
+  <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
+  <meta name="theme-color" content="#050a09">
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='icon-192.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='dist/islands.css') }}">
+  <script defer src="{{ url_for('static', filename='dist/islands.js') }}"></script>
 </head>
-<body{% if g.user %} class="workspace"{% endif %}>
+<body{% if g.user %} class="workspace" data-auth="1"{% endif %}>
   {% macro csrf() %}<input type="hidden" name="csrf" value="{{ session.csrf }}">{% endmacro %}
+  
   <a class="skip" href="#content">Skip to content</a>
   <header class="header">
     <div class="shell bar">
-      <a class="brand" href="{{ url_for('home') }}"><span aria-hidden="true">F</span>FinOS</a>
-      <nav aria-label="Main navigation">
-        {% if g.user %}
-          {% for endpoint, label, group, icon in [('markets', 'Markets', ('markets', 'ticket'), 'M3 17l5-6 4 3 7-8m-5 0h5v5'), ('portfolio', 'Portfolio', ('portfolio',), 'M3 7h18v13H3zM8 7V4h8v3M3 12h18m-11 0v2h4v-2'), ('learn', 'Learn', ('learn', 'lesson'), 'M12 6v14m0-14C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1')] %}
-            <a href="{{ url_for(endpoint) }}"{% if request.endpoint in group %} aria-current="page"{% endif %}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icon }}"/></svg>{{ label }}
-            </a>
-          {% endfor %}
-          <a href="{{ url_for('replay.index') }}"{% if request.blueprint == 'replay' or request.endpoint == 'reports.replay_report' %} aria-current="page"{% endif %}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9a9 9 0 1 1 1 8M3 4v5h5m4-2v6l4 2"/></svg>Replay
-          </a>
-          <a href="{{ url_for('labs.index') }}"{% if request.blueprint == 'labs' %} aria-current="page"{% endif %}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6m-5 0v7l-5 8a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-8V3M8 15h8"/></svg>Labs
-          </a>
-        {% else %}
-          <a href="{{ url_for('login') }}">Sign in</a>
-        {% endif %}
-      </nav>
+      <a class="brand" href="{{ url_for('home') }}"><img class="brand-mark" src="{{ url_for('static', filename='brand.png') }}" width="34" height="34" alt="">FinOS</a>
       {% if g.user %}
+      {% set groups = [
+        ('Trade', [
+          ('insights.overview', 'Overview', 'M3 3h8v8H3zM13 3h8v5h-8zM13 10h8v11h-8zM3 13h8v8H3z', ['insights.overview']),
+          ('markets', 'Markets', 'M4 20V10m5 10V4m5 16v-7m5 7V8', ['markets', 'ticket', 'depth_ticket']),
+          ('portfolio', 'Portfolio', 'M3 7h18v13H3zM8 7V4h8v3M3 12h18m-11 0v2h4v-2', ['portfolio', 'spot_orders']),
+          ('ipo.index', 'IPO', 'M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z', ['ipo.index'])]),
+        ('Instruments', [
+          ('derivs.options', 'Options', 'M4 18l5-12 4 8 3-5 4 9', ['derivs.options']),
+          ('derivs.shorts', 'Short selling', 'M4 6l6 8 4-4 6 8M20 18v-5m0 5h-5', ['derivs.shorts']),
+          ('derivs.charts', 'Chart wall', 'M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z', ['derivs.charts'])]),
+        ('Insights', [
+          ('pro.analytics', 'Analytics', 'M3 17l6-6 4 4 8-9', ['pro.analytics']),
+          ('pro.alerts', 'Alerts', 'M6 9a6 6 0 0 1 12 0c0 6 3 8 3 8H3s3-2 3-8m4 11h4', ['pro.alerts']),
+          ('pro.leaderboard', 'Leaderboard', 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3m10-4h3v1a3 3 0 0 1-3 3', ['pro.leaderboard'])]),
+        ('Tools', [
+          ('derivs.funding', 'Funding', 'M12 3v18m4-14H10a3 3 0 0 0 0 6h4a3 3 0 0 1 0 6H8', ['derivs.funding']),
+          ('replay.index', 'Replay', 'M3 9a9 9 0 1 1 1 8M3 4v5h5m4-2v6l4 2', ['replay.index', 'reports.replay_report']),
+          ('labs.index', 'Labs', 'M9 3h6m-5 0v7l-5 8a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-8V3M8 15h8', ['labs.index'])])] %}
+      <button class="side-search" type="button" data-palette-open aria-label="Search and jump"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Search</span><kbd>/</kbd></button>
+      <nav aria-label="Main navigation">
+        {% for label, items in groups %}
+        <div class="nav-group"><p class="nav-label">{{ label }}</p>
+          {% for endpoint, text, icon, match in items %}
+            <a href="{{ url_for(endpoint) }}"{% if request.endpoint in match or request.blueprint in match %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icon }}"/></svg><span>{{ text }}</span></a>
+          {% endfor %}
+        </div>
+        {% endfor %}
+      </nav>
+      <div class="side-foot">
+        <section class="session-card" aria-label="Market session">
+          <div class="session-top"><span class="live-dot" aria-hidden="true"></span><strong>{{ side.stage_name }}</strong><small>Session {{ side.stage + 1 }} of {{ side.stages }}</small></div>
+          <ol class="session-steps" aria-hidden="true">{% for i in range(side.stages) %}<li{% if i <= side.stage %} class="on"{% endif %}></li>{% endfor %}</ol>
+          {% if side.stage + 1 < side.stages and not g.user.session_closed %}
+          <form action="{{ url_for('advance') }}" method="post">{{ csrf() }}<input type="hidden" name="stage" value="{{ side.stage }}"><button type="submit">Advance market<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-5-6l6 6-6 6"/></svg></button></form>
+          {% endif %}
+        </section>
         <form class="account" action="{{ url_for('logout') }}" method="post">
-          {{ csrf() }}<span>{{ g.user.username }}</span>{% if g.user.is_admin %}<a href="{{ url_for('admin.index') }}">Admin</a>{% endif %}<button class="quiet" type="submit">Sign out</button>
+          {{ csrf() }}
+          <span class="avatar" aria-hidden="true">{{ g.user.username[:1] | upper }}</span>
+          <span class="who"><strong>{{ g.user.username }}</strong><small class="number">{{ side.equity | money }}</small></span>
+          {% if g.user.is_admin %}<a class="admin-link" href="{{ url_for('admin.index') }}">Admin</a>{% endif %}
+          <button class="quiet signout" type="submit" aria-label="Sign out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/></svg></button>
         </form>
-      {% endif %}
-      <div class="display-controls">
-        <button class="secondary theme-control" type="button" data-theme-control hidden>Light theme</button>
-        <button class="secondary theme-control" type="button" data-motion-control hidden>Pause motion</button>
       </div>
+      {% else %}
+      <nav aria-label="Main navigation"><a href="{{ url_for('login') }}">Sign in</a></nav>
+      {% endif %}
     </div>
   </header>
   <main class="shell" id="content">
-    <aside class="practice">
+    <div class="tape" role="group" aria-label="Simulated market tape">
+      <div class="tape-track">
+        {% for pass in (0, 1) %}<ul{% if pass %} aria-hidden="true"{% endif %}>
+          {% for item in tape %}<li><b>{{ item.symbol }}</b><span class="number" data-live="{{ item.symbol }}">{{ item.price | money }}</span><span class="chip {{ 'gain' if item.change > 0 else 'loss' if item.change < 0 else '' }}">{{ '%+.2f%%' | format(item.change) }}</span></li>{% endfor %}
+        </ul>{% endfor %}
+      </div>
+    </div>
+    <aside class="practice"><span class="live-dot" aria-hidden="true"></span>
       {% if request.blueprint == 'replay' or request.endpoint == 'reports.replay_report' %}Historical replay <span>•</span> Modeled fills
       {% elif request.blueprint == 'labs' %}Historical backtesting <span>•</span> Modeled fills
       {% else %}Practice environment <span>•</span> Synthetic prices{% endif %}

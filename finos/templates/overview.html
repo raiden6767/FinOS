@@ -1,0 +1,40 @@
+{% extends 'base.html' %}
+{% block title %}Overview · FinOS{% endblock %}
+{% block content %}
+<div class="section-heading"><div><h1>Market overview</h1><p>{{ stage_name }} session · heatmap, movers, news and calendar</p></div></div>
+<div class="overview-grid" data-drag="overview">
+  <section data-id="c1" draggable="true" class="terminal spotlight wide" aria-label="Market heatmap">
+    <h2>Heatmap</h2>
+    <div class="heatmap">
+      {% for a in heat %}{% set c = changes.get(a.symbol, 0) %}
+        <a class="heat {{ 'up' if c > 0 else 'down' if c < 0 else '' }}" data-heat="{{ [c|abs, 8]|min }}" href="{{ url_for('ticket', symbol=a.symbol) }}">
+          <strong>{{ a.symbol }}</strong><span>{{ '%+.1f%%' | format(c) }}</span></a>
+      {% endfor %}
+    </div>
+  </section>
+  <section data-id="c2" draggable="true" class="terminal spotlight" aria-label="Top gainers">
+    <h2>Top gainers</h2>
+    {% for a, c in gainers %}<a class="mover" href="{{ url_for('ticket', symbol=a.symbol) }}"><strong class="ticker">{{ a.symbol }}</strong><small>{{ a.name }}</small><span class="chip gain">{{ '%+.2f%%' | format(c) }}</span></a>
+    {% else %}<p class="muted">Advance the market to see movers.</p>{% endfor %}
+  </section>
+  <section data-id="c3" draggable="true" class="terminal spotlight" aria-label="Top losers">
+    <h2>Top losers</h2>
+    {% for a, c in losers %}<a class="mover" href="{{ url_for('ticket', symbol=a.symbol) }}"><strong class="ticker">{{ a.symbol }}</strong><small>{{ a.name }}</small><span class="chip loss">{{ '%+.2f%%' | format(c) }}</span></a>
+    {% else %}<p class="muted">Advance the market to see movers.</p>{% endfor %}
+  </section>
+  <section data-id="c4" draggable="true" class="terminal spotlight" aria-label="Sector performance">
+    <h2>Sectors</h2>
+    {% for name, c in sectors %}<div class="sector"><span>{{ name }}</span><span class="chip {{ 'gain' if c > 0 else 'loss' if c < 0 else '' }}">{{ '%+.2f%%' | format(c) }}</span></div>
+    {% else %}<p class="muted">No sector data yet.</p>{% endfor %}
+  </section>
+  <section data-id="c5" draggable="true" class="terminal spotlight" aria-label="News">
+    <h2>News</h2>
+    {% for n in news %}<p class="news"><span class="tag">{{ n.stage }}</span> <a href="{{ url_for('ticket', symbol=n.symbol) }}">{{ n.text }}</a></p>
+    {% else %}<p class="muted">Quiet open. Headlines appear as the market moves.</p>{% endfor %}
+  </section>
+  <section data-id="c6" draggable="true" class="terminal spotlight" aria-label="Calendar">
+    <h2>Calendar</h2>
+    {% for name, events in calendar %}<div class="cal{{ ' now' if loop.index0 == stage }}"><strong>{{ name }}</strong><ul>{% for e in events %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endfor %}
+  </section>
+</div>
+{% endblock %}
