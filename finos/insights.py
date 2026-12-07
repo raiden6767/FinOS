@@ -1,0 +1,100 @@
+"""Market overview: heatmap, movers, sector performance, derived news, calendar and indicative live ticks."""
+
+import math
+import time
+from collections import defaultdict
+
+from flask import Blueprint, g, jsonify, redirect, render_template, url_for
+
+from .content import ASSETS, MARKET_STAGES
+
+insights = Blueprint("insights", __name__)
+
+DRIVERS = {
+    "Energy": ("on supply-cut chatter", "as inventories draw down", "after OPEC+ signals discipline"),
+    "Commodities": ("as real yields move", "on safe-haven flows", "after a surprise inventory report"),
+    "Agriculture": ("on weather-risk premiums", "as export demand shifts", "after a crop-report surprise"),
+    "Index": ("as macro data lands", "after a rate-path repricing", "on broad risk sentiment"),
+    "Layer 1": ("on heavy exchange volume", "as funds rotate in crypto", "after a protocol upgrade headline"),
+    "default": ("after an analyst reiteration", "on a sector rotation", "following strong flow data", "after an earnings preview"),
+}
+CALENDAR = (
+    ("Opening", ("Opening auction · all exchanges", "Weekly jobless claims", "Earnings: JPM, KO")),
+    ("Rally", ("CPI inflation print", "FOMC minutes", "Earnings: NFLX, TSLA", "IPO pricing: NVRA, ORBT")),
+    ("Pullback", ("OPEC+ meeting", "Treasury auction · 10Y", "Earnings: NVDA, AMD", "IPO pricing: LUMA")),
+    ("Recovery", ("Retail sales", "Fed speakers", "Earnings: AMZN, META", "IPO pricing: QBIT")),
+)
+
+
+def pct(asset, stage, base):
+    old, new = asset.price(base), asset.price(stage)
+    return 100 * (new - old) / old if old else 0.0
+
+
+def stage_changes(stage):
+    """Percent change since the previous stage for every instrument listed at `stage`."""
+    if stage == 0:
+        return {}
+    return {a.symbol: pct(a, stage, stage - 1) for a in ASSETS.values() if a.listed(stage)}
+
+
+def headlines(stage):
+    items = []
+    for s in range(stage, 0, -1):
+        moves = sorted(stage_changes(s).items(), key=lambda kv: -abs(kv[1]))[:4]
+        for symbol, change in moves:
+            asset = ASSETS[symbol]
+            drivers = DRIVERS.get(asset.sector, DRIVERS["default"])
+            driver = drivers[sum(map(ord, symbol)) % len(drivers)]
+            verb = "jumps" if change >= 4 else "gains" if change > 0 else "slides" if change > -4 else "tumbles"
+            items.append({"stage": MARKET_STAGES[s], "symbol": symbol, "up": change > 0,
+                          "text": f"{asset.name} {verb} {abs(change):.1f}% {driver}"})
+        if s == stage:
+            for asset in ASSETS.values():
+                if asset.is_ipo and asset.listing_stage == s:
+                    items.insert(0, {"stage": MARKET_STAGES[s], "symbol": asset.symbol, "up": True,
+                                     "text": f"{asset.name} debuts at ${asset.offer / 100:,.2f} offer price"})
+    return items
+
+
+def overview_data(stage):
+    changes = stage_changes(stage)
+    ranked = sorted(changes.items(), key=lambda kv: kv[1])
+    sectors = defaultdict(list)
+    for symbol, change in changes.items():
+        sectors[ASSETS[symbol].sector or "Other"].append(change)
+    return {
+        "changes": changes,
+        "gainers": [(ASSETS[s], c) for s, c in reversed(ranked[-5:]) if c > 0],
+        "losers": [(ASSETS[s], c) for s, c in ranked[:5] if c < 0],
+        "sectors": sorted(((n, sum(v) / len(v)) for n, v in sectors.items()), key=lambda kv: -kv[1]),
+        "heat": [a for a in ASSETS.values() if a.listed(stage)],
+        "news": headlines(stage)[:10],
+    }
+
+
+@insights.get("/overview")
+def overview():
+    if g.user is None:
+        return redirect(url_for("login"))
+    stage = g.user["stage"]
+    return render_template("overview.html", stage=stage, stage_name=MARKET_STAGES[stage], calendar=CALENDAR,
+                           **overview_data(stage))
+
+
+@insights.get("/api/quotes")
+def quotes():
+    """Indicative ticks around the session price. Orders still fill at the session price."""
+    if g.user is None:
+        return jsonify(error="auth_required"), 401
+    stage, now = g.user["stage"], time.time()
+    out = {}
+    for asset in ASSETS.values():
+        if not asset.listed(stage):
+            continue
+        phase = sum(map(ord, asset.symbol))
+        amp = 0.004 if asset.kind == "Crypto" else 0.0015
+        wobble = (math.sin(now / 7 + phase) + 0.5 * math.sin(now / 2.3 + 2 * phase)) / 1.5
+        base = asset.price(stage)
+        out[asset.symbol] = {"price": round(base * (1 + amp * wobble)), "base": base}
+    return jsonify(stage=stage, quotes=out)

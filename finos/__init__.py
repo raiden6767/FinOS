@@ -23,6 +23,8 @@ from .indicators import METRICS, OVERLAYS, calculate
 from .inventory import spot_costs
 from .ledger import journal_cash, post_cash, register_ledger_cli
 from .market_series import daily_bars
+from .insights import insights
+from .pro import check_alerts, pro
 from .ipo import allocate_ipos, ipo
 from .journal import journal
 from .labs import labs
@@ -81,6 +83,8 @@ def create_app(config=None):
     app.register_blueprint(reports)
     app.register_blueprint(watchlist)
     app.register_blueprint(ipo)
+    app.register_blueprint(insights)
+    app.register_blueprint(pro)
     register_ledger_cli(app)
     register_backup_cli(app)
     register_admin_cli(app)
@@ -624,10 +628,11 @@ def create_app(config=None):
             if moved:
                 release_due(connection, g.user["id"], int(stage) + 1)
                 listed = allocate_ipos(connection, g.user["id"], int(stage) + 1)
+                triggered = check_alerts(connection, g.user["id"], int(stage) + 1)
                 fills = match_spot_orders(connection, g.user["id"], int(stage) + 1, app.config["SPOT_SCHEDULED_SETTLEMENT"])
                 mark_equity(connection, g.user["id"], "advance")
         if moved:
-            flash(f"The market moved. Resting orders filled: {fills}." + (f" IPO allocations received: {listed}." if listed else ""), "success")
+            flash(f"The market moved. Resting orders filled: {fills}." + (f" IPO allocations received: {listed}." if listed else "") + (f" Alerts triggered: {', '.join(triggered)}." if triggered else ""), "success")
         return redirect(url_for("portfolio"), code=303)
 
     @app.post("/portfolio/close-session")

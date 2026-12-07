@@ -40,6 +40,7 @@ MIGRATIONS = (
     (28, ROOT / "migrations" / "028_history_archive.sql"),
     (29, ROOT / "migrations" / "029_dividend_archive.sql"),
     (30, ROOT / "migrations" / "030_ipo.sql"),
+    (31, ROOT / "migrations" / "031_alerts.sql"),
 )
 
 

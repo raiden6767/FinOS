@@ -32,7 +32,7 @@
     <tbody>
       {% for asset in assets %}
         <tr><th scope="row"><strong class="ticker">{{ asset.symbol }}</strong><small>{{ asset.name }}</small></th><td><span class="tag">{{ asset.kind }}</span></td>
-          <td class="number">{{ asset.price(g.user.stage) | money }}</td>
+          <td class="number" data-live="{{ asset.symbol }}">{{ asset.price(g.user.stage) | money }}</td>
           {% set change = changes.get(asset.symbol) %}
           <td class="number"><span class="chip {{ 'gain' if change and change > 0 else 'loss' if change and change < 0 else '' }}">{{ '%+.2f%%' | format(change) if change is not none else '—' }}</span></td>
           <td class="spark-cell"><svg class="spark {{ 'down' if change and change < 0 else '' }}" viewBox="0 0 96 28" aria-hidden="true"><polyline pathLength="1" points="{{ spark(asset) }}"/></svg></td>
