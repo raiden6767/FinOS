@@ -1,6 +1,8 @@
 # FinOS
 
-FinOS is a beginner-friendly paper-trading and financial education app. Each account opens with **$10,000 in virtual USD**. Follow a lesson, search real stocks, ETFs, and cryptocurrencies by name or symbol, preview a market order, and track your simulated holdings.
+FinOS is a paper-trading terminal. Each account opens with **$10,000 in virtual USD**. Trade 107 synthetic instruments across stocks, ETFs, mutual funds, bonds, forex, crypto and commodity futures, plus fictional IPOs.
+
+Beyond market, limit and stop orders, the terminal has bracket/OCO/trailing orders with time-in-force, short selling with margin and auto-cover, long options (Black-Scholes, cash-settled), price alerts, a chart wall, market overview, analytics (equity curve, drawdown, Sharpe), a leaderboard, and virtual funding. Prices follow a four-session synthetic scenario. The live ticks you see are cosmetic; fills always use the session price.
 
 ## Run locally
 
@@ -22,7 +24,7 @@ python3 -m venv .venv
 .venv/bin/python -m flask --app finos run
 ```
 
-Open http://127.0.0.1:5000 and create an account. SQLite creates `instance/finos.sqlite3` on startup. The database stores users, balances, holdings, fills, lesson progress, and market stages. A fresh installation starts with an empty database.
+Open http://127.0.0.1:5000 and create an account. SQLite creates `instance/finos.sqlite3` on startup. The database stores users, balances, holdings, fills, and market stages. A fresh installation starts with an empty database.
 
 ## Import the sample instrument identities
 
@@ -33,6 +35,12 @@ Use the database backup command below before updating. FinOS applies pending sch
 ```
 
 Remove `--dry-run` to commit the validated batch. The CSV contains three manually authored equity identities and no quotes or financial data. The command works locally with an operator-supplied CSV, records provenance and checksum, and rejects the entire file when validation fails. Open **Markets → Imported catalog** to inspect the results.
+
+To try Replay and Labs without licensed data, import the bundled synthetic sample (random-walk bars for AAPL, MSFT and NVDA; not market data):
+
+```bash
+python -m flask --app finos import-history data/samples/history.csv --source-url https://example.invalid/finos-synthetic-sample --retrieved-on 2026-12-07 --permission-note "Synthetic random-walk sample bars generated for FinOS demos; not market data"
+```
 
 For licensed daily USD equity or ETF candles, first import the identities and then run `python -m flask --app finos import-history --help` using the virtual environment. Supply UTF-8 columns `symbol,venue,asset_class,date,open,high,low,close,volume`. Use ISO calendar dates, prices in USD to cents precision, and integer volume. Store the dataset's adjustment policy in the source notes. Imports are local, reject overlapping bars, and retain the original batch provenance. The bars are stored separately from the synthetic market.
 
@@ -52,13 +60,13 @@ See [PRD.md](PRD.md) for the master specification and [IMPLEMENTATION.md](IMPLEM
 
 ## Practice flow
 
-1. Register and open the first lesson.
+1. Register and open the markets.
 2. Find AAPL in **Markets**. Preview one share, then place the practice order.
 3. Check **Portfolio** to see your remaining cash and the fill.
 4. Advance from Opening to Rally, Pullback, and Recovery. In Recovery, review how your portfolio changed, how many trades you filled, and how much of your portfolio is in its largest holding. You can keep practicing at Recovery prices.
 5. Return to **Learn** and check your understanding. FinOS saves completed quizzes.
 
-Every quote is synthetic. The sample prices move through a fixed offline scenario and round to $10 increments so fractional trades are exact to the cent. Synthetic market orders support 0.001-unit increments and fill at the displayed quote. Limit orders can wait for a later stage. The app uses real instrument identifiers for recognition, with virtual funds and no connections to live feeds or brokers. This release covers market and limit buy and sell orders and guided basics. Advanced order types, leverage, derivatives, and AI mentoring are outside this release. A future optional mentoring integration belongs on the backend and would run only for the final session review.
+Every quote is synthetic. The sample prices move through a fixed offline scenario and round to $10 increments so fractional trades are exact to the cent. Synthetic market orders support 0.001-unit increments and fill at the displayed quote. Limit orders can wait for a later stage. The app uses real instrument identifiers for recognition, with virtual funds and no connections to live feeds or brokers. This release covers market and limit buy and sell orders and guided basics. Options cover calls, puts, straddles, strangles and vertical debit and credit spreads (credit spreads hold their full width as collateral); naked writing is not supported, and there is no AI mentoring. A future optional mentoring integration belongs on the backend and would run only for the final session review.
 
 Each opening virtual balance and fill posts an immutable, balanced USD cash journal. The portfolio reconciles the wallet against the journal before displaying totals. Existing wallets get an opening entry inferred from their balance and fill history and one entry for each recorded fill. Synthetic spot sales consume the oldest purchase lots first (FIFO). The portfolio shows remaining cost basis and unrealized P&L alongside realized P&L from settled sales. FinOS allocates whole-cent amounts across partial fills without losing the final cent. Existing fills are backfilled during migration. The historical replay wallet still uses its separate accounting model.
 
@@ -306,3 +314,7 @@ dividend import. FinOS preserves the batch’s source metadata and audit
 record, and blocks rollback when a replay workspace can read its events
 or a payment references them. Reimporting a rolled-back dataset assigns
 new event IDs beyond earlier workspace cutoffs.
+
+## Frontend (React islands)
+
+The UI is server-rendered by Flask. A few animated pieces (hero aurora, blur-in headline, count-up values, the call-to-action button) are React components adapted from [React Bits](https://github.com/DavidHDev/react-bits), mounted onto the server HTML. The built bundle is committed in `finos/static/dist`, so Python alone runs the app. To change them, edit `frontend/src` and run `cd frontend && npm install && npm run build`.

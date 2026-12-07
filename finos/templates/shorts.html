@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block title %}Short selling · FinOS{% endblock %}
+{% block content %}
+<div class="section-heading"><div><h1>Short selling</h1><p>Sell what you do not own, buy it back later. Shorts hold back {{ margin }}% of notional as margin and are covered automatically at +40% against you.</p></div></div>
+<div class="overview-grid">
+  <section class="terminal spotlight" aria-label="Open a short"><h2>Open or cover</h2>
+    <form method="post" class="stack">{{ csrf() }}
+      <label>Instrument<select name="symbol">{% for a in assets %}<option value="{{ a.symbol }}">{{ a.symbol }} · {{ a.name }} ({{ a.price(g.user.stage) | money }})</option>{% endfor %}</select></label>
+      <label>Quantity<input name="units" inputmode="decimal" required value="1"></label>
+      <div class="lp-cta"><button type="submit" name="action" value="short">Sell short</button><button class="secondary" type="submit" name="action" value="cover">Buy to cover</button></div>
+    </form>
+  </section>
+  <section class="terminal spotlight wide-2" aria-label="Open shorts"><h2>Open shorts</h2>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Shorts"><table>
+      <thead><tr><th scope="col">Instrument</th><th scope="col" class="number">Units</th><th scope="col" class="number">Entry</th><th scope="col" class="number">Price</th><th scope="col" class="number">P&amp;L</th><th scope="col" class="number">Auto-cover</th></tr></thead>
+      <tbody>{% for r in rows %}<tr><th scope="row" class="ticker">{{ r.symbol }}</th><td class="number">{{ r.units | quantity }}</td><td class="number">{{ r.entry_price | money }}</td><td class="number">{{ r.price | money }}</td>
+        <td class="number"><span class="chip {{ 'gain' if r.pnl > 0 else 'loss' if r.pnl < 0 else '' }}">{{ r.pnl | money }}</span></td><td class="number">{{ r.stop | money }}</td></tr>
+      {% else %}<tr><td colspan="6">No open shorts.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+</div>
+{% endblock %}

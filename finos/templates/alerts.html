@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block title %}Price alerts · FinOS{% endblock %}
+{% block content %}
+<div class="section-heading"><div><h1>Price alerts</h1><p>Alerts trigger when a session price crosses your level. Currently {{ stages[stage] }}.</p></div></div>
+<div class="overview-grid">
+  <section class="terminal spotlight" aria-label="New alert">
+    <h2>New alert</h2>
+    <form method="post" class="stack">{{ csrf() }}
+      <label>Instrument<select name="symbol">{% for a in assets %}<option value="{{ a.symbol }}">{{ a.symbol }} · {{ a.name }} ({{ a.price(stage) | money }})</option>{% endfor %}</select></label>
+      <label>Direction<select name="direction"><option value="above">Rises to or above</option><option value="below">Falls to or below</option></select></label>
+      <label>Price (USD)<input name="price" inputmode="decimal" required placeholder="e.g. 200.00"></label>
+      <button type="submit">Set alert</button>
+    </form>
+  </section>
+  <section class="terminal spotlight wide-2" aria-label="Your alerts">
+    <h2>Your alerts</h2>
+    {% for a in alerts %}
+      <div class="sector"><strong class="ticker">{{ a.symbol }}</strong><span>{{ a.direction }} {{ a.price | money }}</span>
+        <span class="chip {{ 'gain' if a.status == 'triggered' else '' }}">{{ 'Triggered · ' + stages[a.triggered_stage] if a.status == 'triggered' else 'Active' }}</span>
+        <form method="post" action="{{ url_for('pro.delete_alert', alert_id=a.id) }}">{{ csrf() }}<button class="secondary" type="submit">Delete<span class="sr-only"> alert {{ a.symbol }}</span></button></form></div>
+    {% else %}<p class="muted">No alerts yet. Set one and advance the market to see it fire.</p>{% endfor %}
+  </section>
+</div>
+{% endblock %}

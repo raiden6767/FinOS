@@ -14,15 +14,20 @@ from .admin import admin, register_admin_cli
 from .backup import register_backup_cli
 from .book import book_levels, execute_depth_order
 from .catalog import MAX_BYTES as IMPORT_MAX_BYTES, register_cli, search_catalog
-from .content import ASSETS, LESSONS, MARKET_STAGES
+from .content import ASSETS, MARKET_STAGES
 from .db import close_db, get_db as db, migrate
 from .dividends import register_dividend_cli
 from .equity import equity_history, mark_equity
 from .history import cents, register_history_cli
 from .indicators import METRICS, OVERLAYS, calculate
 from .inventory import spot_costs
-from .ledger import journal_cash, post_cash, register_ledger_cli
+from .ledger import journal_cash, net_funding, post_cash, register_ledger_cli
 from .market_series import daily_bars
+from .advanced import activate_brackets, advanced, extras
+from .derivs import derivs, extra_equity, settle_derivatives
+from .insights import insights
+from .pro import check_alerts, pro
+from .ipo import allocate_ipos, ipo
 from .journal import journal
 from .labs import labs
 from .replay import replay
@@ -79,6 +84,11 @@ def create_app(config=None):
     app.register_blueprint(journal)
     app.register_blueprint(reports)
     app.register_blueprint(watchlist)
+    app.register_blueprint(ipo)
+    app.register_blueprint(insights)
+    app.register_blueprint(pro)
+    app.register_blueprint(advanced)
+    app.register_blueprint(derivs)
     register_ledger_cli(app)
     register_backup_cli(app)
     register_admin_cli(app)
@@ -113,6 +123,50 @@ def create_app(config=None):
         if request.endpoint != "static":
             response.headers["Cache-Control"] = "no-store"
         return response
+
+    @app.context_processor
+    def market_chrome():
+        stage = g.user["stage"] if g.get("user") else 0
+
+        def change(asset):
+            return 100 * (asset.price(stage) - asset.price(stage - 1)) / asset.price(stage - 1) if stage else 0.0
+
+        def spark(asset, width=96, height=28):
+            closes = [bar["close"] for bar in daily_bars(asset, stage)]
+            low, high = min(closes), max(closes)
+            span = (high - low) or 1
+            step = width / (len(closes) - 1)
+            return " ".join(f"{index * step:.1f},{height - 2 - (value - low) * (height - 4) / span:.1f}"
+                            for index, value in enumerate(closes))
+
+        def candles(asset, width=300, height=96, count=22):
+            bars = daily_bars(asset, stage)[-count:]
+            low, high = min(b["low"] for b in bars), max(b["high"] for b in bars)
+            span = (high - low) or 1
+            y = lambda value: round(height - 4 - (value - low) * (height - 8) / span, 1)
+            step = width / len(bars)
+            return [{"x": round(index * step + step / 2, 1), "high": y(b["high"]), "low": y(b["low"]),
+                     "top": y(max(b["open"], b["close"])), "body": max(1.5, abs(y(b["open"]) - y(b["close"]))),
+                     "up": b["close"] >= b["open"]} for index, b in enumerate(bars)], step
+
+        def sma_points(asset, period=5, width=300, height=96, count=22):
+            closes = [b["close"] for b in daily_bars(asset, stage)]
+            window = [sum(closes[i - period + 1:i + 1]) / period for i in range(period - 1, len(closes))][-count:]
+            tail = closes[-count:]
+            low, high = min(tail + window), max(tail + window)
+            span = (high - low) or 1
+            step = width / (count - 1)
+            line = lambda values: " ".join(f"{i * step:.1f},{height - 4 - (v - low) * (height - 8) / span:.1f}" for i, v in enumerate(values))
+            return line(tail), line(window)
+
+        tape = [{"symbol": a.symbol, "price": a.price(stage), "change": change(a)} for a in ASSETS.values() if a.listed(stage)]
+        side = None
+        if g.get("user"):
+            held = sum(total_cents(a.price(stage), r["units"]) for r in db().execute(
+                "SELECT symbol, units FROM positions WHERE user_id = ?", (g.user["id"],)) for a in [ASSETS[r["symbol"]]])
+            side = {"stage": stage, "stages": len(MARKET_STAGES), "stage_name": MARKET_STAGES[stage],
+                    "equity": g.user["cash"] + held + extra_equity(db(), g.user["id"], stage)}
+        return {"side": side, "tape": tape, "spark": spark, "change_of": change, "candles": candles, "sma_points": sma_points}
 
     @app.template_filter("money")
     def money(cents):
@@ -164,7 +218,7 @@ def create_app(config=None):
                                        error="That username is already taken."), 409
             session.clear()
             session["user_id"] = user_id
-            return redirect(url_for("lesson", slug="first-trade"), code=303)
+            return redirect(url_for("markets"), code=303)
         return render_template("auth.html", register=True)
 
     dummy_hash = generate_password_hash(secrets.token_hex())
@@ -208,6 +262,7 @@ def create_app(config=None):
         sort = request.args.get("sort", "")
         watched = watched_symbols(db(), g.user["id"])
         universe = [ASSETS[symbol] for symbol in watched if symbol in ASSETS] if watching else ASSETS.values()
+        universe = [a for a in universe if a.listed(g.user["stage"])]
         selected = [
             asset for asset in universe
             if (not kind or kind == asset.kind)
@@ -260,7 +315,7 @@ def create_app(config=None):
         if g.user is None:
             return jsonify(request_id=request_id, error={"code": "auth_required", "message": "Sign in."}), 401
         asset = ASSETS.get(symbol)
-        if asset is None:
+        if asset is None or not asset.listed(g.user["stage"]):
             return jsonify(request_id=request_id, error={"code": "unknown_instrument", "message": "Instrument not found."}), 404
         if request.args.get("tf", "1D") != "1D":
             return jsonify(request_id=request_id, error={"code": "unsupported_timeframe", "message": "Available timeframe: 1D."}), 400
@@ -274,6 +329,8 @@ def create_app(config=None):
         asset = ASSETS.get(symbol)
         if asset is None:
             abort(404)
+        if not asset.listed(g.user["stage"]):
+            return redirect(url_for("ipo.index"))
         connection = db()
         user_id = g.user["id"]
         with connection:
@@ -288,7 +345,7 @@ def create_app(config=None):
         return render_template(
             "ticket.html", asset=asset, price=asset.price(stage),
             holding=held, sellable=sellable, available=available, stage=stage, closed=wallet["session_closed"],
-            delayed=app.config["SPOT_SCHEDULED_SETTLEMENT"] and asset.kind != "Crypto",
+            delayed=app.config["SPOT_SCHEDULED_SETTLEMENT"] and asset.settles_next_session,
             order_id=secrets.token_hex(16), bars=calculate(bars), stage_name=MARKET_STAGES[stage], fee_bps=fee_bps,
             indicator_metrics=METRICS, indicator_overlays=OVERLAYS,
             watched=watched,
@@ -298,11 +355,14 @@ def create_app(config=None):
     @signed_in
     def trade(symbol):
         asset = ASSETS.get(symbol)
-        if asset is None:
+        if asset is None or not asset.listed(g.user["stage"]):
             abort(404)
         side = request.form.get("side")
         order_type = request.form.get("order_type", "market")
         order_id = request.form.get("order_id", "")
+        if asset.kind == "Fund" and order_type != "market":
+            flash("Mutual funds trade once a session at net asset value. Use a market order.", "error")
+            return redirect(url_for("ticket", symbol=symbol), code=303)
         if (side not in ("buy", "sell") or order_type not in ("market", "limit", "stop_market", "stop_limit")
                 or not re.fullmatch("[0-9a-f]{32}", order_id)):
             abort(400, "Invalid order. Open the trade form and try again.")
@@ -341,9 +401,23 @@ def create_app(config=None):
                 delayed = app.config["SPOT_SCHEDULED_SETTLEMENT"]
                 if limit_price is None:
                     execute_fill(connection, wallet, user_id, order_id, asset, side, units, price, fee_bps, delayed)
+                    if side == "buy" and request.form.get("bracket_take") and request.form.get("bracket_stop"):
+                        take, stop = cents(request.form["bracket_take"]), cents(request.form["bracket_stop"])
+                        if not stop < price < take:
+                            raise ValueError("Bracket exits need a stop below the fill price and a take-profit above it.")
+                        connection.execute("INSERT INTO bracket_pending (user_id, symbol, units, take, stop) VALUES (?, ?, ?, ?, ?)",
+                                           (user_id, symbol, units, take, stop))
+                        for note in activate_brackets(connection, user_id, wallet["stage"]):
+                            flash(note, "success")
                 else:
+                    tif = request.form.get("tif", "gtc")
+                    if tif not in ("gtc", "day", "ioc"):
+                        raise ValueError("Choose a valid time in force.")
                     fill_id = submit_order(connection, wallet, user_id, order_id, asset, side, units,
-                                           limit_price, fee_bps, delayed, order_type=order_type, stop_price=stop_price)
+                                           limit_price, fee_bps, delayed, order_type=order_type, stop_price=stop_price,
+                                           immediate_only=tif == "ioc")
+                    if fill_id is None and tif == "day":
+                        extras(connection, order_id, user_id, expires_stage=wallet["stage"])
                     if fill_id is None:
                         flash("Limit order accepted." if order_type == "limit" else "Stop order accepted.", "success")
                         return redirect(url_for("spot_orders"), code=303)
@@ -381,8 +455,10 @@ def create_app(config=None):
     @signed_in
     def depth_ticket(symbol):
         asset = ASSETS.get(symbol)
-        if asset is None:
+        if asset is None or not asset.listed(g.user["stage"]):
             abort(404)
+        if not asset.listed(g.user["stage"]):
+            return redirect(url_for("ipo.index"))
         connection = db()
         user_id = g.user["id"]
         if request.method == "POST":
@@ -547,11 +623,12 @@ def create_app(config=None):
         ]
         holdings_total = sum(value for _, _, value, _ in holdings)
         unrealized = sum(value - cost for _, _, value, cost in holdings)
-        equity = wallet["cash"] + holdings_total
+        equity = wallet["cash"] + holdings_total + extra_equity(db(), user_id, wallet["stage"])
+        basis = STARTING_CASH + net_funding(db(), user_id)
         largest_holding = max(holdings, key=lambda holding: holding[2], default=None)
         return render_template(
             "portfolio.html", wallet=wallet, holdings=holdings, holdings_total=holdings_total,
-            equity=equity, change=equity - STARTING_CASH, trades=trades, stages=MARKET_STAGES,
+            equity=equity, change=equity - basis, trades=trades, stages=MARKET_STAGES,
             realized=realized, unrealized=unrealized,
             unsettled_cash=unsettled_cash, held_cash=held_cash,
             history=history, bars=[
@@ -559,7 +636,7 @@ def create_app(config=None):
                  "close": row["cash"] + row["marked_holdings"]}
                 for index, row in enumerate(history)
             ],
-            trade_count=trade_count, return_pct=(equity - STARTING_CASH) / STARTING_CASH,
+            trade_count=trade_count, return_pct=(equity - basis) / basis,
             largest_symbol=largest_holding[0].symbol if largest_holding else None,
             largest_weight=largest_holding[2] / equity if largest_holding else 0,
         )
@@ -578,10 +655,14 @@ def create_app(config=None):
             ).rowcount
             if moved:
                 release_due(connection, g.user["id"], int(stage) + 1)
+                bracket_notes = activate_brackets(connection, g.user["id"], int(stage) + 1)
+                listed = allocate_ipos(connection, g.user["id"], int(stage) + 1)
+                triggered = check_alerts(connection, g.user["id"], int(stage) + 1)
+                notes = settle_derivatives(connection, g.user["id"], int(stage) + 1)
                 fills = match_spot_orders(connection, g.user["id"], int(stage) + 1, app.config["SPOT_SCHEDULED_SETTLEMENT"])
                 mark_equity(connection, g.user["id"], "advance")
         if moved:
-            flash(f"The market moved. Resting orders filled: {fills}.", "success")
+            flash(f"The market moved. Resting orders filled: {fills}." + (f" IPO allocations received: {listed}." if listed else "") + (f" Alerts triggered: {', '.join(triggered)}." if triggered else "") + (f" {'; '.join(notes + bracket_notes)}." if notes or bracket_notes else ""), "success")
         return redirect(url_for("portfolio"), code=303)
 
     @app.post("/portfolio/close-session")
@@ -600,47 +681,5 @@ def create_app(config=None):
                 mark_equity(connection, g.user["id"], "close")
                 flash("Synthetic trading closed and all pending deliveries settled.", "success")
         return redirect(url_for("portfolio"), code=303)
-
-    @app.get("/learn")
-    @signed_in
-    def learn():
-        completed = {row["lesson"] for row in db().execute(
-            "SELECT lesson FROM learned WHERE user_id = ?", (g.user["id"],),
-        )}
-        if "first-trade" in completed and not first_buy():
-            completed.remove("first-trade")
-        return render_template("learn.html", lessons=LESSONS, completed=completed)
-
-    def first_buy():
-        return db().execute(
-            "SELECT symbol, units, total FROM trades WHERE user_id = ? AND side = 'buy' ORDER BY id LIMIT 1",
-            (g.user["id"],),
-        ).fetchone()
-
-    @app.route("/learn/<slug>", methods=["GET", "POST"])
-    @signed_in
-    def lesson(slug):
-        item = LESSONS.get(slug)
-        if item is None:
-            abort(404)
-        connection = db()
-        user_id = g.user["id"]
-        guided = slug == "first-trade"
-        fill = first_buy() if guided else None
-        if request.method == "POST":
-            answer = request.form.get("answer")
-            if answer not in {str(index) for index in range(len(item.choices))}:
-                abort(400, "Choose one answer before submitting.")
-            if int(answer) == item.correct:
-                with connection:
-                    connection.execute("INSERT OR IGNORE INTO learned VALUES (?, ?)", (user_id, slug))
-                flash(item.explanation, "success")
-            else:
-                flash("Try again. " + item.explanation, "error")
-            return redirect(url_for("lesson", slug=slug), code=303)
-        complete = connection.execute("SELECT 1 FROM learned WHERE user_id = ? AND lesson = ?",
-                                      (user_id, slug)).fetchone()
-        return render_template("lesson.html", lesson=item, quiz_passed=complete, guided=guided,
-                               fill=fill, complete=complete and (not guided or fill))
 
     return app

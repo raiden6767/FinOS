@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+{% block title %}Analytics · FinOS{% endblock %}
+{% block content %}
+<div class="section-heading"><div><h1>Analytics</h1><p>Performance, allocation and your cash statement.</p></div></div>
+<div class="overview-grid">
+  <section class="terminal spotlight wide" aria-label="Equity curve">
+    <h2>Equity curve</h2>
+    {% if line %}<svg class="equity-curve" viewBox="0 0 640 160" preserveAspectRatio="none" role="img" aria-label="Account value over time"><polyline pathLength="1" points="{{ line }}"/></svg>
+    {% else %}<p class="muted">Trade or advance the market to build your curve.</p>{% endif %}
+  </section>
+  <section class="terminal spotlight" aria-label="Key stats"><h2>Key stats</h2>
+    <div class="sector"><span>Account value</span><strong class="number">{{ equity | money }}</strong></div>
+    <div class="sector"><span>Total P&amp;L</span><span class="chip {{ 'gain' if pnl > 0 else 'loss' if pnl < 0 else '' }}">{{ pnl | money }}</span></div>
+    <div class="sector"><span>Max drawdown</span><strong class="number">{{ '%.2f%%' | format(drawdown * 100) }}</strong></div>
+    <div class="sector"><span>Sharpe (per period)</span><strong class="number">{{ '%.2f' | format(sharpe) }}</strong></div>
+    <div class="sector"><span>Closed trades</span><strong class="number">{{ trades }}</strong></div>
+    <div class="sector"><span>Win rate</span><strong class="number">{{ ('%.0f%%' | format(win_rate)) if win_rate is not none else '—' }}</strong></div>
+    {% if best %}<div class="sector"><span>Best trade</span><span class="chip gain">{{ best.symbol }} {{ best.pnl | money }}</span></div>{% endif %}
+    {% if worst and worst.pnl < 0 %}<div class="sector"><span>Worst trade</span><span class="chip loss">{{ worst.symbol }} {{ worst.pnl | money }}</span></div>{% endif %}
+  </section>
+  <section class="terminal spotlight" aria-label="Allocation"><h2>Allocation</h2>
+    {% for name, value, share in allocation %}<div class="alloc"><span>{{ name }}</span>
+      <svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="6" rx="3" class="track"/><rect width="{{ '%.1f' | format(share) }}" height="6" rx="3" class="fill"/></svg>
+      <span class="number">{{ '%.1f%%' | format(share) }}</span></div>{% endfor %}
+  </section>
+  <section class="terminal spotlight wide" aria-label="Cash statement"><h2>Cash statement</h2>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Cash statement"><table>
+      <thead><tr><th scope="col">Date</th><th scope="col">Entry</th><th scope="col" class="number">Amount</th></tr></thead>
+      <tbody>{% for r in statement %}<tr><td>{{ r.created_at }}</td><td>{{ 'Opening balance' if r.kind == 'opening' else (r.side | capitalize) ~ ' ' ~ r.symbol }}</td><td class="number">{{ r.amount | money }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+</div>
+{% endblock %}

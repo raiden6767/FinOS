@@ -6,16 +6,21 @@ from random import Random
 OPENING_DATE = date(2025, 1, 1)
 
 
+# (history low, history high, wick min, wick max) in basis points; calm asset classes get calmer history.
+BANDS = {"Forex": (9940, 10040, 2, 12), "Bond": (9850, 10100, 5, 25)}
+
+
 def daily_bars(asset, stage):
     random = Random(asset.symbol)
+    low_band, high_band, wick_lo, wick_hi = BANDS.get(asset.kind, (9400, 10200, 10, 75))
     initial = asset.price(0)
     close = initial
     bars = []
     for index in range(-19, stage + 1):
         opening = close
-        close = (initial * random.randint(9400, 10200) // 10000
+        close = (initial * random.randint(low_band, high_band) // 10000
                  if index < 0 else asset.price(index))
-        wick = max(1, initial * random.randint(10, 75) // 10000)
+        wick = max(1, initial * random.randint(wick_lo, wick_hi) // 10000)
         bars.append({
             "date": (OPENING_DATE + timedelta(days=index)).isoformat(),
             "open": opening, "high": max(opening, close) + wick,

@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block title %}Leaderboard · FinOS{% endblock %}
+{% block content %}
+<div class="section-heading"><div><h1>Leaderboard</h1><p>{{ total }} paper traders ranked by account value. Everyone starts with $10,000.</p></div></div>
+<section class="terminal spotlight" aria-label="Rankings">
+<div class="table-wrap" tabindex="0" role="region" aria-label="Rankings"><table>
+  <thead><tr><th scope="col">Rank</th><th scope="col">Trader</th><th scope="col" class="number">Account value</th><th scope="col" class="number">Return</th><th scope="col">Session</th></tr></thead>
+  <tbody>{% for r in rows %}<tr{% if r.id == me %} class="me"{% endif %}>
+    <td class="number">{{ loop.index }}</td><th scope="row">{{ r.name }}{% if r.id == me %} <span class="tag">You</span>{% endif %}</th>
+    <td class="number">{{ r.equity | money }}</td><td class="number"><span class="chip {{ 'gain' if r.ret > 0 else 'loss' if r.ret < 0 else '' }}">{{ '%+.2f%%' | format(r.ret) }}</span></td><td>{{ r.stage }}</td></tr>{% endfor %}</tbody>
+</table></div></section>
+{% endblock %}
