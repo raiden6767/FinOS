@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block title %}Fill {{ fill.id }} · FinOS{% endblock %}
+{% block content %}
+<a class="back" href="{{ url_for('portfolio') }}">← Portfolio</a>
+<h1>{{ fill.side | capitalize }} {{ fill.symbol }}</h1>
+<p>Synthetic spot receipt #{{ fill.id }} · Filled {{ fill.executed_at }} UTC</p>
+<section class="panel">
+  <h2>Execution details</h2>
+  <dl class="receipt-grid">
+    <div><dt>Quantity</dt><dd>{{ fill.units | quantity }}</dd></div>
+    <div><dt>Fill price</dt><dd>{{ fill.price | money }}</dd></div>
+    <div><dt>Gross value</dt><dd>{{ fill.total | money }}</dd></div>
+    <div><dt>Fee</dt><dd>{{ fill.fee | money }}</dd></div>
+    {% if journal %}
+    <div><dt>Cash change</dt><dd>{{ '+' if journal.amount > 0 else '' }}{{ journal.amount | money }}</dd></div>
+    <div><dt>Cash journal</dt><dd>#{{ journal.id }}</dd></div>
+    {% endif %}
+  </dl>
+</section>
+{% if allocations %}
+<section class="portfolio-section">
+  <h2>FIFO lot allocations</h2>
+  <div class="terminal table-wrap" tabindex="0" role="region" aria-label="FIFO lot allocations">
+    <table><thead><tr><th scope="col">Bought (UTC)</th><th scope="col" class="number">Units</th><th scope="col" class="number">Cost incl. fees</th><th scope="col" class="number">Net proceeds</th><th scope="col" class="number">P&amp;L</th></tr></thead>
+    <tbody>{% for lot in allocations %}
+      <tr><th scope="row"><a href="{{ url_for('fill_receipt', fill_id=lot.buy_id) }}">{{ lot.executed_at }}</a></th><td class="number">{{ lot.units | quantity }}</td><td class="number">{{ lot.cost | money }}</td><td class="number">{{ lot.proceeds | money }}</td><td class="number">{{ (lot.proceeds - lot.cost) | money }}</td></tr>
+    {% endfor %}</tbody></table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

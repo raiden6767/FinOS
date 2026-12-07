@@ -15,7 +15,7 @@ class FinOSTest(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.path = Path(directory.name) / "test.sqlite3"
-        self.app = create_app({"TESTING": True, "DATABASE": self.path})
+        self.app = create_app({"TESTING": True, "DATABASE": self.path, "SPOT_FEE_BPS": 0})
         self.client = self.app.test_client()
 
     def hidden(self, response, name):
@@ -195,6 +195,27 @@ class FinOSTest(unittest.TestCase):
         self.assertEqual(self.rows("SELECT SUM(cost), SUM(proceeds) FROM spot_lot_matches"), [(39000, 34000)])
         self.assertEqual(self.rows("SELECT units FROM positions"), [])
         self.assertEqual(self.app.test_cli_runner().invoke(args=["reconcile"]).exit_code, 0)
+
+    def test_fee_aware_fill_receipt_and_reconciliation(self):
+        self.app = create_app({"TESTING": True, "DATABASE": self.path})
+        self.client = self.app.test_client()
+        self.register()
+        self.assertIn(b"cannot cover", self.post("/markets/VOO", side="buy", units="20", **self.order("VOO")).data)
+        self.post("/markets/AAPL", side="buy", units="1", **self.order("AAPL"))
+        sale_fields = self.order("AAPL")
+        self.post("/markets/AAPL", side="sell", units="1", **sale_fields)
+        self.post("/markets/AAPL", side="sell", units="1", **sale_fields)
+        self.assertEqual(self.rows("SELECT total, fee FROM trades ORDER BY id"), [(19000, 19), (19000, 19)])
+        self.assertEqual(self.rows("SELECT cost, proceeds FROM spot_lot_matches"), [(19019, 18981)])
+        self.assertEqual(self.rows("SELECT cash FROM users"), [(999962,)])
+        receipt = self.client.get("/fills/2")
+        self.assertIn(b"Cash journal", receipt.data)
+        self.assertIn(b"+$189.81", receipt.data)
+        self.assertIn("−$0.38".encode(), receipt.data)
+        self.assertEqual(self.app.test_cli_runner().invoke(args=["reconcile"]).exit_code, 0)
+        self.client = self.app.test_client()
+        self.register("another")
+        self.assertEqual(self.client.get("/fills/2").status_code, 404)
 
 
 if __name__ == "__main__":

@@ -1,10 +1,11 @@
 """FIFO cost attribution from immutable synthetic spot fills."""
 
 
-def allocate_sale(connection, sell_id, user_id, symbol, units, total):
+def allocate_sale(connection, sell_id, user_id, symbol, units, total, *, include_fees=True):
     remaining = units
+    purchase_total = "b.total + b.fee" if include_fees else "b.total"
     buys = connection.execute(
-        "SELECT b.id, b.units, b.total, COALESCE(SUM(m.units), 0) AS used, "
+        f"SELECT b.id, b.units, {purchase_total} AS total, COALESCE(SUM(m.units), 0) AS used, "
         "COALESCE(SUM(m.cost), 0) AS charged FROM trades b "
         "LEFT JOIN spot_lot_matches m ON m.buy_id = b.id "
         "WHERE b.user_id = ? AND b.symbol = ? AND b.side = 'buy' AND b.id < ? "
@@ -29,13 +30,13 @@ def allocate_sale(connection, sell_id, user_id, symbol, units, total):
 
 def backfill_spot_lots(connection):
     for sale in connection.execute("SELECT id, user_id, symbol, units, total FROM trades WHERE side = 'sell' ORDER BY id"):
-        allocate_sale(connection, *sale)
+        allocate_sale(connection, *sale, include_fees=False)
 
 
 def spot_costs(connection, user_id):
     rows = connection.execute(
         "WITH allocated AS (SELECT buy_id, SUM(cost) AS cost FROM spot_lot_matches "
-        "GROUP BY buy_id) SELECT t.symbol, SUM(t.total - COALESCE(a.cost, 0)) AS basis "
+        "GROUP BY buy_id) SELECT t.symbol, SUM(t.total + t.fee - COALESCE(a.cost, 0)) AS basis "
         "FROM trades t LEFT JOIN allocated a ON a.buy_id = t.id "
         "WHERE t.user_id = ? AND t.side = 'buy' GROUP BY t.symbol", (user_id,),
     )

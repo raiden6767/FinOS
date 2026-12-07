@@ -65,7 +65,7 @@
   <div class="panel table-wrap" tabindex="0" role="region" aria-label="Recent trades">
     <table><thead><tr><th scope="col">Date (UTC)</th><th scope="col">Order</th><th scope="col" class="number">Units</th><th scope="col" class="number">Fill price</th><th scope="col" class="number">Total</th><th scope="col" class="number">Realized P&amp;L</th></tr></thead>
     <tbody>{% for trade in trades %}
-      <tr><td>{{ trade.executed_at }}</td><th scope="row">{{ trade.side | capitalize }} {{ trade.symbol }}</th><td class="number">{{ trade.units | quantity }}</td><td class="number">{{ trade.price | money }}</td><td class="number">{{ trade.total | money }}</td><td class="number">{% if trade.realized is not none %}{{ '+' if trade.realized > 0 else '' }}{{ trade.realized | money }}{% else %}—{% endif %}</td></tr>
+      <tr><td>{{ trade.executed_at }}</td><th scope="row"><a href="{{ url_for('fill_receipt', fill_id=trade.id) }}">{{ trade.side | capitalize }} {{ trade.symbol }}</a></th><td class="number">{{ trade.units | quantity }}</td><td class="number">{{ trade.price | money }}</td><td class="number">{{ trade.total | money }}</td><td class="number">{% if trade.realized is not none %}{{ '+' if trade.realized > 0 else '' }}{{ trade.realized | money }}{% else %}—{% endif %}</td></tr>
     {% endfor %}</tbody></table>
   </div>
   {% else %}<p class="panel">Your filled orders will appear here.</p>{% endif %}

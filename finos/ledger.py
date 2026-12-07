@@ -50,24 +50,31 @@ def reconcile(connection):
             "SUM(cost) AS cost FROM spot_lot_matches GROUP BY buy_id) "
             "SELECT t.id FROM trades t LEFT JOIN sales s ON s.sell_id = t.id "
             "LEFT JOIN purchases p ON p.buy_id = t.id "
-            "WHERE (t.side = 'sell' AND (COALESCE(s.units, 0) != t.units OR COALESCE(s.proceeds, 0) != t.total)) "
+            "WHERE (t.side = 'sell' AND (COALESCE(s.units, 0) != t.units OR COALESCE(s.proceeds, 0) != t.total - t.fee)) "
             "OR (t.side = 'buy' AND p.buy_id IS NOT NULL "
-            "AND (p.units > t.units OR p.cost != t.total * p.units / t.units))"
+            "AND (p.units > t.units OR p.cost != (t.total + t.fee) * p.units / t.units))"
         ).fetchall()
-    return cash_errors, position_errors, lot_errors
+        fill_errors = connection.execute(
+            "SELECT t.id FROM trades t LEFT JOIN cash_journals j ON j.trade_id = t.id AND j.posted = 1 "
+            "LEFT JOIN cash_entries e ON e.journal_id = j.id AND e.account = 'wallet' "
+            "WHERE e.amount IS NULL OR e.amount != (CASE t.side WHEN 'buy' THEN -t.total ELSE t.total END) - t.fee"
+        ).fetchall()
+    return cash_errors, position_errors, lot_errors, fill_errors
 
 
 def register_ledger_cli(app):
     @app.cli.command("reconcile")
     def reconcile_command():
         """Check persisted cash and net filled units."""
-        cash, positions, lots = reconcile(get_db())
-        if cash or positions or lots:
+        cash, positions, lots, fills = reconcile(get_db())
+        if cash or positions or lots or fills:
             for row in cash:
                 click.echo(f"Cash mismatch for account {row['id']}.", err=True)
             for row in positions:
                 click.echo(f"Position mismatch for account {row['user_id']} ({row['symbol']}).", err=True)
             for row in lots:
                 click.echo(f"Lot allocation mismatch for fill {row['id']}.", err=True)
+            for row in fills:
+                click.echo(f"Cash journal mismatch for fill {row['id']}.", err=True)
             raise click.ClickException("Reconciliation failed.")
         click.echo("Cash, positions and FIFO lots reconcile.")
