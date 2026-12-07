@@ -1,24 +1,24 @@
 {% extends "base.html" %}
-{% block title %}Historical import rollback · FinOS{% endblock %}
+{% block title %}{{ 'Dividend' if dividend else 'Historical price' }} import rollback · FinOS{% endblock %}
 {% block content %}
 <section class="page-intro">
   <p class="eyebrow">Data administration</p>
-  <h1>Roll back historical batch {{ batch.id }}</h1>
+  <h1>Roll back {{ 'dividend' if dividend else 'historical price' }} batch {{ batch.id }}</h1>
 </section>
 <section class="panel">
   <dl>
-    <dt>Historical bars</dt><dd>{{ batch.row_count }}</dd>
+    <dt>{{ 'Dividend events' if dividend else 'Historical bars' }}</dt><dd>{{ batch.row_count }}</dd>
     <dt>Source URL</dt><dd>{{ batch.source_url }}</dd>
     <dt>Retrieval date</dt><dd>{{ batch.retrieved_on }}</dd>
     <dt>SHA-256</dt><dd>{{ batch.sha256 }}</dd>
   </dl>
   {% if pinned %}
-    <p role="status">A replay workspace or checkpoint depends on this batch, so rollback is unavailable.</p>
+    <p role="status">A replay workspace, checkpoint, or posted payment depends on this batch, so rollback is unavailable.</p>
   {% else %}
-    <p>This removes the batch’s price bars. Its source metadata and any saved backtest reports remain available.</p>
+    <p>This removes the {{ 'dividend events' if dividend else 'price bars' }} in this batch. Its source metadata remains available.</p>
     <form method="post">
       {{ csrf() }}
-      <label><input type="checkbox" name="confirm" value="rollback" required> Remove the price bars in this batch</label>
+      <label><input type="checkbox" name="confirm" value="rollback" required> Remove the {{ 'dividend events' if dividend else 'price bars' }} in this batch</label>
       <button type="submit">Roll back this batch</button>
     </form>
   {% endif %}

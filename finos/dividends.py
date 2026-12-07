@@ -45,21 +45,30 @@ def load_dividends(connection, data, source_url, retrieved_on, permission_note, 
             ).fetchone()
             if existing and tuple(existing) != (digest, source_url, retrieved_on):
                 raise ValueError(f"{location}: overlaps a previously imported dividend.")
-            rows.append((*key, amount, source_url, permission_note, retrieved_on, digest))
-        if not rows:
+            if not existing:
+                rows.append((*key, amount, source_url, permission_note, retrieved_on, digest))
+        if not seen:
             raise ValueError("No dividend rows found.")
         if dry_run:
-            return f"Validated {len(rows)} dividends. SHA-256: {digest}"
-        before = connection.total_changes
+            return f"Validated {len(seen)} dividends. SHA-256: {digest}"
+        if not rows:
+            return "Imported 0 new dividends."
+        first_id = connection.execute(
+            "SELECT COALESCE(MAX(last_event_id), 0) + 1 FROM dividend_import_batches"
+        ).fetchone()[0]
+        batch = connection.execute(
+            "INSERT INTO dividend_import_batches (source_url, permission_note, retrieved_on, sha256, row_count, last_event_id) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (source_url, permission_note, retrieved_on, digest, len(rows), first_id + len(rows) - 1),
+        ).lastrowid
         connection.executemany(
-            "INSERT INTO replay_dividend_events (instrument_id, record_date, pay_date, cents_per_share, "
-            "source_url, permission_note, retrieved_on, sha256) VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
-            "ON CONFLICT (instrument_id, record_date, pay_date) DO NOTHING", rows,
+            "INSERT INTO replay_dividend_events (id, instrument_id, record_date, pay_date, cents_per_share, "
+            "source_url, permission_note, retrieved_on, sha256, batch_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [(event_id, *row, batch) for event_id, row in enumerate(rows, first_id)],
         )
-        added = connection.total_changes - before
-        if audit and added:
-            audit(None, added)
-        return f"Imported {added} new dividends."
+        if audit:
+            audit(batch, len(rows))
+        return f"Imported {len(rows)} new dividends in batch {batch}."
 
 
 def post_due_dividends(connection, workspace, visible_date):

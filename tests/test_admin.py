@@ -179,3 +179,39 @@ class AdminTest(unittest.TestCase):
             self.assertEqual(connection.execute("SELECT COUNT(*) FROM historical_batch_archive").fetchone()[0], 0)
         self.role("--revoke")
         self.assertEqual(self.submit_rollback(1).status_code, 403)
+
+    def dividend_rollback(self, batch_id):
+        with self.client.session_transaction() as session:
+            csrf = session["csrf"]
+        return self.client.post(f"/admin/dividends/{batch_id}/rollback", data=dict(confirm="rollback", csrf=csrf))
+
+    def test_dividend_rollback_and_reimport_keep_increasing_event_ids(self):
+        self.role()
+        self.import_sample("identities", IDENTITIES)
+        self.import_sample("dividends", DIVIDENDS)
+        review = self.client.get("/admin/dividends/1/rollback")
+        self.assertIn(b"Dividend events", review.data)
+        self.assertEqual(self.dividend_rollback(1).status_code, 303)
+        self.assertEqual(self.dividend_rollback(1).status_code, 404)
+        self.import_sample("dividends", DIVIDENDS)
+        with self.app.app_context():
+            connection = get_db()
+            self.assertEqual(tuple(connection.execute("SELECT id, batch_id FROM replay_dividend_events").fetchone()), (2, 2))
+            self.assertIsNotNone(connection.execute("SELECT archived_at FROM dividend_import_batches WHERE id = 1").fetchone()[0])
+            self.assertEqual(connection.execute(
+                "SELECT COUNT(*) FROM admin_audit WHERE subject = 'dividends' AND action = 'dataset rollback'",
+            ).fetchone()[0], 1)
+
+    def test_dividend_rollback_refuses_events_pinned_by_replay(self):
+        self.role()
+        self.import_sample("identities", IDENTITIES)
+        self.import_sample("history", HISTORY)
+        self.import_sample("dividends", DIVIDENDS)
+        with self.client.session_transaction() as session:
+            csrf = session["csrf"]
+        self.assertEqual(self.client.post("/replay", data=dict(instrument_id="1", csrf=csrf)).status_code, 303)
+        self.assertEqual(self.dividend_rollback(1).status_code, 409)
+        with self.app.app_context():
+            connection = get_db()
+            self.assertEqual(connection.execute("SELECT COUNT(*) FROM replay_dividend_events").fetchone()[0], 1)
+            self.assertIsNone(connection.execute("SELECT archived_at FROM dividend_import_batches").fetchone()[0])

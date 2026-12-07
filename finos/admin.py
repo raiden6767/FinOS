@@ -41,13 +41,16 @@ def dashboard(message=None, error=None, values=None, token=None):
         "SELECT id, retrieved_on, row_count, sha256, archived_at FROM historical_batch_archive "
         "ORDER BY archived_at DESC, id DESC LIMIT 30"
     ).fetchall()
+    dividend_batches = connection.execute(
+        "SELECT id, row_count, retrieved_on, archived_at FROM dividend_import_batches ORDER BY id DESC LIMIT 30"
+    ).fetchall()
     events = connection.execute(
         "SELECT a.*, u.username FROM admin_audit a LEFT JOIN users u ON u.id = a.actor_id "
         "ORDER BY a.id DESC LIMIT 30"
     ).fetchall()
     return render_template("admin.html", coverage=coverage, history=history, events=events, datasets=DATASETS,
                            message=message, error=error, values=values or {}, token=token,
-                           batches=batches, archived=archived)
+                           batches=batches, archived=archived, dividend_batches=dividend_batches)
 
 
 @admin.get("/")
@@ -154,6 +157,47 @@ def rollback_history(batch_id):
             (g.user["id"], f"Rows {batch['row_count']}; batch {batch_id}; SHA-256 {batch['sha256']}"),
         )
     flash(f"Removed historical batch {batch_id}. Its source metadata remains in the archive.", "success")
+    return redirect(url_for("admin.index"), code=303)
+
+
+def pinned_dividends(connection, batch_id):
+    return connection.execute(
+        "SELECT EXISTS(SELECT 1 FROM replay_dividend_events d JOIN replay_dividend_payments p ON p.event_id = d.id "
+        "WHERE d.batch_id = ?) OR EXISTS(SELECT 1 FROM replay_dividend_events d "
+        "JOIN replay_instruments i ON i.instrument_id = d.instrument_id "
+        "JOIN replay_workspaces w ON w.id = i.workspace_id WHERE d.batch_id = ? AND w.dividend_ceiling >= d.id)",
+        (batch_id, batch_id),
+    ).fetchone()[0]
+
+
+@admin.route("/dividends/<int:batch_id>/rollback", methods=["GET", "POST"])
+def rollback_dividends(batch_id):
+    if not 0 < batch_id <= 2**63 - 1:
+        abort(404)
+    connection = get_db()
+    with connection:
+        connection.execute("BEGIN IMMEDIATE" if request.method == "POST" else "BEGIN")
+        batch = connection.execute(
+            "SELECT * FROM dividend_import_batches WHERE id = ? AND archived_at IS NULL", (batch_id,),
+        ).fetchone()
+        if batch is None:
+            abort(404)
+        pinned = pinned_dividends(connection, batch_id)
+        if request.method == "GET" or pinned:
+            return render_template("history_rollback.html", batch=batch, pinned=pinned, dividend=True), (
+                409 if request.method == "POST" else 200
+            )
+        if request.form.get("confirm") != "rollback":
+            abort(400, "Confirm rollback before submitting.")
+        if not connection.execute("SELECT 1 FROM users WHERE id = ? AND is_admin = 1", (g.user["id"],)).fetchone():
+            abort(403)
+        connection.execute("DELETE FROM replay_dividend_events WHERE batch_id = ?", (batch_id,))
+        connection.execute("UPDATE dividend_import_batches SET archived_at = CURRENT_TIMESTAMP WHERE id = ?", (batch_id,))
+        connection.execute(
+            "INSERT INTO admin_audit (actor_id, action, subject, detail) VALUES (?, 'dataset rollback', 'dividends', ?)",
+            (g.user["id"], f"Rows {batch['row_count']}; batch {batch_id}; SHA-256 {batch['sha256']}"),
+        )
+    flash(f"Removed dividend batch {batch_id}. Its source metadata remains in the archive.", "success")
     return redirect(url_for("admin.index"), code=303)
 
 
