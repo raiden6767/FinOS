@@ -92,6 +92,25 @@ class DerivsTest(unittest.TestCase):
         self.assertGreaterEqual(self.q("SELECT cash FROM users")[0][0], before + received - 1)
         self.clean()
 
+    def test_written_options_hold_collateral_and_settle(self):
+        self.register("dv8")
+        before = self.q("SELECT cash FROM users")[0][0]
+        self.post("/options/write", underlying="UNG", kind="put", strike="1400", expiry="1", contracts="1")
+        collateral = self.q("SELECT collateral FROM option_writes")[0][0]
+        self.assertEqual(collateral, 1400 * 100)  # puts are cash-secured at the strike
+        received = self.q("SELECT cash FROM users")[0][0] - before
+        self.assertGreater(received, 0)
+        r = self.post("/options/write", underlying="UNG", kind="call", strike="1400", expiry="1", contracts="100")
+        self.assertIn(b"collateral", r.data)  # 100 contracts is far beyond buying power
+        self.post("/options/write", underlying="UNG", kind="call", strike="1540", expiry="2", contracts="1")
+        self.assertEqual(self.q("SELECT COUNT(*) FROM option_writes WHERE kind = 'call'")[0][0], 1)
+        self.post("/options/write", underlying="UNG", kind="call", strike="1540", expiry="2", contracts="1", action="close")
+        self.assertEqual(self.q("SELECT COUNT(*) FROM option_writes WHERE kind = 'call'")[0][0], 0)
+        self.post("/portfolio/advance", stage="0")  # UNG $15.40 at expiry: the written 14.00 put finishes worthless
+        self.assertEqual(self.q("SELECT COUNT(*) FROM option_writes")[0][0], 0)
+        self.assertGreater(self.q("SELECT cash FROM users")[0][0], before)
+        self.clean()
+
     def test_short_margin_and_cover(self):
         self.register("dv4")
         self.post("/shorts", action="short", symbol="BTC", units="0.05")
