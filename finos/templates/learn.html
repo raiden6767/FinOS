@@ -2,6 +2,9 @@
 {% block title %}Learn · FinOS{% endblock %}
 {% block content %}
 <div class="section-heading"><div><h1>Learn</h1><p>Short lessons on the features you trade with. Each one ends with a quiz and links to the live page to try it. {{ passed }} of {{ lessons | length }} passed.</p></div></div>
+{% if picks %}<section class="terminal spotlight" aria-label="Recommended"><h2>Recommended for you</h2>
+  <ul class="glossary">{% for l, why in picks %}<li><a href="{{ url_for('learn.lesson', slug=l[0]) }}"><strong>{{ l[1] }}</strong></a> {{ why }}.</li>{% endfor %}</ul></section>{% endif %}
+<p class="lede-links"><a href="{{ url_for('learn.glossary') }}">Glossary</a>{% if passed == lessons | length %} · <a href="{{ url_for('learn.certificate') }}">View your certificate</a>{% endif %}</p>
 <div class="overview-grid">
 {% for l in lessons %}{% set d = done.get(l[0]) %}
   <section class="terminal spotlight" aria-label="{{ l[1] }}"><h2><a href="{{ url_for('learn.lesson', slug=l[0]) }}">{{ l[1] }}</a></h2>

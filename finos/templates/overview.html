@@ -1,7 +1,8 @@
 {% extends 'base.html' %}
 {% block title %}Overview · FinOS{% endblock %}
 {% block content %}
-<div class="section-heading"><div><h1>Market overview</h1><p>{{ stage_name }} session · heatmap, movers, news and calendar</p></div></div>
+<div class="section-heading"><div><h1>Market overview</h1><p>{{ stage_name }} session · heatmap, movers, news and calendar</p></div>
+  <a class="button secondary" href="{{ url_for('learn.index') }}">Learn · {{ lessons_passed }} of {{ lessons_total }} passed</a></div>
 <div class="overview-grid" data-drag="overview">
   <section data-id="c1" draggable="true" class="terminal spotlight wide" aria-label="Market heatmap">
     <h2>Heatmap</h2>

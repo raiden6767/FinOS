@@ -59,6 +59,15 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       });
       for (const [k, q] of Object.entries(quotes)) last[k] = q.price;
+      document.querySelectorAll("[data-live-line]").forEach(svg => {
+        const q = quotes[svg.dataset.liveLine];
+        if (!q) return;
+        const points = (svg._pts = (svg._pts || []).concat(q.price).slice(-60));
+        if (points.length > 1) svg.parentElement.querySelector("[data-live-caption]").textContent = "Live ticks since you opened this page";
+        const lo = Math.min(...points), hi = Math.max(...points), span = hi - lo || 1;
+        svg.querySelector("polyline").setAttribute("points", points.map((v, i) =>
+          `${(i * 200 / 59).toFixed(1)},${(38 - (v - lo) * 34 / span).toFixed(1)}`).join(" "));
+      });
     } catch (_) { /* offline: keep static prices */ }
   }
   if (document.body.dataset.auth) {

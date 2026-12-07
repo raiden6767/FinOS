@@ -9,6 +9,7 @@
   <script defer src="{{ url_for('static', filename='app.js') }}"></script>
   <script defer src="{{ url_for('static', filename='fx.js') }}"></script>
   <script defer src="{{ url_for('static', filename='live.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='tour.js') }}"></script>
   <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
   <meta name="theme-color" content="#050a09">
   <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
@@ -36,11 +37,13 @@
         ('Insights', [
           ('pro.analytics', 'Analytics', 'M3 17l6-6 4 4 8-9', ['pro.analytics']),
           ('pro.alerts', 'Alerts', 'M6 9a6 6 0 0 1 12 0c0 6 3 8 3 8H3s3-2 3-8m4 11h4', ['pro.alerts']),
+          ('goals.index', 'Goals', 'M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z', ['goals.index']),
           ('pro.leaderboard', 'Leaderboard', 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3m10-4h3v1a3 3 0 0 1-3 3', ['pro.leaderboard'])]),
         ('Tools', [
           ('derivs.funding', 'Funding', 'M12 3v18m4-14H10a3 3 0 0 0 0 6h4a3 3 0 0 1 0 6H8', ['derivs.funding']),
           ('replay.index', 'Replay', 'M3 9a9 9 0 1 1 1 8M3 4v5h5m4-2v6l4 2', ['replay.index', 'reports.replay_report']),
           ('labs.index', 'Labs', 'M9 3h6m-5 0v7l-5 8a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-8V3M8 15h8', ['labs.index']),
+          ('account.settings', 'Settings', 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1-2-4-2 .5-1.5-1L15 4H9l-.5 2.5-1.5 1L5 7 3 11l2 1v0l-2 1 2 4 2-.5 1.5 1L9 20h6l.5-2.5 1.5-1 2 .5 2-4z', ['account.settings']),
           ('learn.index', 'Learn', 'M3 8l9-4 9 4-9 4zM7 10v5c0 1.5 2.2 3 5 3s5-1.5 5-3v-5', ['learn.index', 'learn.lesson'])])] %}
       <button class="side-search" type="button" data-palette-open aria-label="Search and jump"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Search</span><kbd>/</kbd></button>
       <nav aria-label="Main navigation">
@@ -73,6 +76,10 @@
       {% endif %}
     </div>
   </header>
+  {% if g.user %}<section id="tour" class="tour" hidden aria-label="Quick tour" tabindex="-1">
+    <p class="tour-step" data-tour-text></p>
+    <div class="lp-cta"><button type="button" data-tour-next>Next</button><button type="button" class="secondary" data-tour-skip>Skip tour</button></div>
+  </section>{% endif %}
   {% if help_page %}
   <button class="help-open" type="button" popovertarget="help-panel" aria-label="Help for this page"><span aria-hidden="true">?</span><span class="help-text">Help</span></button>
   <aside id="help-panel" class="help-panel" popover aria-label="Help for {{ help_page[0] }}">
