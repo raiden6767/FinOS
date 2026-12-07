@@ -64,6 +64,9 @@ def place(symbol):
     asset = ASSETS.get(symbol)
     if asset is None or not asset.listed(g.user["stage"]):
         abort(404)
+    if asset.kind == "Fund":
+        flash("Mutual funds trade at net asset value and do not support stop or limit exits.", "error")
+        return redirect(url_for("ticket", symbol=symbol), code=303)
     kind, user_id, connection = request.form.get("kind"), g.user["id"], get_db()
     fee_bps = 0
     try:

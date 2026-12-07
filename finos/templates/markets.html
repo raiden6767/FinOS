@@ -10,11 +10,12 @@
   <a href="{{ url_for('markets', q=query or none, kind=kind or none) }}"{% if not watching %} aria-current="page"{% endif %}>All instruments</a>
   <a href="{{ url_for('markets', view='watchlist', q=query or none, kind=kind or none) }}"{% if watching %} aria-current="page"{% endif %}>Watchlist</a>
 </nav>
+<nav class="chips" aria-label="Asset classes">{% for option, label in [('', 'All'), ('Stock', 'Stocks'), ('ETF', 'ETFs'), ('Fund', 'Mutual funds'), ('Bond', 'Bonds'), ('Forex', 'Forex'), ('Crypto', 'Crypto'), ('Future', 'Futures')] %}<a class="tag" href="{{ url_for('markets', view='watchlist' if watching else none, kind=option or none, q=query or none, sort=sort or none) }}"{% if kind == option %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
 <form class="filters" method="get">
   {% if watching %}<input type="hidden" name="view" value="watchlist">{% endif %}
   <label>Search instruments<input name="q" maxlength="80" value="{{ query }}" placeholder="Symbol or name"></label>
   <label>Asset type<select name="kind">
-    {% for option, label in [('', 'All assets'), ('Stock', 'Stocks'), ('ETF', 'ETFs'), ('Crypto', 'Crypto'), ('Future', 'Futures')] %}
+    {% for option, label in [('', 'All assets'), ('Stock', 'Stocks'), ('ETF', 'ETFs'), ('Fund', 'Mutual funds'), ('Bond', 'Bonds'), ('Forex', 'Forex'), ('Crypto', 'Crypto'), ('Future', 'Futures & commodities')] %}
       <option value="{{ option }}"{% if kind == option %} selected{% endif %}>{{ label }}</option>
     {% endfor %}
   </select></label>

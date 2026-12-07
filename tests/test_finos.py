@@ -277,7 +277,7 @@ class FinOSTest(unittest.TestCase):
         self.assertNotIn(b"Apple", self.client.get(url).data)
         self.post("/portfolio/advance", stage="0")
         sorted_page = self.client.get("/markets?sort=gainers&kind=Crypto").get_data(as_text=True)
-        self.assertEqual(re.findall(r'class="ticker">([^<]+)', sorted_page)[0], "SOL")
+        self.assertEqual(re.findall(r'class="ticker">([^<]+)', sorted_page)[0], "INJ")
         self.client = self.app.test_client()
         self.register("other")
         self.assertIn(b"Your watchlist is empty", self.client.get(url).data)

@@ -15,12 +15,14 @@ class Asset:
     about: str = ""
     listing_stage: int = 0         # first stage at which the instrument trades (IPOs list later)
     offer: int = 0                 # IPO offer price in cents
+    scale: int = 1                 # moves are in 1/scale percent (forex moves less than 1% a session)
 
     def price(self, step):
         if step < self.listing_stage:
             return self.offer
         base = self.start * self.moves[step]
-        return ((base + 50 * self.tick) // (100 * self.tick)) * self.tick
+        unit = 100 * self.scale * self.tick
+        return ((base + unit // 2) // unit) * self.tick
 
     @property
     def is_ipo(self):
@@ -28,14 +30,14 @@ class Asset:
 
     @property
     def settles_next_session(self):
-        return self.kind in ("Stock", "ETF")
+        return self.kind in ("Stock", "ETF", "Fund", "Bond")
 
     def listed(self, stage):
         return stage >= self.listing_stage
 
 
 MARKET_STAGES = ("Opening", "Rally", "Pullback", "Recovery")
-KINDS = ("Stock", "ETF", "Crypto", "Future")
+KINDS = ("Stock", "ETF", "Fund", "Bond", "Forex", "Crypto", "Future")
 _A = Asset
 ASSETS = {asset.symbol: asset for asset in (
     # Legacy instruments (quoted in $10 steps, kept stable for existing accounts).
@@ -86,6 +88,62 @@ ASSETS = {asset.symbol: asset for asset in (
     _A("ZW", "Wheat", "Future", 590, (100, 104, 93, 102), 1, "Agriculture", "Front-month wheat. One unit is one bushel."),
     _A("ES", "E-mini S&P 500", "Future", 520000, (100, 103, 97, 105), 1, "Index", "S&P 500 index future. One unit is one index point."),
     _A("NQ", "E-mini Nasdaq-100", "Future", 1840000, (100, 105, 94, 107), 1, "Index", "Nasdaq-100 index future. One unit is one index point."),
+    _A("VTI", "Vanguard Total Stock Market", "ETF", 26500, (100, 103, 97, 105), 1, "Broad market", "The entire U.S. equity market."),
+    _A("EFA", "iShares MSCI EAFE", "ETF", 7900, (100, 102, 97, 103), 1, "International", "Developed markets outside North America."),
+    _A("EEM", "iShares MSCI Emerging Markets", "ETF", 4200, (100, 104, 93, 104), 1, "Emerging", "Emerging-market equities."),
+    _A("GDX", "VanEck Gold Miners", "ETF", 3500, (100, 97, 111, 104), 1, "Commodities", "Gold mining companies."),
+    _A("USO", "United States Oil Fund", "ETF", 7600, (100, 105, 90, 103), 1, "Energy", "Tracks front-month crude oil."),
+    _A("UNG", "United States Natural Gas Fund", "ETF", 1400, (100, 110, 85, 107), 1, "Energy", "Tracks front-month natural gas."),
+    _A("DIA", "SPDR Dow Jones Industrial", "ETF", 39000, (100, 102, 97, 104), 1, "Blue chips", "30 large U.S. industrial leaders."),
+    _A("XLK", "Technology Select Sector", "ETF", 21000, (100, 106, 93, 107), 1, "Technology", "Large U.S. technology companies."),
+    _A("XLF", "Financial Select Sector", "ETF", 4300, (100, 102, 96, 103), 1, "Financials", "Large U.S. banks and insurers."),
+    _A("VNQ", "Vanguard Real Estate", "ETF", 8800, (100, 101, 95, 102), 1, "Real estate", "U.S. real estate investment trusts."),
+    _A("BND", "Vanguard Total Bond Market", "ETF", 7300, (100, 99, 102, 101), 1, "Bonds", "Broad U.S. investment-grade bonds."),
+    _A("HYG", "iShares High Yield Corporate", "ETF", 7700, (100, 101, 97, 102), 1, "Bonds", "High-yield corporate bonds."),
+    _A("IBIT", "Spot Bitcoin ETF", "ETF", 4000, (100, 115, 80, 108), 1, "Crypto", "Exchange-traded exposure to bitcoin."),
+    _A("BCH", "Bitcoin Cash", "Crypto", 48000, (100, 109, 86, 106), 1, "Payments", "Bitcoin fork focused on payments."),
+    _A("XMR", "Monero", "Crypto", 16000, (100, 106, 89, 104), 1, "Privacy", "Privacy-focused digital cash."),
+    _A("MKR", "Maker", "Crypto", 280000, (100, 114, 78, 109), 1, "DeFi", "Governance token of a decentralized stablecoin."),
+    _A("ATOM", "Cosmos", "Crypto", 900, (100, 113, 79, 108), 1, "Interoperability", "Network of connected blockchains."),
+    _A("TON", "Toncoin", "Crypto", 700, (100, 112, 82, 107), 1, "Layer 1", "Messaging-linked smart-contract chain."),
+    _A("NEAR", "NEAR Protocol", "Crypto", 700, (100, 117, 74, 111), 1, "Layer 1", "Sharded smart-contract platform."),
+    _A("INJ", "Injective", "Crypto", 2500, (100, 119, 72, 113), 1, "DeFi", "Chain built for on-chain trading."),
+    _A("ETC", "Ethereum Classic", "Crypto", 2800, (100, 107, 88, 105), 1, "Layer 1", "The original Ethereum chain."),
+    _A("PL", "Platinum", "Future", 98000, (100, 101, 106, 103), 1, "Metals", "Front-month platinum. One unit is one troy ounce."),
+    _A("PA", "Palladium", "Future", 96000, (100, 98, 108, 102), 1, "Metals", "Front-month palladium. One unit is one troy ounce."),
+    _A("HO", "Heating Oil", "Future", 270, (100, 104, 92, 104), 1, "Energy", "Front-month heating oil. One unit is one gallon."),
+    _A("KC", "Coffee", "Future", 195, (100, 106, 90, 105), 1, "Agriculture", "Front-month arabica coffee. One unit is one pound."),
+    _A("CT", "Cotton", "Future", 82, (100, 102, 96, 103), 1, "Agriculture", "Front-month cotton. One unit is one pound."),
+    _A("ZS", "Soybeans", "Future", 1180, (100, 103, 95, 102), 1, "Agriculture", "Front-month soybeans. One unit is one bushel."),
+    _A("CC", "Cocoa", "Future", 840000, (100, 108, 88, 107), 1, "Agriculture", "Front-month cocoa. One unit is one tonne."),
+    _A("YM", "E-mini Dow", "Future", 3900000, (100, 102, 97, 104), 1, "Index", "Dow Jones index future. One unit is one index point."),
+    _A("EURUSD", "Euro / US Dollar (per €1,000)", "Forex", 108500, (1000, 1006, 994, 1004), 10, "Majors", "Spot currency pair. One unit is one lot, quoted in US dollars.", scale=10),
+    _A("GBPUSD", "British Pound / US Dollar (per £1,000)", "Forex", 127000, (1000, 1008, 991, 1005), 10, "Majors", "Spot currency pair. One unit is one lot, quoted in US dollars.", scale=10),
+    _A("AUDUSD", "Australian Dollar / US Dollar (per A$1,000)", "Forex", 66000, (1000, 1007, 989, 1003), 10, "Majors", "Spot currency pair. One unit is one lot, quoted in US dollars.", scale=10),
+    _A("NZDUSD", "New Zealand Dollar / US Dollar (per NZ$1,000)", "Forex", 61000, (1000, 1006, 990, 1004), 10, "Majors", "Spot currency pair. One unit is one lot, quoted in US dollars.", scale=10),
+    _A("CADUSD", "Canadian Dollar / US Dollar (per C$1,000)", "Forex", 73500, (1000, 1004, 993, 1003), 10, "Majors", "Spot currency pair. One unit is one lot, quoted in US dollars.", scale=10),
+    _A("CHFUSD", "Swiss Franc / US Dollar (per CHF 1,000)", "Forex", 113000, (1000, 1005, 996, 1006), 10, "Majors", "Spot currency pair. One unit is one lot, quoted in US dollars.", scale=10),
+    _A("JPYUSD", "Japanese Yen / US Dollar (per ¥100,000)", "Forex", 67000, (1000, 994, 1009, 1003), 10, "Majors", "Spot currency pair. One unit is one lot, quoted in US dollars.", scale=10),
+    _A("MXNUSD", "Mexican Peso / US Dollar (per MX$10,000)", "Forex", 58500, (1000, 1005, 985, 1004), 10, "Emerging", "Spot currency pair. One unit is one lot, quoted in US dollars.", scale=10),
+    _A("CNHUSD", "Chinese Yuan / US Dollar (per ¥10,000)", "Forex", 138000, (1000, 1002, 997, 1002), 10, "Emerging", "Spot currency pair. One unit is one lot, quoted in US dollars.", scale=10),
+    _A("FXAIX", "Fidelity 500 Index Fund", "Fund", 19200, (100, 103, 97, 105), 1, "Large blend", "Tracks the S&P 500."),
+    _A("VFIAX", "Vanguard 500 Index Admiral", "Fund", 50500, (100, 103, 97, 105), 1, "Large blend", "Tracks the S&P 500 at low cost."),
+    _A("VTSAX", "Vanguard Total Stock Market Admiral", "Fund", 14500, (100, 103, 97, 105), 1, "Total market", "The whole U.S. stock market."),
+    _A("FSKAX", "Fidelity Total Market Index", "Fund", 17500, (100, 103, 97, 105), 1, "Total market", "Broad U.S. equity exposure."),
+    _A("FCNTX", "Fidelity Contrafund", "Fund", 2200, (100, 104, 95, 106), 1, "Growth", "Actively managed large-cap growth."),
+    _A("AGTHX", "American Funds Growth Fund", "Fund", 7500, (100, 104, 94, 106), 1, "Growth", "Actively managed growth equities."),
+    _A("TRBCX", "T. Rowe Price Blue Chip Growth", "Fund", 18000, (100, 105, 93, 107), 1, "Growth", "Large, established growth companies."),
+    _A("FBALX", "Fidelity Balanced Fund", "Fund", 3600, (100, 102, 98, 103), 1, "Balanced", "A mix of stocks and bonds."),
+    _A("VWELX", "Vanguard Wellington Fund", "Fund", 4200, (100, 101, 98, 103), 1, "Balanced", "Balanced income and growth."),
+    _A("VBTLX", "Vanguard Total Bond Admiral", "Fund", 1000, (100, 99, 102, 101), 1, "Bond fund", "Broad U.S. investment-grade bonds."),
+    _A("DODGX", "Dodge & Cox Stock Fund", "Fund", 25000, (100, 102, 96, 104), 1, "Value", "Large-cap value stocks."),
+    _A("SWPPX", "Schwab S&P 500 Index", "Fund", 8700, (100, 103, 97, 105), 1, "Large blend", "Low-cost S&P 500 tracker."),
+    _A("UST2Y", "U.S. Treasury 2-Year Note", "Bond", 9850, (100, 101, 99, 100), 1, "Treasuries", "Short-dated U.S. government debt, quoted per $100 face."),
+    _A("UST10Y", "U.S. Treasury 10-Year Note", "Bond", 9420, (100, 98, 103, 101), 1, "Treasuries", "Benchmark U.S. government debt, quoted per $100 face."),
+    _A("UST30Y", "U.S. Treasury 30-Year Bond", "Bond", 8650, (100, 96, 106, 102), 1, "Treasuries", "Long-dated U.S. government debt, quoted per $100 face."),
+    _A("IGCORP", "Investment-Grade Corporate Bond", "Bond", 10120, (100, 99, 102, 101), 1, "Corporate", "Diversified high-quality corporate debt, per $100 face."),
+    _A("HYCORP", "High-Yield Corporate Bond", "Bond", 9380, (100, 101, 96, 102), 1, "Corporate", "Higher-risk corporate debt, per $100 face."),
+    _A("MUNI", "Municipal Bond Index", "Bond", 10010, (100, 100, 99, 101), 1, "Municipal", "Tax-advantaged state and local debt, per $100 face."),
     # IPOs: fictional issuers. Subscribe before the listing stage; shares list at their stage.
     _A("NVRA", "Novara Robotics", "Stock", 2400, (100, 131, 112, 126), 1, "Robotics", "Warehouse and surgical automation.", 1, 2400),
     _A("ORBT", "Orbit Freight", "Stock", 1800, (100, 118, 96, 121), 1, "Space", "Reusable orbital cargo launch.", 1, 1800),

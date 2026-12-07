@@ -10,7 +10,9 @@
   <script defer src="{{ url_for('static', filename='fx.js') }}"></script>
   <script defer src="{{ url_for('static', filename='live.js') }}"></script>
   <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
-  <meta name="theme-color" content="#07080b">
+  <meta name="theme-color" content="#050a09">
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='icon-192.png') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='dist/islands.css') }}">
   <script defer src="{{ url_for('static', filename='dist/islands.js') }}"></script>
 </head>
@@ -20,7 +22,7 @@
   <a class="skip" href="#content">Skip to content</a>
   <header class="header">
     <div class="shell bar">
-      <a class="brand" href="{{ url_for('home') }}"><svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19V13m5 6V8m5 11v-8m5 8V4"/></svg>FinOS</a>
+      <a class="brand" href="{{ url_for('home') }}"><img class="brand-mark" src="{{ url_for('static', filename='brand.png') }}" width="34" height="34" alt="">FinOS</a>
       <nav aria-label="Main navigation">
         {% if g.user %}
           {% for endpoint, label, group, icon in [('insights.overview', 'Overview', ('insights.overview',), 'M3 3h8v8H3zM13 3h8v5h-8zM13 10h8v11h-8zM3 13h8v8H3z'), ('markets', 'Markets', ('markets', 'ticket', 'depth_ticket'), 'M4 20V10m5 10V4m5 16v-7m5 7V8'), ('portfolio', 'Portfolio', ('portfolio',), 'M3 7h18v13H3zM8 7V4h8v3M3 12h18m-11 0v2h4v-2')] %}

@@ -4,7 +4,7 @@
 <section class="lp-hero">
   <div>
     <h1 class="lp-display">Trade everything.<mark>Risk nothing.</mark></h1>
-    <p class="lp-lead">A full paper-trading desk with $10,000 in virtual cash. Stocks, crypto, oil futures and IPOs, with real order types, live-moving prices and a market that reacts to the news.</p>
+    <p class="lp-lead">A full paper-trading desk with $10,000 in virtual cash. Stocks, ETFs, mutual funds, bonds, forex, crypto, gold, oil futures, options, short selling and IPOs. Real order types, live-moving prices and a market that reacts to the news.</p>
     <div class="lp-cta">
       <a class="button" href="{{ url_for('register') }}">Open practice account</a>
       <a class="button secondary" href="{{ url_for('login') }}">Sign in</a>
@@ -23,8 +23,8 @@
   </div>
 </section>
 
-<div class="lp-band">{{ marquee(['No real money', 'Stocks', 'Crypto', 'Futures', 'IPOs', 'Zero risk']) }}</div>
-<div class="lp-band">{{ marquee(['Limit orders', 'Trailing stops', 'OCO exits', 'Market depth', 'Replay', 'Backtests']) }}</div>
+<div class="lp-band">{{ marquee(['No real money', 'Stocks', 'Forex', 'Crypto', 'Gold', 'Oil', 'Zero risk']) }}</div>
+<div class="lp-band">{{ marquee(['Options', 'Short selling', 'Trailing stops', 'OCO exits', 'IPOs', 'Backtests']) }}</div>
 
 <section class="lp-paper">
   <div class="lp-in"><p class="lp-big">Every order, fill and fee is modeled. Limits reserve cash, stops <em>wait for the market</em>, and nothing is guessed.</p></div>
@@ -33,10 +33,10 @@
 <section class="lp-section" aria-labelledby="doors-h">
   <div class="lp-head"><h2 id="doors-h">One desk. Every market.</h2><p>Trade the whole board from a single account, then see how you did.</p></div>
   <ul class="lp-doors">
-    <li><a class="lp-door" href="{{ url_for('register') }}"><b>→</b><span class="tag">47 instruments</span><strong>Stocks, ETFs and crypto</strong><span>Tech, financials, energy and the biggest coins, all with sparklines and a live ticker.</span></a></li>
-    <li><a class="lp-door" href="{{ url_for('register') }}"><b>→</b><span class="tag">Futures</span><strong>Oil, gold and indices</strong><span>Crude, Brent, natural gas, metals, grains and index futures, cash-settled.</span></a></li>
+    <li><a class="lp-door" href="{{ url_for('register') }}"><b>→</b><span class="tag">{{ assets | length }} instruments</span><strong>Stocks, funds and bonds</strong><span>Stocks, ETFs, mutual funds and Treasuries, all with sparklines and a live ticker.</span></a></li>
+    <li><a class="lp-door" href="{{ url_for('register') }}"><b>→</b><span class="tag">Forex &amp; futures</span><strong>Currencies and commodities</strong><span>Major currency pairs, crude, gold, metals, grains and index futures.</span></a></li>
     <li><a class="lp-door" href="{{ url_for('register') }}"><b>→</b><span class="tag">IPO calendar</span><strong>Get in before the listing</strong><span>Subscribe at the offer price, get a partial allocation, then trade the debut.</span></a></li>
-    <li><a class="lp-door" href="{{ url_for('register') }}"><b>→</b><span class="tag">Pro orders</span><strong>Stops, trails and OCO</strong><span>Limit, stop, trailing stop and take-profit with stop-loss, plus day and IOC orders.</span></a></li>
+    <li><a class="lp-door" href="{{ url_for('register') }}"><b>→</b><span class="tag">Options &amp; shorts</span><strong>Go long, short or hedge</strong><span>Calls and puts, margin short selling, trailing stops and OCO exits.</span></a></li>
     <li><a class="lp-door" href="{{ url_for('register') }}"><b>→</b><span class="tag">Insights</span><strong>Heatmap, news, alerts</strong><span>Movers, sector performance, headlines from the tape and price alerts that fire on their own.</span></a></li>
     <li><a class="lp-door" href="{{ url_for('register') }}"><b>→</b><span class="tag">Analytics</span><strong>Beat the leaderboard</strong><span>Equity curve, drawdown, win rate and a ranking against every other paper trader.</span></a></li>
   </ul>
@@ -50,7 +50,7 @@
       <li><strong>Pick a market</strong><p>Browse the heatmap, read the news, then open a ticket on anything that moves you.</p></li>
       <li><strong>Move the clock</strong><p>Advance the session and watch limits fill, stops trigger and IPOs list.</p></li>
     </ol>
-    <div class="lp-classes" aria-label="Asset classes">{% for k in ['Stocks', 'ETFs', 'Crypto', 'Oil', 'Gold', 'Index futures', 'IPOs'] %}<span>{{ k }}</span>{% endfor %}</div>
+    <div class="lp-classes" aria-label="Asset classes">{% for k in ['Stocks', 'ETFs', 'Mutual funds', 'Bonds', 'Forex', 'Crypto', 'Oil', 'Gold', 'Index futures', 'Options', 'Shorting', 'IPOs'] %}<span>{{ k }}</span>{% endfor %}</div>
   </div>
 </section>
 

@@ -253,6 +253,8 @@ def shorts():
         try:
             if asset is None or action not in ("short", "cover"):
                 raise ValueError("Choose an instrument and an action.")
+            if asset.kind == "Fund" and action == "short":
+                raise ValueError("Mutual funds cannot be sold short.")
             units = parse_units(request.form.get("units", "").strip())
             with connection:
                 connection.execute("BEGIN IMMEDIATE")
@@ -303,4 +305,4 @@ def shorts():
         price = ASSETS[r_["symbol"]].price(stage)
         rows.append({**dict(r_), "price": price, "pnl": total_cents(r_["entry_price"], r_["units"]) - total_cents(price, r_["units"]),
                      "stop": r_["entry_price"] * LIQUIDATE_AT // 100})
-    return render_template("shorts.html", rows=rows, assets=[a for a in ASSETS.values() if a.listed(stage)], margin=SHORT_MARGIN)
+    return render_template("shorts.html", rows=rows, assets=[a for a in ASSETS.values() if a.listed(stage) and a.kind != "Fund"], margin=SHORT_MARGIN)

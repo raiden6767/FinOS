@@ -93,7 +93,7 @@ def quotes():
         if not asset.listed(stage):
             continue
         phase = sum(map(ord, asset.symbol))
-        amp = 0.004 if asset.kind == "Crypto" else 0.0015
+        amp = {"Crypto": 0.004, "Forex": 0.0004, "Bond": 0.0006}.get(asset.kind, 0.0015)
         wobble = (math.sin(now / 7 + phase) + 0.5 * math.sin(now / 2.3 + 2 * phase)) / 1.5
         base = asset.price(stage)
         out[asset.symbol] = {"price": round(base * (1 + amp * wobble)), "base": base}

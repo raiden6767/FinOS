@@ -354,6 +354,9 @@ def create_app(config=None):
         side = request.form.get("side")
         order_type = request.form.get("order_type", "market")
         order_id = request.form.get("order_id", "")
+        if asset.kind == "Fund" and order_type != "market":
+            flash("Mutual funds trade once a session at net asset value. Use a market order.", "error")
+            return redirect(url_for("ticket", symbol=symbol), code=303)
         if (side not in ("buy", "sell") or order_type not in ("market", "limit", "stop_market", "stop_limit")
                 or not re.fullmatch("[0-9a-f]{32}", order_id)):
             abort(400, "Invalid order. Open the trade form and try again.")
