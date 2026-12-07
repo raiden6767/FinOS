@@ -2,13 +2,15 @@
 {% block title %}Learn · FinOS{% endblock %}
 {% block content %}
 <h1>Learn to trade</h1>
-<p>{{ completed | length }} of {{ lessons | length }} lessons completed. Each lesson pairs a practice task with a short quiz.</p>
-<div class="steps">
+<p id="lesson-progress-label">{{ completed | length }} of {{ lessons | length }} lessons completed.</p>
+<progress class="lesson-progress" value="{{ completed | length }}" max="{{ lessons | length }}" aria-labelledby="lesson-progress-label"></progress>
+<ol class="lesson-list">
   {% for slug, item in lessons.items() %}
-    <article>
-      <h2>{{ item.title }}</h2><p>{{ item.concept }}</p>
+    <li>
+      <span class="lesson-index" aria-hidden="true">{{ loop.index }}</span>
+      <div><h2>{{ item.title }}</h2><p>{{ item.concept }}</p></div>
       <a href="{{ url_for('lesson', slug=slug) }}">{{ 'Review lesson' if slug in completed else 'Open lesson' }}<span class="sr-only"> · {{ item.title }}</span></a>
-    </article>
+    </li>
   {% endfor %}
-</div>
+</ol>
 {% endblock %}
