@@ -75,6 +75,8 @@
 
 - [ ] Advanced chart types, indicators and drawings with fixtures. AC-04, AC-05
 - [x] Native line, area, candlestick and OHLC views with range and pointer/keyboard inspection. AC-05 (chart controls slice)
+- [x] Compute and test SMA, EMA, WMA, Bollinger Bands, RSI, ATR, MACD, ROC, stochastic %K, OBV and MFI. Draw price overlays and expose warm-up and missing values in accessible tables without future bars. AC-05 (indicator slice)
+- [ ] Add the remaining indicators, explicit intraday VWAP sessions, and configurable indicator parameters. AC-05
 - [ ] Validated historical OHLCV import and replay, point-in-time research, snapshots and reproducible scenarios. AC-04, AC-18
 - [ ] Bounded rule-based strategies, backtesting and calculators with benchmark, costs and no-look-ahead tests. AC-19
 

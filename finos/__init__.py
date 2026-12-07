@@ -17,6 +17,7 @@ from .db import close_db, get_db as db, migrate
 from .dividends import register_dividend_cli
 from .equity import equity_history, mark_equity
 from .history import cents, register_history_cli
+from .indicators import METRICS, OVERLAYS, calculate
 from .inventory import spot_costs
 from .ledger import journal_cash, post_cash, register_ledger_cli
 from .market_series import daily_bars
@@ -259,7 +260,8 @@ def create_app(config=None):
             "ticket.html", asset=asset, price=asset.price(stage),
             holding=held, sellable=sellable, available=available, stage=stage, closed=wallet["session_closed"],
             delayed=app.config["SPOT_SCHEDULED_SETTLEMENT"] and asset.kind != "Crypto",
-            order_id=secrets.token_hex(16), bars=bars, stage_name=MARKET_STAGES[stage], fee_bps=fee_bps,
+            order_id=secrets.token_hex(16), bars=calculate(bars), stage_name=MARKET_STAGES[stage], fee_bps=fee_bps,
+            indicator_metrics=METRICS, indicator_overlays=OVERLAYS,
             watched=watched,
         )
 

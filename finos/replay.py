@@ -9,6 +9,7 @@ from flask import Blueprint, abort, current_app, flash, g, redirect, render_temp
 from .db import get_db
 from .dividends import post_due_dividends
 from .fees import affordable_shares, execution_fee
+from .indicators import METRICS, OVERLAYS, calculate
 from .inventory import allocate_replay_sale
 from .ledger import post_replay_cash, replay_journal_cash
 from .settlement import release_replay_sales, replay_pending_cash
@@ -141,7 +142,7 @@ def detail(workspace_id):
             "SELECT trade_date AS date, open_cents AS open, high_cents AS high, low_cents AS low, "
             "close_cents AS close, volume, source_url, retrieved_on FROM historical_daily_bars b "
             "JOIN historical_batches s ON s.id = b.batch_id WHERE instrument_id = ? AND trade_date <= ? "
-            "AND batch_id <= ? ORDER BY trade_date DESC LIMIT 120",
+            "AND batch_id <= ? ORDER BY trade_date DESC LIMIT 500",
             (instrument["id"], workspace["as_of"], workspace["batch_ceiling"]),
         ).fetchall()
         has_next = next_date(connection, workspace) is not None
@@ -173,7 +174,8 @@ def detail(workspace_id):
     series = [{key: row[key] for key in ("date", "open", "high", "low", "close", "volume")}
               for row in reversed(bars)]
     equity = cash + sum((quantity * item["close"] + 500) // 1000 for item, quantity in holdings)
-    return render_template("replay.html", workspace=workspace, bars=series, mark=bars[0] if bars else None,
+    return render_template("replay.html", workspace=workspace, bars=calculate(series)[-120:], mark=bars[0] if bars else None,
+                           indicator_metrics=METRICS, indicator_overlays=OVERLAYS,
                            instrument=instrument, instruments=instruments, holdings=holdings,
                            cash=cash, units=units.get(instrument["id"], 0), equity=equity,
                            pending_cash=pending_cash,

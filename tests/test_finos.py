@@ -107,6 +107,7 @@ class FinOSTest(unittest.TestCase):
         self.assertIn(b"2025-01-01", ticket.data)
         self.assertIn(b"Rally", ticket.data)
         self.assertIn(b"<canvas", ticket.data)
+        self.assertIn(b"Indicator values and warm-up", ticket.data)
         self.assertNotIn(b"2025-01-03", ticket.data)
         candle_api = self.client.get("/api/market/AAPL/candles").get_json()
         self.assertEqual(candle_api["mode"], "synthetic")
