@@ -725,3 +725,4 @@ dl.metrics dd { font-size: 1rem; font-weight: 600; letter-spacing: 0; }
 .error-page { display: grid; gap: .75rem; justify-items: start; max-width: 36rem; padding-block: 4rem; }
 .error-code { margin: 0; font: 800 clamp(3.5rem, 12vw, 7rem)/1 var(--display); letter-spacing: -.04em; color: var(--accent); }
 .error-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+.ipo-grid dd { white-space: normal; }
