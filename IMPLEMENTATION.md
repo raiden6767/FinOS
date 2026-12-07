@@ -45,8 +45,9 @@
 - [x] Save, remove and reorder synthetic watchlist instruments per account. Sort the main market list by simulated stage gains or losses. §§5, 6 (market discovery slice)
 - [ ] Add multiple named watchlists, imported catalog favorites, full screeners, simulated depth and trade tape. §§5, 6
 - [x] Submit synthetic stage-quote limit orders with fee-aware cash or settled-share reservations, scoped cancellation, fills at the limit or better, and expiry at session close. AC-07–09 (limit slice)
-- [ ] Amend orders and add stop and conditional order types, depth matching, partial spot fills, and time in force. AC-06–09
-- **P2 verification:** 31 regression tests, including watchlist order and isolation, limit matching, duplicate submissions, reservations, cancellation and expiry. The P2 exit gate remains open.
+- [x] Replace open limits atomically when amending price or quantity. A failed amendment preserves the original reservation, and a successful amendment gets new queue priority. AC-07–09
+- [ ] Add stop and conditional order types, depth matching, partial spot fills, and time in force. AC-06–09
+- **P2 verification:** 32 regression tests, including watchlist order and isolation, limit matching, duplicate submissions, reservations, cancellation, expiry and amendment priority. The P2 exit gate remains open.
 - [ ] Borrow availability, short sale/cover, restricted proceeds and margin response. AC-10
 - [ ] Position P&L, cash and exposure reporting, and concurrency tests. AC-08, AC-16
 

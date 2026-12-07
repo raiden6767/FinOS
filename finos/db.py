@@ -27,6 +27,7 @@ MIGRATIONS = (
     (16, ROOT / "migrations" / "016_replay_checkpoints.sql"),
     (17, ROOT / "migrations" / "017_watchlist.sql"),
     (18, ROOT / "migrations" / "018_spot_limits.sql"),
+    (19, ROOT / "migrations" / "019_spot_amendments.sql"),
 )
 
 

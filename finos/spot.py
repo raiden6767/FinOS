@@ -90,7 +90,7 @@ def crosses(side, quote, limit_price):
     return quote <= limit_price if side == "buy" else quote >= limit_price
 
 
-def submit_limit(connection, account, user_id, key, asset, side, units, price, fee_bps, delayed):
+def submit_limit(connection, account, user_id, key, asset, side, units, price, fee_bps, delayed, *, replaces_id=None):
     quote = asset.price(account["stage"])
     limit_total = total_cents(price, units)
     if limit_total == 0:
@@ -102,13 +102,17 @@ def submit_limit(connection, account, user_id, key, asset, side, units, price, f
     else:
         if account["stage"] == len(asset.moves) - 1:
             raise ValueError("There is no later synthetic stage to test this limit.")
+        if connection.execute(
+            "SELECT COUNT(*) FROM spot_limits WHERE user_id = ? AND status = 'open'", (user_id,),
+        ).fetchone()[0] >= 100:
+            raise ValueError("Cancel an open limit order before adding another.")
         held = held_units(connection, user_id, asset.symbol)
         check_resources(connection, account, user_id, asset.symbol, side, units, reserve, held)
         fill_id = None
     connection.execute(
-        "INSERT INTO spot_limits (user_id, order_key, symbol, side, units, limit_price, fee_bps, reserved_cash, status, fill_id) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        (user_id, key, asset.symbol, side, units, price, fee_bps, reserve, "filled" if fill_id else "open", fill_id),
+        "INSERT INTO spot_limits (user_id, order_key, symbol, side, units, limit_price, fee_bps, reserved_cash, status, fill_id, replaces_id) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (user_id, key, asset.symbol, side, units, price, fee_bps, reserve, "filled" if fill_id else "open", fill_id, replaces_id),
     )
     return fill_id
 

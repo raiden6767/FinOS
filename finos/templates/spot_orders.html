@@ -7,9 +7,16 @@
   <table><thead><tr><th scope="col">Submitted (UTC)</th><th scope="col">Order</th><th scope="col" class="number">Units</th><th scope="col" class="number">Limit</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
   <tbody>{% for order in orders %}
     <tr><td>{{ order.submitted_at }}</td><th scope="row">{{ order.side | capitalize }} {{ order.symbol }}</th>
-      <td class="number">{{ order.units | quantity }}</td><td class="number">{{ order.limit_price | money }}</td><td>{{ order.status | capitalize }}</td>
+      <td class="number">{{ order.units | quantity }}</td><td class="number">{{ order.limit_price | money }}</td><td>{{ 'Replaced by #' ~ order.replacement if order.replacement else order.status | capitalize }}</td>
       <td>{% if order.status == 'open' %}
         <form action="{{ url_for('cancel_spot_order', order_id=order.id) }}" method="post">{{ csrf() }}<button class="secondary" type="submit">Cancel<span class="sr-only"> order {{ order.id }}</span></button></form>
+        <details><summary>Amend order {{ order.id }}</summary>
+          <form class="stack" action="{{ url_for('amend_spot_order', order_id=order.id) }}" method="post">{{ csrf() }}
+            <label>Quantity <input name="units" inputmode="decimal" required maxlength="9" value="{{ order.units | quantity | replace(',', '') }}"></label>
+            <label>Limit price (USD) <input name="limit_price" inputmode="decimal" required maxlength="12" value="{{ '%d.%02d' | format(order.limit_price // 100, order.limit_price % 100) }}"></label>
+            <button class="secondary" type="submit">Replace order</button>
+          </form>
+        </details>
       {% elif order.fill_id %}<a href="{{ url_for('fill_receipt', fill_id=order.fill_id) }}">Receipt<span class="sr-only"> for order {{ order.id }}</span></a>{% endif %}</td></tr>
   {% else %}<tr><td colspan="6">No limit orders submitted yet.</td></tr>{% endfor %}</tbody></table>
 </div>
