@@ -5,6 +5,7 @@ if (chart) {
   const toolbar = chart.querySelector(".chart-toolbar");
   const mode = chart.querySelector("[data-chart-mode]");
   const range = chart.querySelector("[data-chart-range]");
+  const overlay = chart.querySelector("[data-chart-overlay]");
   const readout = chart.querySelector("[data-chart-readout]");
   const data = JSON.parse(canvas.dataset.series);
   const context = canvas.getContext("2d");
@@ -14,6 +15,12 @@ if (chart) {
   let selected = null;
   let plot;
   let bars;
+
+  function overlayFields() {
+    const selection = overlay?.value;
+    if (selection === "bands") return ["band_low", "sma", "band_high"];
+    return selection ? [selection] : [];
+  }
 
   function render() {
     const { width, height } = canvas.getBoundingClientRect();
@@ -28,8 +35,10 @@ if (chart) {
     const theme = getComputedStyle(canvas);
     const color = token => theme.getPropertyValue(token).trim();
     const top = 16, left = 12, bottom = height - 32;
-    const high = Math.max(...bars.map(bar => detailed ? bar.high : bar.close));
-    const low = Math.min(...bars.map(bar => detailed ? bar.low : bar.close));
+    const overlays = overlayFields();
+    const overlayValues = bars.flatMap(bar => overlays.map(key => bar.indicators[key])).filter(value => value !== null);
+    const high = Math.max(...bars.map(bar => detailed ? bar.high : bar.close), ...overlayValues);
+    const low = Math.min(...bars.map(bar => detailed ? bar.low : bar.close), ...overlayValues);
     const padding = Math.max((high - low) * .12, 1);
     context.font = "12px system-ui";
     const labelWidth = Math.max(context.measureText(format(high + padding)).width,
@@ -109,6 +118,21 @@ if (chart) {
       }
     }
 
+    context.strokeStyle = color("--chart-overlay");
+    context.fillStyle = color("--chart-overlay");
+    context.lineWidth = 1.5;
+    overlays.forEach((key, index) => {
+      const points = bars.flatMap((bar, barIndex) => bar.indicators[key] === null
+        ? [] : [[x(barIndex), y(bar.indicators[key])]]);
+      if (!points.length) return;
+      context.beginPath();
+      context.setLineDash(overlays.length === 3 && index !== 1 ? [5, 3] : []);
+      context.moveTo(...points[0]);
+      points.slice(1).forEach(point => context.lineTo(...point));
+      context.stroke();
+      if (points.length === 1) context.fillRect(points[0][0] - 2, points[0][1] - 2, 4, 4);
+      context.setLineDash([]);
+    });
     if (selected !== null) {
       const cursor = x(selected);
       context.beginPath();
@@ -136,6 +160,10 @@ if (chart) {
     const prices = bar.open === undefined
       ? [["Equity", bar.close]]
       : [["Open", bar.open], ["High", bar.high], ["Low", bar.low], ["Close", bar.close]];
+    const labels = { sma: "SMA", ema: "EMA", wma: "WMA", band_low: "Lower band", band_high: "Upper band" };
+    for (const key of overlayFields()) {
+      if (bar.indicators[key] !== null) prices.push([labels[key], bar.indicators[key]]);
+    }
     readout.textContent = [bar.label || bar.date, ...prices.map(([label, value]) => label + " " + format(value)),
       ...(bar.volume === undefined ? [] : ["Volume " + bar.volume.toLocaleString("en-US")])].join(" · ");
     scheduleRender();
@@ -144,6 +172,13 @@ if (chart) {
   if (context && data.length) {
     toolbar.hidden = false;
     mode.addEventListener("change", scheduleRender);
+    overlay?.addEventListener("change", () => {
+      if (selected !== null) {
+        const index = selected;
+        selected = null;
+        inspect(index);
+      } else scheduleRender();
+    });
     range.addEventListener("change", () => {
       selected = null;
       readout.textContent = "";

@@ -7,6 +7,10 @@
     <label>Range <select data-chart-range>
       <option value="0">{{ 'All snapshots' if equity_chart else 'All bars' }}</option><option value="20">Last 20</option><option value="10">Last 10</option>
     </select></label>
+    {% if indicator_overlays %}<label>Overlay <select data-chart-overlay>
+      <option value="">None</option>
+      {% for value, label in indicator_overlays.items() %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+    </select></label>{% endif %}
   </div>
   <canvas class="market-chart" data-series="{{ bars | tojson | forceescape }}" role="img"
           tabindex="0" aria-label="{{ chart_label }}" aria-describedby="chart-instructions"></canvas>
@@ -23,3 +27,26 @@
     {% endfor %}</tbody></table>
   </div>
 </details>{% endif %}
+{% if indicator_metrics %}
+<details class="chart-data">
+  <summary>Indicator values and warm-up</summary>
+  <p class="chart-note">A dash means the indicator needs more visible history or volume data.</p>
+  <div class="table-wrap" role="region" aria-label="Chart indicators" tabindex="0">
+    <table>
+      <thead><tr><th scope="col">Date</th>
+        {% for label in ('SMA (10)', 'EMA (10)', 'WMA (10)', 'Lower band', 'Upper band') %}<th scope="col" class="number">{{ label }}</th>{% endfor %}
+        {% for label, unit in indicator_metrics.values() %}<th scope="col" class="number">{{ label }}</th>{% endfor %}
+      </tr></thead>
+      <tbody>{% for bar in bars | reverse %}<tr><th scope="row">{{ bar.date }}</th>
+        {% for key in ('sma', 'ema', 'wma', 'band_low', 'band_high') %}
+          {% set value = bar.indicators[key] %}<td class="number">{{ (value | round | int) | money if value is not none else '—' }}</td>
+        {% endfor %}
+        {% for key, (label, unit) in indicator_metrics.items() %}
+          {% set value = bar.indicators[key] %}
+          <td class="number">{% if value is none %}—{% elif unit == 'price' %}{{ (value | round | int) | money }}{% elif unit == 'volume' %}{{ '{:,}'.format(value) }}{% else %}{{ '%.2f' | format(value) }}{{ '%' if unit == 'percent' }}{% endif %}</td>
+        {% endfor %}
+      </tr>{% endfor %}</tbody>
+    </table>
+  </div>
+</details>
+{% endif %}

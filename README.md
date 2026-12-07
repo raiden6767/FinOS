@@ -84,6 +84,12 @@ A **stop-market** order can fill at a different price when a later synthetic sta
 
 Choose **Trade with synthetic market depth** from an instrument’s ticket for the three-level order book. Quotes start one spread increment from the stage mark and widen by that increment at deeper levels. The increment is 0.25% of the mark rounded up to a cent, with a one-cent minimum. Liquidity is finite and tracked per account, instrument, side, and stage. Orders take the best price first, charge fees per fill, and can move across levels. **IOC** fills the available portion and cancels the remainder. **FOK** prechecks both liquidity and buying power or sellable units, then fills the whole quantity or consumes nothing. The original stage-quote order ticket remains separate from depth orders.
 
+## Chart indicators
+
+Trade and replay charts offer optional SMA, EMA, WMA and Bollinger overlays. Expand **Indicator values and warm-up** for the recorded-date values, including RSI, ATR, MACD, ROC, stochastic, OBV and MFI. Values use only bars already visible at the workspace clock. Replay seeds indicators with up to 500 visible bars and renders the most recent 120. Synthetic bars have no sourced volume, so the volume-dependent values are blank.
+
+The indicators use closes unless stated otherwise. SMA and WMA use 10 bars, with WMA weights rising from 1 to 10. EMA seeds from a 10-bar mean and smooths with 2/11. Bollinger Bands use that 10-bar SMA plus and minus twice the population standard deviation. RSI uses 14 changes with Wilder smoothing, and ATR uses a 14-bar Wilder-smoothed true range. MACD is EMA(12) minus EMA(26), with a 9-bar EMA signal and their difference as the histogram. ROC compares with the close 10 bars earlier. Stochastic %K locates the close within the 14-bar high-low range. OBV adds or subtracts volume according to the close’s direction. MFI compares the positive and negative typical-price volume flows over 14 changes. Price indicators display in USD, OBV in volume units and ROC in percent. Warm-up and missing volume appear as dashes. RSI and MFI show 50 when both directions are zero.
+
 ## Tests
 
 Run with the virtual environment’s Python:

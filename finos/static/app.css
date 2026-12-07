@@ -23,6 +23,7 @@
   --error-ink: #ffcbd3;
   --sell-ink: #ffcbd3;
   --chart-fill: #69e8bf78;
+  --chart-overlay: #ffc578;
   --ambient-inlet: #46dfba27;
   --ambient-outlet: #6885f52d;
 }
@@ -43,6 +44,7 @@
   --error-ink: #8b2340;
   --sell-ink: #8b2340;
   --chart-fill: #086d5455;
+  --chart-overlay: #905800;
   --ambient-inlet: #46dfba35;
   --ambient-outlet: #7895ed2c;
 }
