@@ -1,7 +1,6 @@
 {% extends 'base.html' %}
 {% block content %}
 <section class="hero">
-  <div class="hero-aurora" data-island="aurora" aria-hidden="true"></div>
   <div class="hero-copy">
     <h1 data-island="blur-text" data-props='{"lines": [{"text": "Trade the"}, {"text": "market.", "color": "#f4b640"}, {"text": "Risk nothing.", "color": "#8d9bb0"}]}'><span>Trade the</span> <span>market.</span> <span>Risk</span> <span>nothing.</span></h1>
     <p>A full paper-trading desk with $10,000 in virtual capital. Interactive charts, limit and stop orders, market depth, historical replay and strategy backtests.</p>
@@ -63,5 +62,12 @@
     </svg>
     <p class="tile-copy">Backtest a moving-average crossover against buy and hold, then stress-test it with Monte Carlo.</p>
   </article>
+</section>
+<section class="statement">
+  <div data-island="scroll-reveal" data-props='{"text": "Every order, fill and fee is modeled. Limits reserve cash, stops wait for the market, and nothing is guessed."}'>Every order, fill and fee is modeled. Limits reserve cash, stops wait for the market, and nothing is guessed.</div>
+</section>
+<section class="final-cta terminal">
+  <h2>Start with $10,000. Trade like it counts.</h2>
+  <span class="cta-slot" data-island="cta" data-props='{"href": "{{ url_for('register') }}", "label": "Open practice account"}'><a class="button shimmer" href="{{ url_for('register') }}">Open practice account</a></span>
 </section>
 {% endblock %}
