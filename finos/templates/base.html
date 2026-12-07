@@ -73,6 +73,17 @@
       {% endif %}
     </div>
   </header>
+  {% if help_page %}
+  <button class="help-open" type="button" popovertarget="help-panel" aria-label="Help for this page"><span aria-hidden="true">?</span><span class="help-text">Help</span></button>
+  <aside id="help-panel" class="help-panel" popover aria-label="Help for {{ help_page[0] }}">
+    <header><h2>{{ help_page[0] }}</h2><button type="button" class="secondary" popovertarget="help-panel" popovertargetaction="hide">Close</button></header>
+    <p>{{ help_page[1] }}</p>
+    <h3>Step by step</h3><ol>{% for step in help_page[2] %}<li>{{ step }}</li>{% endfor %}</ol>
+    <h3>What the terms mean</h3><dl>{% for term, meaning in help_page[3] %}<dt>{{ term }}</dt><dd>{{ meaning }}</dd>{% endfor %}</dl>
+    <h3>The basics</h3><dl>{% for term, meaning in help_basics %}<dt>{{ term }}</dt><dd>{{ meaning }}</dd>{% endfor %}</dl>
+    {% if g.user %}<p><a href="{{ url_for('learn.index') }}">Open the Learn lessons</a></p>{% endif %}
+  </aside>
+  {% endif %}
   <main class="shell" id="content">
     <div class="tape" role="group" aria-label="Simulated market tape">
       <div class="tape-track">

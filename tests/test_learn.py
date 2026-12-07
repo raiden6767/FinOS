@@ -32,3 +32,20 @@ class LearnTest(unittest.TestCase):
         with self.app.app_context():
             row = get_db().execute("SELECT best, attempts FROM lesson_progress").fetchone()
         self.assertEqual(tuple(row), (3, 3))
+
+
+class HelpTest(unittest.TestCase):
+    setUp, hidden, post, register = (base.FinOSTest.__dict__[n] for n in ("setUp", "hidden", "post", "register"))
+
+    def test_every_mapped_page_has_help_content(self):
+        from finos.help import HELP, PAGE
+        for key in PAGE.values():
+            title, purpose, steps, terms = HELP[key]
+            self.assertTrue(purpose and steps and terms, key)
+
+    def test_help_panel_on_pages(self):
+        self.assertIn(b'id="help-panel"', self.client.get("/login").data)
+        self.register("hp1")
+        for path in ("/markets", "/markets/AAPL", "/portfolio", "/options", "/shorts", "/funding", "/learn/", "/learn/orders", "/replay", "/labs/"):
+            page = self.client.get(path).data
+            self.assertIn(b"Step by step", page, path)

@@ -29,6 +29,7 @@ from .derivs import derivs, extra_equity, risk_summary, settle_derivatives
 from .insights import insights
 from .pro import check_alerts, pro
 from .ipo import allocate_ipos, ipo
+from .help import BASICS, for_endpoint
 from .journal import journal
 from .learn import learn
 from .labs import labs
@@ -126,6 +127,10 @@ def create_app(config=None):
         if request.endpoint != "static":
             response.headers["Cache-Control"] = "no-store"
         return response
+
+    @app.context_processor
+    def page_help():
+        return {"help_page": for_endpoint(request.endpoint), "help_basics": BASICS}
 
     @app.context_processor
     def market_chrome():
