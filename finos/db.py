@@ -38,6 +38,7 @@ MIGRATIONS = (
     (26, ROOT / "migrations" / "026_sign_in_throttle.sql"),
     (27, ROOT / "migrations" / "027_admin_audit.sql"),
     (28, ROOT / "migrations" / "028_history_archive.sql"),
+    (29, ROOT / "migrations" / "029_dividend_archive.sql"),
 )
 
 

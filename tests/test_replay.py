@@ -363,6 +363,9 @@ class ReplayTest(unittest.TestCase):
                 "SELECT workspace_id, units, amount FROM replay_dividend_payments ORDER BY workspace_id",
             ).fetchall()
         self.assertEqual([tuple(row) for row in payments], [(2, 3000, 600), (3, 3000, 600)])
+        self.assertEqual(self.app.test_cli_runner().invoke(args=["set-admin", "replay_student"]).exit_code, 0)
+        refused = self.post(self.client, "/admin/dividends/1/rollback", confirm="rollback")
+        self.assertEqual(refused.status_code, 409)
         source_cash = self.report_rows("/reports" + workspace + "/cash-ledger.csv")
         self.assertEqual([int(row["wallet_cents"]) for row in source_cash if row["kind"] == "dividend"], [600])
         self.assertTrue(all(int(row["wallet_cents"]) + int(row["clearing_cents"]) == 0 for row in source_cash))

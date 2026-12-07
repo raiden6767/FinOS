@@ -300,3 +300,9 @@ the audit log and archived source metadata retain the original batch
 identity. Saved backtest reports remain readable, and reimporting a
 removed file creates a new batch ID. This workflow applies to daily
 price imports.
+
+In **Admin → Dividend batches**, review and roll back an unused cash
+dividend import. FinOS preserves the batch’s source metadata and audit
+record, and blocks rollback when a replay workspace can read its events
+or a payment references them. Reimporting a rolled-back dataset assigns
+new event IDs beyond earlier workspace cutoffs.

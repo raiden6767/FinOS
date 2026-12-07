@@ -55,6 +55,17 @@
   {% endif %}
 </section>
 <section class="panel">
+  <h2>Dividend batches</h2>
+  {% if dividend_batches %}
+  <ul>{% for batch in dividend_batches %}
+    <li>Batch {{ batch.id }} · {{ batch.row_count }} events · retrieved {{ batch.retrieved_on }}
+      {% if batch.archived_at %}· Rolled back {{ batch.archived_at }} UTC
+      {% else %}<a href="{{ url_for('admin.rollback_dividends', batch_id=batch.id) }}">Review rollback</a>{% endif %}
+    </li>
+  {% endfor %}</ul>
+  {% else %}<p>No dividend batches.</p>{% endif %}
+</section>
+<section class="panel">
   <h2>Recent administrative activity</h2>
   {% if events %}
   <div class="table-wrap" role="region" aria-label="Recent administrative activity" tabindex="0">
