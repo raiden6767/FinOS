@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% block title %}{{ lesson.title }} · FinOS{% endblock %}
+{% block content %}
+<a class="back" href="{{ url_for('learn') }}">← All lessons</a>
+<h1>{{ lesson.title }}</h1>
+<div class="split lesson">
+  <section class="panel">
+    <h2>Try it in FinOS</h2>
+    <p>{{ lesson.concept }}</p>
+    <p>{{ lesson.task }}</p>
+    {% if lesson.destination == 'portfolio' %}<a class="button" href="{{ url_for('portfolio') }}">Open portfolio</a>
+    {% else %}<a class="button" href="{{ url_for('markets') }}">Open markets</a>{% endif %}
+  </section>
+  <section class="panel">
+    <h2>Check your understanding</h2>
+    {% if complete %}<p class="notice success">Lesson completed</p>{% endif %}
+    <form method="post" class="stack">
+      {{ csrf() }}
+      <fieldset>
+        <legend>{{ lesson.question }}</legend>
+        {% for choice in lesson.choices %}
+        <label class="choice"><input type="radio" name="answer" value="{{ loop.index0 }}" required> {{ choice }}</label>
+        {% endfor %}
+      </fieldset>
+      <button type="submit">Check answer</button>
+    </form>
+  </section>
+</div>
+{% endblock %}
