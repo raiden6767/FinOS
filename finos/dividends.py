@@ -15,7 +15,7 @@ from .history import cents
 HEADER = ["symbol", "venue", "asset_class", "record_date", "pay_date", "dividend"]
 
 
-def load_dividends(connection, data, source_url, retrieved_on, permission_note, dry_run):
+def load_dividends(connection, data, source_url, retrieved_on, permission_note, dry_run, audit=None):
     validate_source(source_url, retrieved_on, permission_note)
     cutoff = date.fromisoformat(retrieved_on)
     if len(data) > MAX_BYTES:
@@ -63,7 +63,10 @@ def load_dividends(connection, data, source_url, retrieved_on, permission_note, 
             "source_url, permission_note, retrieved_on, sha256) VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
             "ON CONFLICT (instrument_id, record_date, pay_date) DO NOTHING", rows,
         )
-        return f"Imported {connection.total_changes - before} new dividends."
+        added = connection.total_changes - before
+        if audit and added:
+            audit(None, added)
+        return f"Imported {added} new dividends."
 
 
 def post_due_dividends(connection, workspace, visible_date):

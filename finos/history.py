@@ -64,7 +64,7 @@ def parse_history(connection, data, cutoff):
     return bars
 
 
-def import_history(connection, data, source_url, retrieved_on, permission_note, dry_run):
+def import_history(connection, data, source_url, retrieved_on, permission_note, dry_run, audit=None):
     validate_source(source_url, retrieved_on, permission_note)
     checksum = hashlib.sha256(data).hexdigest()
     with connection:
@@ -90,6 +90,8 @@ def import_history(connection, data, source_url, retrieved_on, permission_note, 
             "INSERT INTO historical_daily_bars VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             [(*bar, batch_id) for bar in bars],
         )
+        if audit:
+            audit(batch_id, len(bars))
     return f"Imported {len(bars)} historical bars in batch {batch_id}."
 
 

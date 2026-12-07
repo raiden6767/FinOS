@@ -63,7 +63,7 @@ def validate_source(url, retrieved_on, permission_note):
         raise ValueError("Use a retrieval date in YYYY-MM-DD format that is not in the future.")
 
 
-def import_rows(connection, rows, source_url, retrieved_on, permission_note, checksum):
+def import_rows(connection, rows, source_url, retrieved_on, permission_note, checksum, audit=None):
     with connection:
         connection.execute("BEGIN IMMEDIATE")
         existing = connection.execute(
@@ -82,6 +82,8 @@ def import_rows(connection, rows, source_url, retrieved_on, permission_note, che
             "SET name = excluded.name, currency = excluded.currency, batch_id = excluded.batch_id",
             [(*row, batch_id) for row in rows],
         )
+        if audit:
+            audit(batch_id, len(rows))
         return batch_id, True
 
 
