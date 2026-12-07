@@ -15,7 +15,10 @@
 <a class="secondary" href="{{ url_for('labs.index') }}">Back to Strategy Lab</a>
 <section class="panel">
   <h2>{{ saved.symbol }} · {{ saved.venue }}</h2>
-  <p>{{ saved.start_date }} to {{ saved.end_date }} · {{ report.count }} bars{% if report.grid %} · Long-only grid{% elif report.dca %} · Dollar-cost averaging{% elif not report.rules %} · SMA {{ saved.fast }} / {{ saved.slow }}{% endif %}</p>
+  <p>{{ saved.start_date }} to {{ saved.end_date }} · {{ report.count }} bars{% if report.rebalance %} · Portfolio rebalancing{% elif report.grid %} · Long-only grid{% elif report.dca %} · Dollar-cost averaging{% elif not report.rules %} · SMA {{ saved.fast }} / {{ saved.slow }}{% endif %}</p>
+  {% if report.rebalance %}
+  <p>Target weights {{ report.rebalance.instruments[0] }} {{ report.rebalance.weights[0] }}% and {{ report.rebalance.instruments[1] }} {{ report.rebalance.weights[1] }}%. Rebalances run every {{ report.rebalance.cadence }} shared recorded session(s).</p>
+  {% endif %}
   {% if report.grid %}
   <p>Budget {{ report.grid.budget | money }} per interval. Levels {% for level in report.grid.levels %}{{ level | money }}{% if not loop.last %}, {% endif %}{% endfor %}.</p>
   {% endif %}
@@ -67,24 +70,27 @@
     {% for name, value in [('Profit factor', result.profit_factor), ('Sharpe ratio', result.sharpe), ('Sortino ratio', result.sortino)] %}
       <dt>{{ name }}</dt><dd>{{ '%.2f' | format(value) if value is not none else 'Unavailable' }}</dd>
     {% endfor %}
-    {% if report.grid %}
-  <p>Budget {{ report.grid.budget | money }} per interval. Levels {% for level in report.grid.levels %}{{ level | money }}{% if not loop.last %}, {% endif %}{% endfor %}.</p>
-  {% endif %}
-  {% if report.dca %}<dt>Scheduled purchases</dt><dd>{{ result.scheduled }}</dd>{% endif %}
+    {% if report.dca %}<dt>Scheduled purchases</dt><dd>{{ result.scheduled }}</dd>{% endif %}
+    {% if report.rebalance %}
+      <dt>Ending cash</dt><dd>{{ result.ending_cash | money }}</dd>
+      {% for name in report.rebalance.instruments %}
+      <dt>{{ name }} ending shares</dt><dd>{{ result.ending_quantities[loop.index0] }}</dd>
+      {% endfor %}
+    {% endif %}
     <dt>Fills</dt><dd>{{ result.trades | length }}</dd>
     <dt>Execution costs</dt><dd>{{ result.costs | money }}</dd>
   </dl>
   {% if result.trades %}
     <details><summary>Model fills</summary>
       <div class="table-wrap" role="region" aria-label="{{ label }} model fills" tabindex="0">
-        <table><thead><tr>{% for heading in ('Signal date', 'Fill date', 'Side', 'Shares', 'Fill price', 'Fee') + (('Grid level',) if report.grid else ()) %}<th scope="col">{{ heading }}</th>{% endfor %}</tr></thead>
-        <tbody>{% for trade in result.trades %}<tr><td>{{ trade.signal }}</td><td>{{ trade.date }}</td><td>{{ trade.side }}</td><td>{{ trade.quantity }}</td><td>{{ trade.price | money }}</td><td>{{ trade.fee | money }}</td>{% if report.grid %}<td>{{ trade.level | money }}</td>{% endif %}</tr>{% endfor %}</tbody></table>
+        <table><thead><tr>{% for heading in ('Signal date', 'Fill date', 'Side', 'Shares', 'Fill price', 'Fee') + (('Grid level',) if report.grid else ()) + (('Instrument',) if report.rebalance else ()) %}<th scope="col">{{ heading }}</th>{% endfor %}</tr></thead>
+        <tbody>{% for trade in result.trades %}<tr><td>{{ trade.signal }}</td><td>{{ trade.date }}</td><td>{{ trade.side }}</td><td>{{ trade.quantity }}</td><td>{{ trade.price | money }}</td><td>{{ trade.fee | money }}</td>{% if report.grid %}<td>{{ trade.level | money }}</td>{% endif %}{% if report.rebalance %}<td>{{ trade.instrument }}</td>{% endif %}</tr>{% endfor %}</tbody></table>
       </div>
     </details>
   {% else %}<p>No trades filled in this period.</p>{% endif %}
 </section>
 {% endfor %}
-<p>Risk ratios assume zero risk-free return and {{ report.periods_per_year }} observations per year. Winning exits and profit factor use realized sell fills. The benchmark holds whole shares and cash without trading costs. Open positions are valued at the final close.</p>
+<p>Risk ratios assume zero risk-free return and {{ report.periods_per_year }} observations per year. Winning exits and profit factor use realized sell fills. The benchmark holds whole shares and cash without trading costs{% if report.rebalance %}, using the entered target mix at the first shared open{% endif %}. Open positions are valued at the final close.</p>
 {% else %}
 <section class="panel">
   <h2>Run a historical backtest</h2>
@@ -160,6 +166,24 @@
     <label>Grid intervals <input type="number" name="rungs" value="5" min="2" max="20" step="1" required></label>
     <label>Budget per interval (USD) <input type="number" name="budget" value="1000" min="1" max="100000" step="0.01" required></label>
     <button type="submit">Run grid backtest</button>
+  </form>
+</section>
+{% endif %}
+{% if instruments | length >= 2 %}
+<section class="panel">
+  <h2>Backtest portfolio rebalancing</h2>
+  <p>Choose two instruments and a target weight for the first. The remaining weight goes to the second instrument. The model sizes both positions at recorded closes and attempts orders at the next shared open.</p>
+  <form method="post" action="{{ url_for('labs.create') }}">
+    {{ csrf() }}
+    <input type="hidden" name="strategy" value="rebalance">
+    {{ data_range(instruments) }}
+    <label>Second instrument <select name="second_instrument" required>
+      <option value="">Choose an instrument</option>
+      {% for instrument in instruments %}<option value="{{ instrument.id }}">{{ instrument.symbol }} · {{ instrument.venue }}</option>{% endfor %}
+    </select></label>
+    <label>First instrument target (%) <input type="number" name="weight" value="50" min="1" max="99" step="1" required></label>
+    <label>Interval in shared sessions <input type="number" name="cadence" value="5" min="1" max="120" step="1" required></label>
+    <button type="submit">Run rebalancing backtest</button>
   </form>
 </section>
 {% endif %}

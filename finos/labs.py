@@ -10,6 +10,7 @@ from .calculators import CALCULATORS, Field
 from .db import get_db
 from .grid import run_grid
 from .monte_carlo import DEFAULTS, FIELDS, simulate
+from .rebalance import run_rebalance
 from .strategy_rules import INDICATORS, OPERATORS, Rules
 
 labs = Blueprint("labs", __name__, url_prefix="/labs")
@@ -37,6 +38,20 @@ def index():
                            indicators=INDICATORS, operators=OPERATORS)
 
 
+def history_for(connection, instrument_id, start, end):
+    instrument = connection.execute(
+        "SELECT asset_class, symbol, venue FROM instruments WHERE id = ? AND currency = 'USD'", (instrument_id,),
+    ).fetchone()
+    if instrument is None:
+        abort(404)
+    bars = connection.execute(
+        "SELECT trade_date, open_cents, close_cents, volume, batch_id FROM historical_daily_bars "
+        "WHERE instrument_id = ? AND trade_date BETWEEN ? AND ? ORDER BY trade_date LIMIT ?",
+        (instrument_id, start, end, MAX_BARS + 1),
+    ).fetchall()
+    return instrument, bars
+
+
 @labs.post("/backtests")
 def create():
     try:
@@ -50,16 +65,7 @@ def create():
     except ValueError:
         abort(400, "Choose an instrument, chronological date range, and integer windows.")
     connection = get_db()
-    instrument = connection.execute(
-        "SELECT asset_class FROM instruments WHERE id = ? AND currency = 'USD'", (instrument_id,),
-    ).fetchone()
-    if instrument is None:
-        abort(404)
-    bars = connection.execute(
-        "SELECT trade_date, open_cents, close_cents, volume, batch_id FROM historical_daily_bars "
-        "WHERE instrument_id = ? AND trade_date BETWEEN ? AND ? ORDER BY trade_date LIMIT ?",
-        (instrument_id, start, end, MAX_BARS + 1),
-    ).fetchall()
+    instrument, bars = history_for(connection, instrument_id, start, end)
     try:
         periods = 365 if instrument["asset_class"] == "crypto" else 252
         mode = request.form.get("strategy", "sma")
@@ -83,6 +89,16 @@ def create():
             rungs = Field("rungs", "Grid intervals", "2", "20", True).parse(request.form.get("rungs", ""))
             lower, upper, budget = prices
             result = run_grid(bars, lower, upper, rungs, budget, periods)
+        elif mode == "rebalance":
+            second_id = int(request.form.get("second_instrument", ""))
+            if not 0 < second_id <= 2**63 - 1 or second_id == instrument_id:
+                raise ValueError("Choose two distinct instruments.")
+            second, second_bars = history_for(connection, second_id, start, end)
+            names = [f"{item['symbol']} · {item['venue']}" for item in (instrument, second)]
+            weight = Field("weight", "First instrument weight", "1", "99", True).parse(request.form.get("weight", ""))
+            cadence = Field("cadence", "Interval", "1", "120", True).parse(request.form.get("cadence", ""))
+            periods = 365 if periods == 365 and second["asset_class"] == "crypto" else 252
+            result = run_rebalance(bars, second_bars, names, weight, cadence, periods)
         elif mode == "sma":
             search = request.form.get("search", "")
             if search not in ("", "nearby"):
