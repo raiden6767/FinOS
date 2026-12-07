@@ -623,8 +623,10 @@ def create_app(config=None):
         equity = wallet["cash"] + holdings_total + extra_equity(db(), user_id, wallet["stage"])
         basis = STARTING_CASH + net_funding(db(), user_id)
         largest_holding = max(holdings, key=lambda holding: holding[2], default=None)
+        from .derivs import open_positions  # noqa: PLC0415
         return render_template(
             "portfolio.html", wallet=wallet, holdings=holdings, holdings_total=holdings_total,
+            derivative_rows=open_positions(db(), user_id, wallet["stage"]),
             equity=equity, change=equity - basis, trades=trades, stages=MARKET_STAGES,
             realized=realized, unrealized=unrealized,
             unsettled_cash=unsettled_cash, held_cash=held_cash,

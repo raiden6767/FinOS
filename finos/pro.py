@@ -115,7 +115,7 @@ def analytics():
         "WHERE t.user_id = ? GROUP BY t.id", (user_id,)).fetchall()
     wins = [r for r in sells if r["pnl"] > 0]
     statement = connection.execute(
-        "SELECT j.created_at, j.kind, t.symbol, t.side, e.amount FROM cash_journals j "
+        "SELECT j.created_at, j.kind, j.memo, t.symbol, t.side, e.amount FROM cash_journals j "
         "JOIN cash_entries e ON e.journal_id = j.id AND e.account = 'wallet' LEFT JOIN trades t ON t.id = j.trade_id "
         "WHERE j.user_id = ? AND j.posted = 1 ORDER BY j.id DESC LIMIT 25", (user_id,)).fetchall()
     equity = values[-1] if values else START

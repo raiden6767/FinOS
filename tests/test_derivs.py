@@ -111,6 +111,18 @@ class DerivsTest(unittest.TestCase):
         self.assertGreater(self.q("SELECT cash FROM users")[0][0], before)
         self.clean()
 
+    def test_portfolio_and_statement_show_shorts_and_options(self):
+        self.register("dv9")
+        self.post("/shorts", action="short", symbol="TSLA", units="2")
+        self.post("/options/trade", underlying="AAPL", kind="call", strike="19000", expiry="1", contracts="1", action="buy")
+        page = self.client.get("/portfolio").data
+        self.assertIn(b"Shorts and options", page)
+        self.assertIn(b"TSLA", page)
+        self.assertIn(b"Long call", page)
+        statement = self.client.get("/analytics").data
+        self.assertNotIn(b"None None", statement)
+        self.assertIn(b"Short TSLA", statement)
+
     def test_short_margin_and_cover(self):
         self.register("dv4")
         self.post("/shorts", action="short", symbol="BTC", units="0.05")

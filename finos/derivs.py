@@ -101,6 +101,29 @@ def extra_equity(connection, user_id, stage):
         return 0
 
 
+def open_positions(connection, user_id, stage):
+    """Every open short, option, spread and written option as display rows: (type, name, qty, value, link endpoint)."""
+    rows = []
+    for r in connection.execute("SELECT * FROM short_positions WHERE user_id = ? ORDER BY id", (user_id,)):
+        price = ASSETS[r["symbol"]].price(stage)
+        rows.append(("Short", r["symbol"], r["units"], -total_cents(price, r["units"]), "derivs.shorts",
+                     total_cents(r["entry_price"], r["units"]) - total_cents(price, r["units"])))
+    for r in connection.execute("SELECT * FROM option_positions WHERE user_id = ? ORDER BY id", (user_id,)):
+        bid = quote(ASSETS[r["underlying"]], r["kind"], r["strike"], r["expiry_stage"], stage)[0]
+        rows.append(("Long " + r["kind"], f"{r['underlying']} {r['strike'] / 100:,.2f} · {MARKET_STAGES[r['expiry_stage']]}", r["contracts"] * 1000,
+                     bid * MULTIPLIER * r["contracts"], "derivs.options", None))
+    for r in connection.execute("SELECT * FROM option_spreads WHERE user_id = ? ORDER BY id", (user_id,)):
+        bid, ask = spread_edges(ASSETS[r["underlying"]], r, stage)
+        rows.append((("Credit " if r["credit"] else "Debit ") + r["kind"] + " spread",
+                     f"{r['underlying']} {r['low_strike'] / 100:,.2f}/{r['high_strike'] / 100:,.2f} · {MARKET_STAGES[r['expiry_stage']]}",
+                     r["contracts"] * 1000, (-ask if r["credit"] else bid) * MULTIPLIER * r["contracts"], "derivs.options", None))
+    for r in connection.execute("SELECT * FROM option_writes WHERE user_id = ? ORDER BY id", (user_id,)):
+        ask = quote(ASSETS[r["underlying"]], r["kind"], r["strike"], r["expiry_stage"], stage)[1]
+        rows.append(("Written " + r["kind"], f"{r['underlying']} {r['strike'] / 100:,.2f} · {MARKET_STAGES[r['expiry_stage']]}", r["contracts"] * 1000,
+                     -ask * MULTIPLIER * r["contracts"], "derivs.options", None))
+    return rows
+
+
 def short_collateral(connection, user_id):
     shorts = connection.execute("SELECT COALESCE(SUM(collateral), 0) FROM short_positions WHERE user_id = ?",
                                 (user_id,)).fetchone()[0]

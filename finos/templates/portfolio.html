@@ -81,6 +81,18 @@
   </div>
   {% else %}<p class="panel">Your holdings will appear here after you buy an instrument.</p>{% endif %}
 </section>
+{% if derivative_rows %}
+<section class="portfolio-section">
+  <h2>Shorts and options</h2>
+  <div class="panel table-wrap" tabindex="0" role="region" aria-label="Shorts and options">
+    <table><thead><tr><th scope="col">Position</th><th scope="col">Instrument</th><th scope="col" class="number">Quantity</th><th scope="col" class="number">Value</th><th scope="col" class="number">P&amp;L</th></tr></thead>
+    <tbody>{% for kind, name, qty, value, endpoint, pnl in derivative_rows %}
+      <tr><th scope="row"><a href="{{ url_for(endpoint) }}">{{ kind }}</a></th><td>{{ name }}</td><td class="number">{{ qty | quantity }}</td><td class="number {{ 'loss' if value < 0 else '' }}">{{ value | money }}</td><td class="number {{ 'gain' if pnl and pnl > 0 else 'loss' if pnl and pnl < 0 else '' }}">{{ (('+' if pnl > 0 else '') ~ (pnl | money)) if pnl is not none else '—' }}</td></tr>
+    {% endfor %}</tbody></table>
+  </div>
+  <p class="muted">Short and written positions show their buy-back cost as a negative value. It is already included in your portfolio value.</p>
+</section>
+{% endif %}
 <section class="portfolio-section">
   <h2>Recent trades</h2>
   {% if trades %}
