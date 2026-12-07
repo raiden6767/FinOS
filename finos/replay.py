@@ -7,6 +7,7 @@ from datetime import date
 from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, url_for
 
 from .db import get_db
+from .dividends import post_due_dividends
 from .fees import affordable_shares, execution_fee
 from .inventory import allocate_replay_sale
 from .ledger import post_replay_cash, replay_journal_cash
@@ -99,8 +100,9 @@ def index():
                 abort(400, "There is no imported session on or after the selected start date.")
             first = min(coverage, key=lambda row: (row["first"], row["instrument_id"]))
             workspace_id = connection.execute(
-                "INSERT INTO replay_workspaces (user_id, instrument_id, as_of, start_on, batch_ceiling, starting_cash) "
-                "VALUES (?, ?, ?, ?, ?, ?)", (g.user["id"], first["instrument_id"], first["first"], first["first"],
+                "INSERT INTO replay_workspaces (user_id, instrument_id, as_of, start_on, batch_ceiling, starting_cash, dividend_ceiling) "
+                "VALUES (?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(id), 0) FROM replay_dividend_events))",
+                (g.user["id"], first["instrument_id"], first["first"], first["first"],
                                           max(row["ceiling"] for row in coverage), STARTING_CASH),
             ).lastrowid
             connection.executemany("INSERT INTO replay_instruments VALUES (?, ?)",
@@ -149,6 +151,16 @@ def detail(workspace_id):
             "SELECT COALESCE(SUM(m.proceeds - m.cost), 0) FROM replay_lot_matches m "
             "JOIN replay_orders o ON o.id = m.sell_id WHERE o.workspace_id = ?", (workspace_id,),
         ).fetchone()[0]
+        dividend_income = connection.execute(
+            "SELECT COALESCE(SUM(amount), 0) FROM replay_dividend_payments WHERE workspace_id = ?",
+            (workspace_id,),
+        ).fetchone()[0]
+        dividends = connection.execute(
+            "SELECT i.symbol, d.record_date, d.pay_date, d.source_url, p.credited_on, p.units, p.amount "
+            "FROM replay_dividend_payments p JOIN replay_dividend_events d ON d.id = p.event_id "
+            "JOIN instruments i ON i.id = d.instrument_id WHERE p.workspace_id = ? ORDER BY p.credited_on DESC, p.id DESC LIMIT 25",
+            (workspace_id,),
+        ).fetchall()
     series = [{key: row[key] for key in ("date", "open", "high", "low", "close", "volume")}
               for row in reversed(bars)]
     equity = cash + sum((quantity * item["close"] + 500) // 1000 for item, quantity in holdings)
@@ -156,7 +168,8 @@ def detail(workspace_id):
                            instrument=instrument, instruments=instruments, holdings=holdings,
                            cash=cash, units=units.get(instrument["id"], 0), equity=equity,
                            pending_cash=pending_cash,
-                           realized=realized, unrealized=equity - workspace["starting_cash"] - realized,
+                           realized=realized, unrealized=equity - workspace["starting_cash"] - realized - dividend_income,
+                           dividend_income=dividend_income, dividends=dividends,
                            orders=orders, pending=orders and orders[0]["status"] == "open",
                            has_next=has_next, can_order=bool(bars) and instrument_has_next,
                            order_key=secrets.token_hex(16),
@@ -231,6 +244,7 @@ def step(workspace_id):
             ).fetchone()
             if bar:
                 resolve_order(connection, workspace, order, instrument, bar)
+        post_due_dividends(connection, workspace, new_date)
         connection.execute("UPDATE replay_workspaces SET as_of = ? WHERE id = ?", (new_date, workspace_id))
     return redirect(destination, code=303)
 
@@ -272,10 +286,10 @@ def resolve_order(connection, workspace, order, instrument, bar):
 
 def copy_workspace_shell(connection, workspace, as_of):
     copied_id = connection.execute(
-        "INSERT INTO replay_workspaces (user_id, instrument_id, as_of, start_on, batch_ceiling, starting_cash) "
-        "VALUES (?, ?, ?, ?, ?, ?)",
+        "INSERT INTO replay_workspaces (user_id, instrument_id, as_of, start_on, batch_ceiling, starting_cash, dividend_ceiling) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?)",
         (workspace["user_id"], workspace["instrument_id"], as_of, workspace["start_on"],
-         workspace["batch_ceiling"], workspace["starting_cash"]),
+         workspace["batch_ceiling"], workspace["starting_cash"], workspace["dividend_ceiling"]),
     ).lastrowid
     connection.execute(
         "INSERT INTO replay_instruments (workspace_id, instrument_id) "
@@ -321,6 +335,16 @@ def fork(workspace_id):
             "SELECT copied.id, s.released_on FROM replay_settlements s JOIN replay_orders source ON source.id = s.order_id "
             "JOIN replay_orders copied ON copied.workspace_id = ? AND copied.order_key = source.order_key "
             "WHERE source.workspace_id = ?", (fork_id, workspace_id),
+        )
+        connection.execute(
+            "INSERT INTO replay_dividend_payments (workspace_id, event_id, credited_on, units, amount) "
+            "SELECT ?, event_id, credited_on, units, amount FROM replay_dividend_payments WHERE workspace_id = ?",
+            (fork_id, workspace_id),
+        )
+        connection.execute(
+            "INSERT INTO replay_cash_journals (workspace_id, wallet_amount, clearing_amount, dividend_id) "
+            "SELECT workspace_id, amount, -amount, id FROM replay_dividend_payments WHERE workspace_id = ?",
+            (fork_id,),
         )
     flash("Workspace copied at the current session with its wallet, holdings, and orders.", "success")
     return redirect(url_for(".detail", workspace_id=fork_id), code=303)

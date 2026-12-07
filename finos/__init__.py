@@ -13,6 +13,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from .catalog import register_cli, search_catalog
 from .content import ASSETS, LESSONS, MARKET_STAGES
 from .db import close_db, get_db as db, migrate
+from .dividends import register_dividend_cli
 from .fees import execution_fee
 from .history import register_history_cli
 from .inventory import allocate_sale, spot_costs
@@ -63,6 +64,7 @@ def create_app(config=None):
         migrate(db())
     register_cli(app)
     register_history_cli(app)
+    register_dividend_cli(app)
     app.register_blueprint(replay)
     register_ledger_cli(app)
 
