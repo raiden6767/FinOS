@@ -190,3 +190,13 @@ costs can keep the holdings from reaching the target. Cash proceeds are
 available within the simulated rebalance. The benchmark buys the same
 target mix at the first shared open and holds without modeled costs.
 Training and holdout start independently.
+
+In **Backtest a simulated copy strategy**, choose a local trader
+profile with published SMA windows and entry allocation. The follower
+tries to match the leader’s most recently observed share count at the
+next recorded open. Both use separate virtual balances and separate
+modeled costs and volume limits. The follower caps new buys using the
+entered fraction of its previous closing equity and available cash.
+Market moves can raise exposure after purchase. Reports save leader
+fills and compare both returns within each segment. No live trader
+accounts or external data feeds are used.

@@ -18,7 +18,7 @@ def fill_price(raw, buying):
     return raw + spread + slippage if buying else max(1, raw - spread - slippage)
 
 
-def segment(bars, signals, start, end, periods_per_year, allocation=100, stop=0, installment=None):
+def segment(bars, signals, start, end, periods_per_year, allocation=100, stop=0, installment=None, targets=None):
     cash, shares, entry_cost, costs, turnover = START_CASH, 0, 0, 0, 0
     trades, equity, realized, returns = [], [], [], []
     stop_triggered = False
@@ -33,10 +33,16 @@ def segment(bars, signals, start, end, periods_per_year, allocation=100, stop=0,
             if stop and shares and prior["close_cents"] * shares * 100 <= entry_cost * (100 - stop):
                 stop_triggered = True
             selling = (signals[index - 1] is False or stop_triggered) and shares > 0
+            if targets is not None:
+                difference = targets[index - start - 1] - shares if index > start else 0
+                buying, selling = difference > 0, difference < 0
+                cap = min(cap, abs(difference))
             if cap and (buying or selling):
                 raw = bar["open_cents"]
                 price = fill_price(raw, buying)
                 budget = min(cash, installment) if installment is not None else cash * allocation // 100
+                if buying and targets is not None:
+                    budget = min(cash, max(0, previous * allocation // 100 - shares * price))
                 quantity = min(cap, affordable_shares(budget, price, FEE_BPS) if buying else shares)
                 if quantity:
                     total = quantity * price

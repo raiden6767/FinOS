@@ -7,6 +7,7 @@ from flask import Blueprint, abort, g, redirect, render_template, request, url_f
 
 from .backtest import MAX_BARS, run, run_dca, run_rules
 from .calculators import CALCULATORS, Field
+from .copy_strategy import PROFILES, run_copy
 from .db import get_db
 from .grid import run_grid
 from .monte_carlo import DEFAULTS, FIELDS, simulate
@@ -35,7 +36,7 @@ def index():
         "WHERE r.user_id = ? ORDER BY r.id DESC LIMIT 30", (g.user["id"],),
     ).fetchall()
     return render_template("labs.html", instruments=instruments, runs=runs,
-                           indicators=INDICATORS, operators=OPERATORS)
+                           indicators=INDICATORS, operators=OPERATORS, profiles=PROFILES)
 
 
 def history_for(connection, instrument_id, start, end):
@@ -99,6 +100,14 @@ def create():
             cadence = Field("cadence", "Interval", "1", "120", True).parse(request.form.get("cadence", ""))
             periods = 365 if periods == 365 and second["asset_class"] == "crypto" else 252
             result = run_rebalance(bars, second_bars, names, weight, cadence, periods)
+        elif mode == "copy":
+            profile = PROFILES.get(request.form.get("profile"))
+            if profile is None:
+                raise ValueError("Choose a supported trader profile.")
+            allocation = Field("allocation", "Follower exposure cap", "1", "100", True).parse(
+                request.form.get("allocation", ""),
+            )
+            result = run_copy(bars, profile, allocation, periods)
         elif mode == "sma":
             search = request.form.get("search", "")
             if search not in ("", "nearby"):
