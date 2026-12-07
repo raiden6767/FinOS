@@ -172,7 +172,7 @@ class ReplayTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             config = {"TESTING": True, "DATABASE": Path(temp) / "upgrade.sqlite3"}
             database = import_module("finos.db")
-            with patch.object(database, "MIGRATIONS", database.MIGRATIONS[:-2]):
+            with patch.object(database, "MIGRATIONS", tuple(item for item in database.MIGRATIONS if item[0] <= 10)):
                 old = create_app(config)
             with old.app_context():
                 connection = get_db()
@@ -211,3 +211,25 @@ class ReplayTest(unittest.TestCase):
         copied = self.post(self.client, workspace + "/fork", as_of="2020-01-07").location
         self.assertIn(b"+$19.50", self.client.get(copied).data)
         self.assertEqual(self.app.test_cli_runner().invoke(args=["reconcile"]).exit_code, 0)
+
+    def test_final_replay_proceeds_settle_once_without_changing_equity(self):
+        workspace = self.start()
+        self.assertEqual(self.post(self.client, workspace + "/settle").status_code, 409)
+        self.queue(workspace, "2020-01-02", units="3")
+        self.post(self.client, workspace + "/step", as_of="2020-01-02")
+        self.queue(workspace, "2020-01-03", side="sell", units="2")
+        self.post(self.client, workspace + "/step", as_of="2020-01-03")
+        page = self.client.get(workspace).data
+        self.assertIn(b"$9,639.64", page)
+        self.assertIn(b"$259.74 unsettled", page)
+        self.assertIn(b"$10,041.38", page)
+        self.assertIn(b"Pending", self.client.get(workspace + "/fills/2").data)
+        self.post(self.client, workspace + "/settle")
+        self.post(self.client, workspace + "/settle")
+        page = self.client.get(workspace).data
+        self.assertIn(b"$9,899.38", page)
+        self.assertIn(b"$10,041.38", page)
+        self.assertNotIn(b"$259.74 unsettled", page)
+        with self.app.app_context():
+            releases = get_db().execute("SELECT order_id, released_on FROM replay_settlements").fetchall()
+        self.assertEqual([tuple(row) for row in releases], [(2, "2020-01-07")])

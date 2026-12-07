@@ -10,6 +10,7 @@ from .db import get_db
 from .fees import affordable_shares, execution_fee
 from .inventory import allocate_replay_sale
 from .ledger import post_replay_cash, replay_journal_cash
+from .settlement import release_replay_sales, replay_pending_cash
 
 replay = Blueprint("replay", __name__, url_prefix="/replay")
 STARTING_CASH = 1_000_000
@@ -138,6 +139,7 @@ def detail(workspace_id):
             (instrument["id"], workspace["as_of"], workspace["batch_ceiling"]),
         ).fetchone() is not None
         cash, units = balances(connection, workspace)
+        pending_cash = replay_pending_cash(connection, workspace_id)
         holdings = [(item, units[item["id"]]) for item in instruments if units.get(item["id"], 0)]
         orders = connection.execute(
             "SELECT o.*, i.symbol FROM replay_orders o JOIN instruments i ON i.id = COALESCE(o.instrument_id, ?) "
@@ -153,6 +155,7 @@ def detail(workspace_id):
     return render_template("replay.html", workspace=workspace, bars=series, mark=bars[0] if bars else None,
                            instrument=instrument, instruments=instruments, holdings=holdings,
                            cash=cash, units=units.get(instrument["id"], 0), equity=equity,
+                           pending_cash=pending_cash,
                            realized=realized, unrealized=equity - workspace["starting_cash"] - realized,
                            orders=orders, pending=orders and orders[0]["status"] == "open",
                            has_next=has_next, can_order=bool(bars) and instrument_has_next,
@@ -216,6 +219,7 @@ def step(workspace_id):
         new_date = next_date(connection, workspace)
         if new_date is None:
             return redirect(destination, code=303)
+        release_replay_sales(connection, workspace, new_date)
         order = connection.execute("SELECT * FROM replay_orders WHERE workspace_id = ? AND status = 'open'",
                                    (workspace_id,)).fetchone()
         if order:
@@ -241,7 +245,8 @@ def resolve_order(connection, workspace, order, instrument, bar):
     ).fetchone()["volume"]
     volume_cap = prior_volume // 100
     fee_bps = current_app.config["SPOT_FEE_BPS"]
-    capacity = affordable_shares(cash, price, fee_bps) if order["side"] == "buy" else owned.get(instrument, 0) // 1000
+    buying_power = cash - replay_pending_cash(connection, workspace["id"])
+    capacity = affordable_shares(buying_power, price, fee_bps) if order["side"] == "buy" else owned.get(instrument, 0) // 1000
     shares = min(order["units"] // 1000, volume_cap, capacity)
     if shares:
         status = "filled" if shares * 1000 == order["units"] else "partial"
@@ -262,6 +267,7 @@ def resolve_order(connection, workspace, order, instrument, bar):
         post_replay_cash(connection, workspace["id"], net, order["id"])
         if order["side"] == "sell":
             allocate_replay_sale(connection, order["id"], workspace["id"], instrument, shares * 1000, net)
+            connection.execute("INSERT INTO replay_settlements (order_id) VALUES (?)", (order["id"],))
 
 
 @replay.post("/<int:workspace_id>/fork")
@@ -304,6 +310,12 @@ def fork(workspace_id):
             "JOIN replay_orders copied_buy ON copied_buy.workspace_id = ? AND copied_buy.order_key = buy.order_key "
             "WHERE sale.workspace_id = ?", (fork_id, fork_id, workspace_id),
         )
+        connection.execute(
+            "INSERT INTO replay_settlements (order_id, released_on) "
+            "SELECT copied.id, s.released_on FROM replay_settlements s JOIN replay_orders source ON source.id = s.order_id "
+            "JOIN replay_orders copied ON copied.workspace_id = ? AND copied.order_key = source.order_key "
+            "WHERE source.workspace_id = ?", (fork_id, workspace_id),
+        )
     flash("Workspace copied at the current session with its wallet, holdings, and orders.", "success")
     return redirect(url_for(".detail", workspace_id=fork_id), code=303)
 
@@ -323,6 +335,19 @@ def cancel(workspace_id, order_id):
     return redirect(url_for(".detail", workspace_id=workspace_id), code=303)
 
 
+@replay.post("/<int:workspace_id>/settle")
+def settle(workspace_id):
+    connection = get_db()
+    with connection:
+        connection.execute("BEGIN IMMEDIATE")
+        workspace = workspace_or_404(connection, workspace_id)
+        if next_date(connection, workspace) is not None:
+            abort(409, "Advance through the remaining sessions before final settlement.")
+        if release_replay_sales(connection, workspace, workspace["as_of"], final=True):
+            flash("Pending sale proceeds have settled.", "success")
+    return redirect(url_for(".detail", workspace_id=workspace_id), code=303)
+
+
 @replay.get("/<int:workspace_id>/fills/<int:order_id>")
 def receipt(workspace_id, order_id):
     connection = get_db()
@@ -339,4 +364,7 @@ def receipt(workspace_id, order_id):
     realized = connection.execute(
         "SELECT SUM(proceeds - cost) FROM replay_lot_matches WHERE sell_id = ?", (order_id,),
     ).fetchone()[0]
-    return render_template("replay_receipt.html", workspace=workspace, fill=fill, realized=realized)
+    settlement = connection.execute("SELECT released_on FROM replay_settlements WHERE order_id = ?",
+                                    (order_id,)).fetchone()
+    return render_template("replay_receipt.html", workspace=workspace, fill=fill, realized=realized,
+                           settlement=settlement)

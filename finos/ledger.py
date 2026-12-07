@@ -90,7 +90,9 @@ def reconcile(connection):
             "OR EXISTS (SELECT 1 FROM replay_orders o LEFT JOIN replay_lot_matches m ON m.sell_id = o.id "
             "WHERE o.workspace_id = w.id AND o.side = 'sell' AND o.filled_units > 0 GROUP BY o.id "
             "HAVING COALESCE(SUM(m.units), 0) != o.filled_units "
-            "OR COALESCE(SUM(m.proceeds), 0) != o.fill_total - o.fee)"
+            "OR COALESCE(SUM(m.proceeds), 0) != o.fill_total - o.fee) "
+            "OR b.cash < (SELECT COALESCE(SUM(o.fill_total - o.fee), 0) FROM replay_settlements s "
+            "JOIN replay_orders o ON o.id = s.order_id WHERE o.workspace_id = w.id AND s.released_on IS NULL)"
         ).fetchall()
     return cash_errors, position_errors, lot_errors, fill_errors, settlement_errors, replay_errors
 
