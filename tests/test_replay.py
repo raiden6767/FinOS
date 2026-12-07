@@ -172,7 +172,7 @@ class ReplayTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             config = {"TESTING": True, "DATABASE": Path(temp) / "upgrade.sqlite3"}
             database = import_module("finos.db")
-            with patch.object(database, "MIGRATIONS", database.MIGRATIONS[:-1]):
+            with patch.object(database, "MIGRATIONS", database.MIGRATIONS[:-2]):
                 old = create_app(config)
             with old.app_context():
                 connection = get_db()
@@ -199,3 +199,15 @@ class ReplayTest(unittest.TestCase):
                 with self.assertRaises(sqlite3.IntegrityError):
                     connection.execute("DELETE FROM replay_cash_journals")
                 self.assertEqual(connection.execute("SELECT COUNT(*) FROM replay_cash_journals").fetchone()[0], 2)
+
+    def test_replay_fifo_sale_and_fork_keep_profit_attribution(self):
+        workspace = self.start()
+        self.queue(workspace, "2020-01-02", units="3")
+        self.post(self.client, workspace + "/step", as_of="2020-01-02")
+        self.queue(workspace, "2020-01-03", side="sell", units="2")
+        self.post(self.client, workspace + "/step", as_of="2020-01-03")
+        self.assertIn(b"+$19.50", self.client.get(workspace + "/fills/2").data)
+        self.assertIn(b"+$21.88", self.client.get(workspace).data)
+        copied = self.post(self.client, workspace + "/fork", as_of="2020-01-07").location
+        self.assertIn(b"+$19.50", self.client.get(copied).data)
+        self.assertEqual(self.app.test_cli_runner().invoke(args=["reconcile"]).exit_code, 0)

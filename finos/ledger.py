@@ -86,7 +86,11 @@ def reconcile(connection):
             "LEFT JOIN fills f ON f.workspace_id = w.id WHERE b.cash IS NULL OR b.cash < 0 "
             "OR b.cash != w.starting_cash + COALESCE(f.cash, 0) "
             "OR EXISTS (SELECT 1 FROM replay_orders o LEFT JOIN replay_cash_journals j ON j.order_id = o.id "
-            "WHERE o.workspace_id = w.id AND o.filled_units > 0 AND j.id IS NULL)"
+            "WHERE o.workspace_id = w.id AND o.filled_units > 0 AND j.id IS NULL) "
+            "OR EXISTS (SELECT 1 FROM replay_orders o LEFT JOIN replay_lot_matches m ON m.sell_id = o.id "
+            "WHERE o.workspace_id = w.id AND o.side = 'sell' AND o.filled_units > 0 GROUP BY o.id "
+            "HAVING COALESCE(SUM(m.units), 0) != o.filled_units "
+            "OR COALESCE(SUM(m.proceeds), 0) != o.fill_total - o.fee)"
         ).fetchall()
     return cash_errors, position_errors, lot_errors, fill_errors, settlement_errors, replay_errors
 
@@ -108,6 +112,6 @@ def register_ledger_cli(app):
             for row in settlements:
                 click.echo(f"Overdue settlement for fill {row['id']}.", err=True)
             for row in replay:
-                click.echo(f"Cash journal mismatch for replay workspace {row['id']}.", err=True)
+                click.echo(f"Cash journal or lot mismatch for replay workspace {row['id']}.", err=True)
             raise click.ClickException("Reconciliation failed.")
         click.echo("Synthetic cash, positions, FIFO lots, settlement and replay cash reconcile.")

@@ -5,7 +5,7 @@ from pathlib import Path
 
 from flask import current_app, g
 
-from .inventory import backfill_spot_lots
+from .inventory import backfill_replay_lots, backfill_spot_lots
 
 ROOT = Path(__file__).parent
 MIGRATIONS = (
@@ -20,6 +20,7 @@ MIGRATIONS = (
     (9, ROOT / "migrations" / "009_replay_fees.sql"),
     (10, ROOT / "migrations" / "010_replay_instruments.sql"),
     (11, ROOT / "migrations" / "011_replay_cash_journal.sql"),
+    (12, ROOT / "migrations" / "012_replay_fifo.sql"),
 )
 
 
@@ -63,4 +64,6 @@ def migrate(connection):
                 raise RuntimeError(f"Migration {version} contains an incomplete statement.")
             if version == 6:
                 backfill_spot_lots(connection)
+            if version == 12:
+                backfill_replay_lots(connection)
             connection.execute("INSERT INTO schema_migrations (version) VALUES (?)", (version,))
