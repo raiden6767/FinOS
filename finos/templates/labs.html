@@ -12,6 +12,16 @@
   <h2>{{ saved.symbol }} · {{ saved.venue }}</h2>
   <p>{{ saved.start_date }} to {{ saved.end_date }} · {{ report.count }} bars · SMA {{ saved.fast }} / {{ saved.slow }}</p>
   <p>Source import batches {{ report.batches | join(', ') }}. Each segment starts with {{ 10000000 | money }} and no positions.</p>
+  {% if report.search %}
+  <details class="chart-data">
+    <summary>Training parameter search · {{ report.search.candidates | length }} pairs</summary>
+    <p>Starting pair {{ report.search.fast }} / {{ report.search.slow }}. All candidates used a shared warm-up of {{ report.search.warmup }} bars. Highest ending training equity wins, with lower drawdown and then shorter windows breaking ties. Searching more pairs increases the chance of overfitting.</p>
+    <div class="table-wrap" role="region" aria-label="Training parameter results" tabindex="0">
+      <table><thead><tr><th scope="col">Fast / slow</th><th scope="col">Training return</th><th scope="col">Drawdown</th><th scope="col">Fills</th></tr></thead>
+      <tbody>{% for candidate in report.search.candidates %}<tr><th scope="row">{{ candidate.fast }} / {{ candidate.slow }}{% if loop.first %} (selected){% endif %}</th><td>{{ '%.2f%%' | format(candidate.total_return * 100) }}</td><td>{{ '%.2f%%' | format(candidate.drawdown * 100) }}</td><td>{{ candidate.fills }}</td></tr>{% endfor %}</tbody></table>
+    </div>
+  </details>
+  {% endif %}
   {% set bars = report.holdout.equity %}
   {% set equity_chart = true %}
   {% set chart_label = 'Holdout ending equity in virtual USD by date' %}
@@ -63,6 +73,10 @@
     <label>Last date <input type="date" name="end" required></label>
     <label>Fast window <input type="number" name="fast" min="2" max="119" value="5" required></label>
     <label>Slow window <input type="number" name="slow" min="3" max="120" value="20" required></label>
+    <label>Parameter search <select name="search">
+      <option value="">Use the entered windows</option>
+      <option value="nearby">Compare nearby windows on training data</option>
+    </select></label>
     <button type="submit">Run backtest</button>
   </form>
   {% else %}
