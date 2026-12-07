@@ -17,6 +17,8 @@ def reserved_cash(connection, user_id, except_order=None):
     return connection.execute(
         "SELECT COALESCE(SUM(reserved_cash), 0) FROM spot_limits WHERE user_id = ? AND status = 'open' "
         "AND (? IS NULL OR id != ?)", (user_id, except_order, except_order),
+    ).fetchone()[0] + connection.execute(
+        "SELECT COALESCE(SUM(reserved_cash), 0) FROM ipo_subscriptions WHERE user_id = ? AND status = 'open'", (user_id,),
     ).fetchone()[0]
 
 
@@ -77,7 +79,7 @@ def execute_fill(connection, account, user_id, key, asset, side, units, price, f
     post_cash(connection, user_id, cash_delta, fill_id)
     if side == "sell":
         allocate_sale(connection, fill_id, user_id, asset.symbol, units, cash_delta)
-    if delayed and asset.kind != "Crypto":
+    if delayed and asset.settles_next_session:
         connection.execute("INSERT INTO spot_settlements VALUES (?, ?)", (fill_id, account["stage"] + 1))
     return fill_id
 

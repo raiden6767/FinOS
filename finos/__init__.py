@@ -23,6 +23,7 @@ from .indicators import METRICS, OVERLAYS, calculate
 from .inventory import spot_costs
 from .ledger import journal_cash, post_cash, register_ledger_cli
 from .market_series import daily_bars
+from .ipo import allocate_ipos, ipo
 from .journal import journal
 from .labs import labs
 from .replay import replay
@@ -79,6 +80,7 @@ def create_app(config=None):
     app.register_blueprint(journal)
     app.register_blueprint(reports)
     app.register_blueprint(watchlist)
+    app.register_blueprint(ipo)
     register_ledger_cli(app)
     register_backup_cli(app)
     register_admin_cli(app)
@@ -149,7 +151,7 @@ def create_app(config=None):
             line = lambda values: " ".join(f"{i * step:.1f},{height - 4 - (v - low) * (height - 8) / span:.1f}" for i, v in enumerate(values))
             return line(tail), line(window)
 
-        tape = [{"symbol": a.symbol, "price": a.price(stage), "change": change(a)} for a in ASSETS.values()]
+        tape = [{"symbol": a.symbol, "price": a.price(stage), "change": change(a)} for a in ASSETS.values() if a.listed(stage)]
         return {"tape": tape, "spark": spark, "change_of": change, "candles": candles, "sma_points": sma_points}
 
     @app.template_filter("money")
@@ -246,6 +248,7 @@ def create_app(config=None):
         sort = request.args.get("sort", "")
         watched = watched_symbols(db(), g.user["id"])
         universe = [ASSETS[symbol] for symbol in watched if symbol in ASSETS] if watching else ASSETS.values()
+        universe = [a for a in universe if a.listed(g.user["stage"])]
         selected = [
             asset for asset in universe
             if (not kind or kind == asset.kind)
@@ -298,7 +301,7 @@ def create_app(config=None):
         if g.user is None:
             return jsonify(request_id=request_id, error={"code": "auth_required", "message": "Sign in."}), 401
         asset = ASSETS.get(symbol)
-        if asset is None:
+        if asset is None or not asset.listed(g.user["stage"]):
             return jsonify(request_id=request_id, error={"code": "unknown_instrument", "message": "Instrument not found."}), 404
         if request.args.get("tf", "1D") != "1D":
             return jsonify(request_id=request_id, error={"code": "unsupported_timeframe", "message": "Available timeframe: 1D."}), 400
@@ -312,6 +315,8 @@ def create_app(config=None):
         asset = ASSETS.get(symbol)
         if asset is None:
             abort(404)
+        if not asset.listed(g.user["stage"]):
+            return redirect(url_for("ipo.index"))
         connection = db()
         user_id = g.user["id"]
         with connection:
@@ -326,7 +331,7 @@ def create_app(config=None):
         return render_template(
             "ticket.html", asset=asset, price=asset.price(stage),
             holding=held, sellable=sellable, available=available, stage=stage, closed=wallet["session_closed"],
-            delayed=app.config["SPOT_SCHEDULED_SETTLEMENT"] and asset.kind != "Crypto",
+            delayed=app.config["SPOT_SCHEDULED_SETTLEMENT"] and asset.settles_next_session,
             order_id=secrets.token_hex(16), bars=calculate(bars), stage_name=MARKET_STAGES[stage], fee_bps=fee_bps,
             indicator_metrics=METRICS, indicator_overlays=OVERLAYS,
             watched=watched,
@@ -336,7 +341,7 @@ def create_app(config=None):
     @signed_in
     def trade(symbol):
         asset = ASSETS.get(symbol)
-        if asset is None:
+        if asset is None or not asset.listed(g.user["stage"]):
             abort(404)
         side = request.form.get("side")
         order_type = request.form.get("order_type", "market")
@@ -419,8 +424,10 @@ def create_app(config=None):
     @signed_in
     def depth_ticket(symbol):
         asset = ASSETS.get(symbol)
-        if asset is None:
+        if asset is None or not asset.listed(g.user["stage"]):
             abort(404)
+        if not asset.listed(g.user["stage"]):
+            return redirect(url_for("ipo.index"))
         connection = db()
         user_id = g.user["id"]
         if request.method == "POST":
@@ -616,10 +623,11 @@ def create_app(config=None):
             ).rowcount
             if moved:
                 release_due(connection, g.user["id"], int(stage) + 1)
+                listed = allocate_ipos(connection, g.user["id"], int(stage) + 1)
                 fills = match_spot_orders(connection, g.user["id"], int(stage) + 1, app.config["SPOT_SCHEDULED_SETTLEMENT"])
                 mark_equity(connection, g.user["id"], "advance")
         if moved:
-            flash(f"The market moved. Resting orders filled: {fills}.", "success")
+            flash(f"The market moved. Resting orders filled: {fills}." + (f" IPO allocations received: {listed}." if listed else ""), "success")
         return redirect(url_for("portfolio"), code=303)
 
     @app.post("/portfolio/close-session")

@@ -14,7 +14,7 @@
   {% if watching %}<input type="hidden" name="view" value="watchlist">{% endif %}
   <label>Search instruments<input name="q" maxlength="80" value="{{ query }}" placeholder="Symbol or name"></label>
   <label>Asset type<select name="kind">
-    {% for option, label in [('', 'All assets'), ('Stock', 'Stocks'), ('ETF', 'ETFs'), ('Crypto', 'Crypto')] %}
+    {% for option, label in [('', 'All assets'), ('Stock', 'Stocks'), ('ETF', 'ETFs'), ('Crypto', 'Crypto'), ('Future', 'Futures')] %}
       <option value="{{ option }}"{% if kind == option %} selected{% endif %}>{{ label }}</option>
     {% endfor %}
   </select></label>

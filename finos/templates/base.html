@@ -25,6 +25,9 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icon }}"/></svg>{{ label }}
             </a>
           {% endfor %}
+          <a href="{{ url_for('ipo.index') }}"{% if request.blueprint == 'ipo' %} aria-current="page"{% endif %}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z"/></svg>IPO
+          </a>
           <a href="{{ url_for('replay.index') }}"{% if request.blueprint == 'replay' or request.endpoint == 'reports.replay_report' %} aria-current="page"{% endif %}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9a9 9 0 1 1 1 8M3 4v5h5m4-2v6l4 2"/></svg>Replay
           </a>

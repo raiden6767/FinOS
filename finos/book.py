@@ -26,7 +26,7 @@ def book_levels(connection, user_id, asset, stage, side):
     mark = asset.price(stage)
     spread = max(1, (mark + 399) // 400)
     direction = 1 if side == "buy" else -1
-    base_size = {"Stock": 4_000, "ETF": 3_000, "Crypto": 300}[asset.kind]
+    base_size = {"Stock": 4_000, "ETF": 3_000, "Crypto": 300, "Future": 800}[asset.kind]
     return [
         Level(index, mark + direction * spread * (index + 1), base_size * (index + 1) - consumed.get(index, 0))
         for index in range(3)

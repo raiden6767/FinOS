@@ -495,3 +495,10 @@ tbody tr:nth-child(5) { animation-delay: 160ms; } tbody tr:nth-child(6) { animat
 .final-cta { display: grid; justify-items: center; gap: 1.2rem; margin: 2rem 0 3rem; padding: clamp(2rem, 5vw, 3.5rem) 1rem; text-align: center; }
 .final-cta h2 { margin: 0; max-width: 20ch; font-size: clamp(1.6rem, 3.4vw, 2.4rem); line-height: 1.1; letter-spacing: -.03em; }
 .statement > div { max-width: 58rem; margin-inline: auto; }
+
+/* IPO calendar */
+.ipo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1rem; margin-top: 1.25rem; }
+.ipo-grid .terminal { padding: 1.25rem; display: grid; gap: .75rem; align-content: start; }
+.ipo-grid dl { display: grid; grid-template-columns: 1fr auto; gap: .35rem 1rem; margin: 0; }
+.ipo-grid dd { margin: 0; text-align: right; }
+.ipo-grid form { display: grid; gap: .6rem; }
