@@ -53,7 +53,7 @@ def check_resources(connection, account, user_id, symbol, side, units, cost, hel
         if available_cash(connection, user_id, account["cash"], except_order) < cost:
             raise ValueError("Your wallet cannot cover this order. Try a smaller quantity.")
     elif held < units:
-        raise ValueError("You can only sell units you own.")
+        raise ValueError("You can only sell units you own. To profit from a fall, open a position on the Short selling page.")
     elif sellable_units(connection, user_id, symbol, held, except_order) < units:
         raise ValueError("Some units have not settled or are reserved for another order.")
 

@@ -35,9 +35,10 @@
         <legend>Action</legend>
         <div>
           <label><input class="sr-only" type="radio" name="side" value="buy" checked><span>Buy</span></label>
-          <label><input class="sr-only" type="radio" name="side" value="sell"><span>Sell</span></label>
+          <label><input class="sr-only" type="radio" name="side" value="sell"{% if not holding %} disabled{% endif %}><span{% if not holding %} class="is-disabled"{% endif %}>Sell</span></label>
         </div>
       </fieldset>
+      {% if not holding %}<small class="sell-hint">You hold no {{ asset.symbol }}, so Sell is unavailable. To profit from a fall, <a href="{{ url_for('derivs.shorts') }}">sell short</a>.</small>{% endif %}
       <label>Order type <select name="order_type"><option value="market">Market</option>{% if asset.kind != 'Fund' %}<option value="limit">Limit</option><option value="stop_market">Stop-market</option><option value="stop_limit">Stop-limit</option>{% endif %}</select></label>
       <label data-stop-field>Stop price (USD) <input name="stop_price" inputmode="decimal" maxlength="12" pattern="[0-9]{1,9}(\.[0-9]{1,2})?"></label>
       <small data-stop-help hidden>When a later stage reaches the stop, a stop-market order can fill at a different price. A stop-limit order still requires its limit.</small>
@@ -56,6 +57,7 @@
         <div>Buying power after order <output data-after></output></div>
       </div>
       <small>Simulated fee {{ '%.2f%%' | format(fee_bps / 100) }} of order value, rounded to the nearest cent.</small>
+      <label class="check"><input type="checkbox" name="confirm" value="1"> Confirm large order (needed when a buy is over 25% of your cash)</label>
       <button type="submit">Place practice order</button>
     </form>
     {% if sellable and asset.kind != 'Fund' %}

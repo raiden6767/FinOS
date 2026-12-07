@@ -3,8 +3,8 @@
 {% block content %}
 <div class="section-heading"><h1>Portfolio</h1><div class="watch-actions"><a class="button secondary" href="{{ url_for('spot_orders') }}">Orders</a><a class="button secondary" href="{{ url_for('journal.index') }}">Trading journal</a><a class="button secondary" href="{{ url_for('reports.index') }}">Reports</a><a class="button" href="{{ url_for('markets') }}">Browse markets</a></div></div>
 <dl class="metrics stats">
-  <div class="stat"><dt class="stat-title">Portfolio value</dt><dd class="stat-value">{{ equity | money }}</dd><small class="stat-desc">{{ '+' if change > 0 else '' }}{{ change | money }} since opening</small></div>
-  <div class="stat"><dt class="stat-title">Buying power</dt><dd class="stat-value">{{ (wallet.cash - unsettled_cash - held_cash) | money }}</dd>{% if unsettled_cash %}<small>{{ unsettled_cash | money }} unsettled proceeds</small>{% endif %}{% if held_cash %}<small>{{ held_cash | money }} reserved for orders</small>{% endif %}</div>
+  <div class="stat"><dt class="stat-title">Portfolio value</dt><dd class="stat-value">{{ equity | money }}</dd><dd class="stat-note">{{ '+' if change > 0 else '' }}{{ change | money }} since opening</dd></div>
+  <div class="stat"><dt class="stat-title">Buying power</dt><dd class="stat-value">{{ (wallet.cash - unsettled_cash - held_cash) | money }}</dd>{% if unsettled_cash %}<dd class="stat-note">{{ unsettled_cash | money }} unsettled proceeds</dd>{% endif %}{% if held_cash %}<dd class="stat-note">{{ held_cash | money }} reserved for orders</dd>{% endif %}</div>
   <div class="stat"><dt class="stat-title">Holdings value</dt><dd class="stat-value">{{ holdings_total | money }}</dd></div>
 </dl>
 {% if bars %}
@@ -81,8 +81,30 @@
   </div>
   {% else %}<p class="panel">Your holdings will appear here after you buy an instrument.</p>{% endif %}
 </section>
+{% if derivative_rows %}
+<section class="portfolio-section">
+  <h2>Shorts and options</h2>
+  <div class="panel table-wrap" tabindex="0" role="region" aria-label="Shorts and options">
+    <table><thead><tr><th scope="col">Position</th><th scope="col">Instrument</th><th scope="col" class="number">Quantity</th><th scope="col" class="number">Value</th><th scope="col" class="number">P&amp;L</th></tr></thead>
+    <tbody>{% for kind, name, qty, value, endpoint, pnl in derivative_rows %}
+      <tr><th scope="row"><a href="{{ url_for(endpoint) }}">{{ kind }}</a></th><td>{{ name }}</td><td class="number">{{ qty | quantity }}</td><td class="number {{ 'loss' if value < 0 else '' }}">{{ value | money }}</td><td class="number {{ 'gain' if pnl and pnl > 0 else 'loss' if pnl and pnl < 0 else '' }}">{{ (('+' if pnl > 0 else '') ~ (pnl | money)) if pnl is not none else '—' }}</td></tr>
+    {% endfor %}</tbody></table>
+  </div>
+  <p class="muted">Short and written positions show their buy-back cost as a negative value. It is already included in your portfolio value.</p>
+</section>
+{% endif %}
+<section class="portfolio-section" aria-label="Risk">
+  <h2>Risk</h2>
+  <div class="panel table-wrap" tabindex="0" role="region" aria-label="Exposure by asset class">
+    <table><thead><tr><th scope="col">Exposure</th><th scope="col" class="number">Value</th><th scope="col" class="number">Share of portfolio</th></tr></thead>
+    <tbody>{% for name, value in risk.classes %}<tr><th scope="row">{{ name }}</th><td class="number {{ 'loss' if value < 0 else '' }}">{{ value | money }}</td><td class="number">{{ '%.1f%%' | format(value / risk.equity * 100) if risk.equity > 0 else '—' }}</td></tr>{% endfor %}</tbody></table>
+  </div>
+  <p class="muted">Collateral held for shorts, credit spreads and written options: <strong>{{ risk.collateral | money }}</strong>.
+    {% if risk.concentrated %}<span class="chip loss">Concentrated</span> {{ risk.top }} is {{ '%.0f%%' | format(risk.weight * 100) }} of your portfolio. One price move there swings your whole result.{% elif risk.top %}Largest holding {{ risk.top }} is {{ '%.0f%%' | format(risk.weight * 100) }} of your portfolio.{% endif %}</p>
+</section>
 <section class="portfolio-section">
   <h2>Recent trades</h2>
+  <p><a href="{{ url_for('export_trades') }}" download>Download trades as CSV</a></p>
   {% if trades %}
   <div class="panel table-wrap" tabindex="0" role="region" aria-label="Recent trades">
     <table><thead><tr><th scope="col">Date (UTC)</th><th scope="col">Order</th><th scope="col" class="number">Units</th><th scope="col" class="number">Fill price</th><th scope="col" class="number">Total</th><th scope="col" class="number">Realized P&amp;L</th></tr></thead>

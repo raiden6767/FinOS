@@ -3,7 +3,7 @@
 {% block content %}
 <div class="section-heading"><div><h1>Leaderboard</h1><p>{{ total }} paper traders ranked by account value. Everyone starts with $10,000.</p></div></div>
 <section class="terminal spotlight" aria-label="Rankings">
-<div class="table-wrap" tabindex="0" role="region" aria-label="Rankings"><table>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Rankings table"><table>
   <thead><tr><th scope="col">Rank</th><th scope="col">Trader</th><th scope="col" class="number">Account value</th><th scope="col" class="number">Return</th><th scope="col">Session</th></tr></thead>
   <tbody>{% for r in rows %}<tr{% if r.id == me %} class="me"{% endif %}>
     <td class="number">{{ loop.index }}</td><th scope="row">{{ r.name }}{% if r.id == me %} <span class="tag">You</span>{% endif %}</th>

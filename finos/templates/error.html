@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block title %}{{ code }} · FinOS{% endblock %}
+{% block content %}
+<section class="error-page">
+  <p class="error-code">{{ code }}</p>
+  <h1>{{ headline }}</h1>
+  <p>{{ message }}</p>
+  <p class="error-actions"><a class="button" href="{{ url_for('home') }}">Back to FinOS</a></p>
+</section>
+{% endblock %}

@@ -9,12 +9,14 @@
       <label>Quantity<input name="units" inputmode="decimal" required value="1"></label>
       <div class="lp-cta"><button type="submit" name="action" value="short">Sell short</button><button class="secondary" type="submit" name="action" value="cover">Buy to cover</button></div>
     </form>
+    <form method="post" class="stack">{{ csrf() }}<p class="muted">Short selling is <strong>{{ 'on' if enabled else 'off' }}</strong> for your account. A short can lose more than you put in until it is covered, so turn it off if you only want to buy.</p>
+      <button class="secondary" type="submit" name="action" value="toggle">{{ 'Turn short selling off' if enabled else 'Turn short selling on' }}</button></form>
   </section>
   <section class="terminal spotlight wide-2" aria-label="Open shorts"><h2>Open shorts</h2>
     <div class="table-wrap" tabindex="0" role="region" aria-label="Shorts"><table>
-      <thead><tr><th scope="col">Instrument</th><th scope="col" class="number">Units</th><th scope="col" class="number">Entry</th><th scope="col" class="number">Price</th><th scope="col" class="number">P&amp;L</th><th scope="col" class="number">Auto-cover</th></tr></thead>
+      <thead><tr><th scope="col">Instrument</th><th scope="col" class="number">Units</th><th scope="col" class="number">Entry</th><th scope="col" class="number">Price</th><th scope="col" class="number">P&amp;L</th><th scope="col" class="number"><abbr title="The price at which FinOS buys the short back automatically to cap losses">Auto-cover</abbr></th></tr></thead>
       <tbody>{% for r in rows %}<tr><th scope="row" class="ticker">{{ r.symbol }}</th><td class="number">{{ r.units | quantity }}</td><td class="number">{{ r.entry_price | money }}</td><td class="number">{{ r.price | money }}</td>
-        <td class="number"><span class="chip {{ 'gain' if r.pnl > 0 else 'loss' if r.pnl < 0 else '' }}">{{ r.pnl | money }}</span></td><td class="number">{{ r.stop | money }}</td></tr>
+        <td class="number"><span class="chip {{ 'gain' if r.pnl > 0 else 'loss' if r.pnl < 0 else '' }}">{{ r.pnl | money }}</span></td><td class="number">{{ r.stop | money }}{% if r.warn %} <span class="chip loss">Margin call risk</span>{% endif %}</td></tr>
       {% else %}<tr><td colspan="6">No open shorts.</td></tr>{% endfor %}</tbody>
     </table></div>
   </section>

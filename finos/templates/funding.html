@@ -22,7 +22,7 @@
     </form>
   </section>
   <section class="terminal spotlight wide" aria-label="Transfers"><h2>Transfers</h2>
-    <div class="table-wrap" tabindex="0" role="region" aria-label="Transfers"><table>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Transfers table"><table>
       <thead><tr><th scope="col">Date</th><th scope="col">Type</th><th scope="col" class="number">Amount</th></tr></thead>
       <tbody>{% for h in history %}<tr><td>{{ h.created_at }}</td><td>{{ h.memo }}</td><td class="number">{{ h.amount | money }}</td></tr>{% else %}<tr><td colspan="3">No transfers yet.</td></tr>{% endfor %}</tbody>
     </table></div>

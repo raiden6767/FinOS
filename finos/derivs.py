@@ -17,6 +17,7 @@ MULTIPLIER = 100          # shares per option contract
 VOL = {"Stock": 0.35, "ETF": 0.2}
 RATE = 0.04
 SHORT_MARGIN = 150        # percent of short notional held back as collateral
+MARGIN_WARN = 120        # flag a short once the price is this percent of entry
 LIQUIDATE_AT = 140        # auto-cover when the price reaches this percent of entry
 MAX_DEPOSIT = 10_000_000  # $100,000 per deposit
 
@@ -76,6 +77,18 @@ def spreads_value(connection, user_id, stage):
                for r in connection.execute("SELECT * FROM option_spreads WHERE user_id = ?", (user_id,)))
 
 
+def writes_liability(connection, user_id, stage):
+    """Cost to buy back every written option at its ask."""
+    return sum(quote(ASSETS[r["underlying"]], r["kind"], r["strike"], r["expiry_stage"], stage)[1] * MULTIPLIER * r["contracts"]
+               for r in connection.execute("SELECT * FROM option_writes WHERE user_id = ?", (user_id,)))
+
+
+def write_collateral(asset, kind, strike, stage, qty):
+    """Calls hold 150% of the underlying's notional; puts are cash-secured at the strike."""
+    notional = strike if kind == "put" else asset.price(stage) * SHORT_MARGIN // 100
+    return notional * MULTIPLIER * qty
+
+
 def short_liability(connection, user_id, stage):
     return sum(total_cents(ASSETS[r["symbol"]].price(stage), r["units"]) for r in
                connection.execute("SELECT symbol, units FROM short_positions WHERE user_id = ?", (user_id,)))
@@ -84,9 +97,48 @@ def short_liability(connection, user_id, stage):
 def extra_equity(connection, user_id, stage):
     try:
         return (options_value(connection, user_id, stage) + spreads_value(connection, user_id, stage)
-                - short_liability(connection, user_id, stage))
+                - short_liability(connection, user_id, stage) - writes_liability(connection, user_id, stage))
     except sqlite3.OperationalError:  # tables do not exist yet while early migrations backfill baselines
         return 0
+
+
+def risk_summary(holdings, derivative_rows, equity, wallet, collateral):
+    """Exposure by asset class, concentration and collateral for the portfolio risk panel."""
+    classes = {}
+    for asset, _, value, _ in holdings:
+        classes[asset.kind] = classes.get(asset.kind, 0) + value
+    for kind, _, _, value, _, _ in derivative_rows:
+        key = "Shorts (liability)" if kind == "Short" else "Options and spreads"
+        classes[key] = classes.get(key, 0) + value
+    classes["Cash"] = wallet["cash"]
+    top = max(((a.symbol, v) for a, _, v, _ in holdings), key=lambda t: t[1], default=None)
+    weight = top[1] / equity if top and equity > 0 else 0
+    return {"classes": sorted(classes.items(), key=lambda kv: -abs(kv[1])), "equity": equity, "collateral": collateral,
+            "top": top[0] if top else None, "weight": weight, "concentrated": weight > 0.4,
+            "gross": sum(abs(v) for k, v in classes.items() if k != "Cash")}
+
+
+def open_positions(connection, user_id, stage):
+    """Every open short, option, spread and written option as display rows: (type, name, qty, value, link endpoint)."""
+    rows = []
+    for r in connection.execute("SELECT * FROM short_positions WHERE user_id = ? ORDER BY id", (user_id,)):
+        price = ASSETS[r["symbol"]].price(stage)
+        rows.append(("Short", r["symbol"], r["units"], -total_cents(price, r["units"]), "derivs.shorts",
+                     total_cents(r["entry_price"], r["units"]) - total_cents(price, r["units"])))
+    for r in connection.execute("SELECT * FROM option_positions WHERE user_id = ? ORDER BY id", (user_id,)):
+        bid = quote(ASSETS[r["underlying"]], r["kind"], r["strike"], r["expiry_stage"], stage)[0]
+        rows.append(("Long " + r["kind"], f"{r['underlying']} {r['strike'] / 100:,.2f} · {MARKET_STAGES[r['expiry_stage']]}", r["contracts"] * 1000,
+                     bid * MULTIPLIER * r["contracts"], "derivs.options", None))
+    for r in connection.execute("SELECT * FROM option_spreads WHERE user_id = ? ORDER BY id", (user_id,)):
+        bid, ask = spread_edges(ASSETS[r["underlying"]], r, stage)
+        rows.append((("Credit " if r["credit"] else "Debit ") + r["kind"] + " spread",
+                     f"{r['underlying']} {r['low_strike'] / 100:,.2f}/{r['high_strike'] / 100:,.2f} · {MARKET_STAGES[r['expiry_stage']]}",
+                     r["contracts"] * 1000, (-ask if r["credit"] else bid) * MULTIPLIER * r["contracts"], "derivs.options", None))
+    for r in connection.execute("SELECT * FROM option_writes WHERE user_id = ? ORDER BY id", (user_id,)):
+        ask = quote(ASSETS[r["underlying"]], r["kind"], r["strike"], r["expiry_stage"], stage)[1]
+        rows.append(("Written " + r["kind"], f"{r['underlying']} {r['strike'] / 100:,.2f} · {MARKET_STAGES[r['expiry_stage']]}", r["contracts"] * 1000,
+                     -ask * MULTIPLIER * r["contracts"], "derivs.options", None))
+    return rows
 
 
 def short_collateral(connection, user_id):
@@ -94,7 +146,9 @@ def short_collateral(connection, user_id):
                                 (user_id,)).fetchone()[0]
     credit = connection.execute("SELECT COALESCE(SUM((high_strike - low_strike) * contracts), 0) FROM option_spreads "
                                 "WHERE user_id = ? AND credit = 1", (user_id,)).fetchone()[0]
-    return shorts + credit * MULTIPLIER
+    writes = connection.execute("SELECT COALESCE(SUM(collateral), 0) FROM option_writes WHERE user_id = ?",
+                                (user_id,)).fetchone()[0]
+    return shorts + credit * MULTIPLIER + writes
 
 
 def settle_derivatives(connection, user_id, stage):
@@ -120,6 +174,21 @@ def settle_derivatives(connection, user_id, stage):
                        f"Expiry {row['underlying']} {row['kind']} spread")
         connection.execute("DELETE FROM option_spreads WHERE id = ?", (row["id"],))
         notes.append(f"{row['underlying']} {row['kind']} spread expired " + (f"(+${payout / 100:,.2f})" if payout else "worthless"))
+    for row in connection.execute("SELECT * FROM option_writes WHERE user_id = ?", (user_id,)).fetchall():
+        asset, cash = ASSETS[row["underlying"]], connection.execute("SELECT cash FROM users WHERE id = ?", (user_id,)).fetchone()[0]
+        spot = asset.price(stage)
+        if row["expiry_stage"] <= stage:
+            intrinsic = max(0, spot - row["strike"]) if row["kind"] == "call" else max(0, row["strike"] - spot)
+            owed, why = intrinsic * MULTIPLIER * row["contracts"], "expired"
+        else:
+            owed, why = quote(asset, row["kind"], row["strike"], row["expiry_stage"], stage)[1] * MULTIPLIER * row["contracts"], "liquidated"
+            if owed < row["collateral"]:
+                continue
+        owed = min(owed, cash)  # losses cannot exceed the account's cash
+        if owed:
+            post_entry(connection, user_id, -owed, "option", f"Written {row['underlying']} {row['kind']} {row['strike']} {why}")
+        connection.execute("DELETE FROM option_writes WHERE id = ?", (row["id"],))
+        notes.append(f"Written {row['underlying']} {row['kind']} {why}" + (f" (-${owed / 100:,.2f})" if owed else " worthless"))
     for row in connection.execute("SELECT * FROM short_positions WHERE user_id = ?", (user_id,)).fetchall():
         price = ASSETS[row["symbol"]].price(stage)
         if price * 100 >= row["entry_price"] * LIQUIDATE_AT:
@@ -128,6 +197,17 @@ def settle_derivatives(connection, user_id, stage):
             connection.execute("DELETE FROM short_positions WHERE id = ?", (row["id"],))
             notes.append(f"{row['symbol']} short liquidated by margin call")
     return notes
+
+
+def cover_all_shorts(connection, user_id, stage):
+    """Buy back every open short at the session price; used when the practice session closes."""
+    covered = 0
+    for row in connection.execute("SELECT * FROM short_positions WHERE user_id = ?", (user_id,)).fetchall():
+        cost = total_cents(ASSETS[row["symbol"]].price(stage), row["units"])
+        post_entry(connection, user_id, -cost, "short", f"Closing cover {row['symbol']}")
+        connection.execute("DELETE FROM short_positions WHERE id = ?", (row["id"],))
+        covered += 1
+    return covered
 
 
 # ---- helpers -------------------------------------------------------------------------------------------------
@@ -220,7 +300,11 @@ def options():
         bid, ask = spread_edges(ASSETS[row["underlying"]], row, stage)
         spreads.append({**dict(row), "value": (-ask if row["credit"] else bid) * MULTIPLIER * row["contracts"], "expiry": MARKET_STAGES[row["expiry_stage"]],
                         "max_gain": (row["high_strike"] - row["low_strike"]) * MULTIPLIER * row["contracts"]})
-    return render_template("options.html", asset=asset, chain=chain, positions=positions, spreads=spreads, assets=optionable(stage),
+    writes = []
+    for row in connection.execute("SELECT * FROM option_writes WHERE user_id = ? ORDER BY id", (g.user["id"],)):
+        ask = quote(ASSETS[row["underlying"]], row["kind"], row["strike"], row["expiry_stage"], stage)[1]
+        writes.append({**dict(row), "cost": ask * MULTIPLIER * row["contracts"], "expiry": MARKET_STAGES[row["expiry_stage"]]})
+    return render_template("options.html", asset=asset, chain=chain, positions=positions, spreads=spreads, writes=writes, assets=optionable(stage),
                            multiplier=MULTIPLIER, spot=asset.price(stage) if asset else 0, stage=stage)
 
 
@@ -343,6 +427,59 @@ def option_spread():
     return redirect(url_for("derivs.options", symbol=asset.symbol if asset else None), code=303)
 
 
+@derivs.post("/options/write")
+def option_write():
+    """Write (sell to open) a call or put and hold collateral, or buy a written option back."""
+    if (r := guard()):
+        return r
+    connection, uid, f = get_db(), g.user["id"], request.form
+    asset = ASSETS.get(f.get("underlying", ""))
+    try:
+        kind, action = f.get("kind"), f.get("action", "open")
+        strike, expiry, qty = int(f.get("strike", "0")), int(f.get("expiry", "0")), int(f.get("contracts", "0"))
+        if asset is None or asset.kind not in VOL or kind not in ("call", "put") or not 1 <= qty <= 100:
+            raise ValueError("Choose a valid contract and a quantity from 1 to 100.")
+        with connection:
+            connection.execute("BEGIN IMMEDIATE")
+            acct, available = account(connection)
+            stage = acct["stage"]
+            if acct["session_closed"] or not stage < expiry < len(MARKET_STAGES):
+                raise ValueError("That expiry is not available to trade.")
+            bid, ask = quote(asset, kind, strike, expiry, stage)
+            held = connection.execute("SELECT * FROM option_writes WHERE user_id = ? AND underlying = ? AND kind = ? "
+                                      "AND strike = ? AND expiry_stage = ?", (uid, asset.symbol, kind, strike, expiry)).fetchone()
+            if action == "close":
+                if not held:
+                    raise ValueError("You have not written that contract.")
+                cost = ask * MULTIPLIER * held["contracts"]
+                if cost > available + held["collateral"]:
+                    raise ValueError("Your cash cannot cover the cost to buy that option back.")
+                post_entry(connection, uid, -cost, "option", f"Buy back {asset.symbol} {kind} {strike}")
+                connection.execute("DELETE FROM option_writes WHERE id = ?", (held["id"],))
+                flash(f"Bought back the written {kind} for ${cost / 100:,.2f}.", "success")
+            else:
+                if strike not in strikes(asset, stage):
+                    raise ValueError("That strike is not available.")
+                received, collateral = bid * MULTIPLIER * qty, write_collateral(asset, kind, strike, stage, qty)
+                if received < 1:
+                    raise ValueError("That option pays no premium right now.")
+                if collateral - received > available:
+                    raise ValueError("Your buying power cannot cover the collateral for that option.")
+                post_entry(connection, uid, received, "option", f"Write {qty} {asset.symbol} {kind} {strike}")
+                if held:
+                    connection.execute("UPDATE option_writes SET contracts = contracts + ?, collateral = collateral + ? WHERE id = ?",
+                                       (qty, collateral, held["id"]))
+                else:
+                    connection.execute("INSERT INTO option_writes (user_id, underlying, kind, strike, expiry_stage, contracts, collateral) "
+                                       "VALUES (?, ?, ?, ?, ?, ?, ?)", (uid, asset.symbol, kind, strike, expiry, qty, collateral))
+                flash(f"Wrote {qty} {asset.symbol} {kind}(s): received ${received / 100:,.2f}, holding ${collateral / 100:,.2f} collateral. "
+                      "Losses are limited to your cash.", "success")
+            snapshot(connection, uid)
+    except ValueError as error:
+        flash(str(error) or "Invalid option order.", "error")
+    return redirect(url_for("derivs.options", symbol=asset.symbol if asset else None), code=303)
+
+
 @derivs.post("/options/trade")
 def option_trade():
     if (r := guard()):
@@ -398,8 +535,15 @@ def shorts():
         action, symbol = request.form.get("action"), request.form.get("symbol", "")
         asset = ASSETS.get(symbol)
         try:
+            if action == "toggle":
+                with connection:
+                    connection.execute("UPDATE users SET shorts_enabled = 1 - shorts_enabled WHERE id = ?", (uid,))
+                flash("Short selling turned " + ("off" if g.user["shorts_enabled"] else "on") + " for your account.", "success")
+                return redirect(url_for("derivs.shorts"), code=303)
             if asset is None or action not in ("short", "cover"):
                 raise ValueError("Choose an instrument and an action.")
+            if action == "short" and not g.user["shorts_enabled"]:
+                raise ValueError("Short selling is turned off for your account. Turn it on below to open shorts.")
             if asset.kind == "Fund" and action == "short":
                 raise ValueError("Mutual funds cannot be sold short.")
             units = parse_units(request.form.get("units", "").strip())
@@ -441,7 +585,8 @@ def shorts():
                         release = held["collateral"] * units // held["units"]
                         connection.execute("UPDATE short_positions SET units = units - ?, collateral = collateral - ? WHERE id = ?",
                                            (units, release, held["id"]))
-                    flash(f"Covered {units / 1000:g} {symbol} for ${cost / 100:,.2f}.", "success")
+                    gain = total_cents(held["entry_price"], units) - cost
+                    flash(f"Covered {units / 1000:g} {symbol} for ${cost / 100:,.2f}. Realized {'gain' if gain >= 0 else 'loss'}: ${abs(gain) / 100:,.2f} (sold at ${held['entry_price'] / 100:,.2f}, bought back at ${price / 100:,.2f}).", "success")
                 snapshot(connection, uid)
         except ValueError as error:
             flash(str(error), "error")
@@ -451,8 +596,9 @@ def shorts():
     for r_ in connection.execute("SELECT * FROM short_positions WHERE user_id = ? ORDER BY id", (uid,)):
         price = ASSETS[r_["symbol"]].price(stage)
         rows.append({**dict(r_), "price": price, "pnl": total_cents(r_["entry_price"], r_["units"]) - total_cents(price, r_["units"]),
-                     "stop": r_["entry_price"] * LIQUIDATE_AT // 100})
-    return render_template("shorts.html", rows=rows, assets=[a for a in ASSETS.values() if a.listed(stage) and a.kind != "Fund"], margin=SHORT_MARGIN)
+                     "stop": r_["entry_price"] * LIQUIDATE_AT // 100,
+                     "warn": price * 100 >= r_["entry_price"] * MARGIN_WARN})
+    return render_template("shorts.html", rows=rows, assets=[a for a in ASSETS.values() if a.listed(stage) and a.kind != "Fund"], margin=SHORT_MARGIN, enabled=bool(g.user["shorts_enabled"]))
 
 
 # ---- chart wall ----------------------------------------------------------------------------------------------
