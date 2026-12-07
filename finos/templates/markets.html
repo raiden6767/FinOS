@@ -1,8 +1,11 @@
 {% extends 'base.html' %}
 {% block title %}Markets · FinOS{% endblock %}
 {% block content %}
-<h1>Markets</h1>
-<p>Browse real instruments with synthetic quotes. Current market stage <strong>{{ stage }}</strong>.</p>
+<div class="section-heading market-heading">
+  <div><h1>Market watch</h1><p>{{ stage }} scenario</p></div>
+  <a class="button secondary" href="{{ url_for('portfolio') }}">View portfolio</a>
+</div>
+<section class="terminal" aria-label="Market instruments">
 <form class="filters" method="get">
   <label>Search instruments<input name="q" maxlength="80" value="{{ query }}" placeholder="Symbol or name"></label>
   <label>Asset type<select name="kind">
@@ -13,16 +16,17 @@
   <button type="submit">Filter</button>
   {% if query or kind %}<a href="{{ url_for('markets') }}">Clear filters</a>{% endif %}
 </form>
-<div class="panel table-wrap" tabindex="0" role="region" aria-label="Instruments">
+<div class="table-wrap" tabindex="0" role="region" aria-label="Instruments">
   <table>
     <thead><tr><th scope="col">Instrument</th><th scope="col">Type</th><th scope="col" class="number">Synthetic price</th><th scope="col">Order</th></tr></thead>
     <tbody>
       {% for asset in assets %}
-        <tr><th scope="row"><strong>{{ asset.symbol }}</strong><small>{{ asset.name }}</small></th><td>{{ asset.kind }}</td>
+        <tr><th scope="row"><strong class="ticker">{{ asset.symbol }}</strong><small>{{ asset.name }}</small></th><td>{{ asset.kind }}</td>
           <td class="number">{{ asset.price(g.user.stage) | money }}</td>
-          <td><a href="{{ url_for('ticket', symbol=asset.symbol) }}">Trade<span class="sr-only"> {{ asset.symbol }}</span></a></td></tr>
+          <td><a class="trade-link" href="{{ url_for('ticket', symbol=asset.symbol) }}">Trade<span class="sr-only"> {{ asset.symbol }}</span></a></td></tr>
       {% else %}<tr><td colspan="4">No instruments match your filters.</td></tr>{% endfor %}
     </tbody>
   </table>
 </div>
+</section>
 {% endblock %}
