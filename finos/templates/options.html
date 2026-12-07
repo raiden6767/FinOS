@@ -16,7 +16,7 @@
     <select name="kind" aria-label="Spread type"><option value="call|0">Bull call spread · debit (buy low, sell high call)</option><option value="put|0">Bear put spread · debit (buy high, sell low put)</option><option value="call|1">Bear call spread · credit (sell low, buy high call)</option><option value="put|1">Bull put spread · credit (sell high, buy low put)</option></select>
     <select name="width" aria-label="Spread width"><option value="1">1 strike wide</option><option value="2">2 strikes wide</option></select>
     <input name="contracts" value="1" inputmode="numeric" size="3" aria-label="Spread contracts"><button class="secondary" type="submit">Open spread</button></form>
-  <div class="table-wrap" tabindex="0" role="region" aria-label="Chain"><table>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="{{ asset.symbol }} {{ exp.name }} option chain"><table>
     <thead><tr><th scope="col" class="number">Call bid / ask</th><th scope="col" class="number">Strike</th><th scope="col" class="number">Put bid / ask</th><th scope="col">Buy or write</th></tr></thead>
     <tbody>{% for r in exp.rows %}<tr>
       <td class="number">{{ r.call[0] | money }} / {{ r.call[1] | money }}</td>

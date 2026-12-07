@@ -3,8 +3,8 @@
 {% block content %}
 <div class="section-heading"><h1>Portfolio</h1><div class="watch-actions"><a class="button secondary" href="{{ url_for('spot_orders') }}">Orders</a><a class="button secondary" href="{{ url_for('journal.index') }}">Trading journal</a><a class="button secondary" href="{{ url_for('reports.index') }}">Reports</a><a class="button" href="{{ url_for('markets') }}">Browse markets</a></div></div>
 <dl class="metrics stats">
-  <div class="stat"><dt class="stat-title">Portfolio value</dt><dd class="stat-value">{{ equity | money }}</dd><small class="stat-desc">{{ '+' if change > 0 else '' }}{{ change | money }} since opening</small></div>
-  <div class="stat"><dt class="stat-title">Buying power</dt><dd class="stat-value">{{ (wallet.cash - unsettled_cash - held_cash) | money }}</dd>{% if unsettled_cash %}<small>{{ unsettled_cash | money }} unsettled proceeds</small>{% endif %}{% if held_cash %}<small>{{ held_cash | money }} reserved for orders</small>{% endif %}</div>
+  <div class="stat"><dt class="stat-title">Portfolio value</dt><dd class="stat-value">{{ equity | money }}</dd><dd class="stat-note">{{ '+' if change > 0 else '' }}{{ change | money }} since opening</dd></div>
+  <div class="stat"><dt class="stat-title">Buying power</dt><dd class="stat-value">{{ (wallet.cash - unsettled_cash - held_cash) | money }}</dd>{% if unsettled_cash %}<dd class="stat-note">{{ unsettled_cash | money }} unsettled proceeds</dd>{% endif %}{% if held_cash %}<dd class="stat-note">{{ held_cash | money }} reserved for orders</dd>{% endif %}</div>
   <div class="stat"><dt class="stat-title">Holdings value</dt><dd class="stat-value">{{ holdings_total | money }}</dd></div>
 </dl>
 {% if bars %}

@@ -24,7 +24,7 @@
       <span class="number">{{ '%.1f%%' | format(share) }}</span></div>{% endfor %}
   </section>
   <section class="terminal spotlight wide" aria-label="Cash statement"><h2>Cash statement</h2>
-    <div class="table-wrap" tabindex="0" role="region" aria-label="Cash statement"><table>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Cash statement table"><table>
       <thead><tr><th scope="col">Date</th><th scope="col">Entry</th><th scope="col" class="number">Amount</th></tr></thead>
       <tbody>{% for r in statement %}<tr><td>{{ r.created_at }}</td><td>{% if r.kind == 'opening' %}Opening balance{% elif r.side and r.symbol %}{{ r.side | capitalize }} {{ r.symbol }}{% else %}{{ r.memo or (r.kind | capitalize) }}{% endif %}</td><td class="number">{{ r.amount | money }}</td></tr>{% endfor %}</tbody>
     </table></div>
