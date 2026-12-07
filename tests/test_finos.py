@@ -321,6 +321,42 @@ class FinOSTest(unittest.TestCase):
         self.assertEqual(self.rows("SELECT symbol FROM trades ORDER BY id"), [("BTC",), ("AAPL",)])
         self.assertEqual(self.app.test_cli_runner().invoke(args=["reconcile"]).exit_code, 0)
 
+    def test_stop_limit_activates_then_waits_for_a_compatible_quote(self):
+        self.register()
+        self.post("/markets/AAPL", side="buy", units="1", **self.order("AAPL"))
+        result = self.post("/markets/AAPL", side="sell", units="1", order_type="stop_limit",
+                           stop_price="180", limit_price="180", **self.order("AAPL"))
+        self.assertIn(b"Stop order accepted", result.data)
+        self.post("/portfolio/advance", stage="0")
+        self.assertEqual(self.rows("SELECT status, triggered_stage FROM spot_limits"), [("open", None)])
+        self.post("/portfolio/advance", stage="1")
+        self.assertEqual(self.rows("SELECT status, triggered_stage FROM spot_limits"), [("open", 2)])
+        self.assertEqual(self.rows("SELECT side FROM trades"), [("buy",)])
+        open_orders = self.client.get("/orders?status=open").data
+        self.assertIn(b"Stop-limit", open_orders)
+        self.assertNotIn(b"Receipt", open_orders)
+        self.post("/portfolio/advance", stage="2")
+        self.assertEqual(self.rows("SELECT status, triggered_stage FROM spot_limits"), [("filled", 2)])
+        self.assertEqual(self.rows("SELECT price FROM trades WHERE side = 'sell'"), [(19000,)])
+        filled = self.client.get("/orders?status=filled").data
+        self.assertEqual(filled.count(b'href="/fills/'), 2)
+        self.assertEqual(self.app.test_cli_runner().invoke(args=["reconcile"]).exit_code, 0)
+
+    def test_stop_market_handles_gap_prices_and_unaffordable_trigger(self):
+        self.register()
+        self.post("/markets/AAPL", side="buy", units="1", **self.order("AAPL"))
+        self.post("/markets/AAPL", side="sell", units="1", order_type="stop_market",
+                  stop_price="180", **self.order("AAPL"))
+        self.post("/markets/NVDA", side="buy", units="78", order_type="stop_market",
+                  stop_price="125", **self.order("NVDA"))
+        self.post("/portfolio/advance", stage="0")
+        status = self.client.get("/orders").data
+        self.assertIn(b"exceeded available buying power", status)
+        self.assertEqual(self.rows("SELECT status FROM spot_limits WHERE symbol = 'NVDA'"), [("expired",)])
+        self.post("/portfolio/advance", stage="1")
+        self.assertEqual(self.rows("SELECT price FROM trades WHERE side = 'sell'"), [(17000,)])
+        self.assertEqual(self.app.test_cli_runner().invoke(args=["reconcile"]).exit_code, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

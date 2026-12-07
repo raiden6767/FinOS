@@ -21,8 +21,8 @@ from .market_series import daily_bars
 from .replay import replay
 from .settlement import pending_cash, release_due
 from .spot import (
-    available_cash, execute_fill, held_units, match_limits, reserved_cash, sellable_units,
-    submit_limit, total_cents, wallet as spot_wallet,
+    available_cash, execute_fill, held_units, match_spot_orders, reserved_cash, sellable_units,
+    submit_order, total_cents, wallet as spot_wallet,
 )
 from .watchlist import symbols as watched_symbols, watchlist
 
@@ -269,7 +269,7 @@ def create_app(config=None):
         side = request.form.get("side")
         order_type = request.form.get("order_type", "market")
         order_id = request.form.get("order_id", "")
-        if (side not in ("buy", "sell") or order_type not in ("market", "limit")
+        if (side not in ("buy", "sell") or order_type not in ("market", "limit", "stop_market", "stop_limit")
                 or not re.fullmatch("[0-9a-f]{32}", order_id)):
             abort(400, "Invalid order. Open the trade form and try again.")
         user_id = g.user["id"]
@@ -277,11 +277,16 @@ def create_app(config=None):
         try:
             units = parse_units(request.form.get("units", "").strip())
             limit_price = None
-            if order_type == "limit":
+            stop_price = None
+            if order_type != "market":
                 try:
-                    limit_price = cents(request.form.get("limit_price", "").strip())
+                    if order_type in ("stop_market", "stop_limit"):
+                        stop_price = cents(request.form.get("stop_price", "").strip())
+                        if not stop_price:
+                            raise ValueError
+                    limit_price = stop_price if order_type == "stop_market" else cents(request.form.get("limit_price", "").strip())
                 except ValueError as error:
-                    raise ValueError("Enter a positive USD limit price with up to two decimal places.") from error
+                    raise ValueError("Enter positive USD prices with up to two decimal places.") from error
             with connection:
                 # Serialize cash and position checks across tabs and requests.
                 connection.execute("BEGIN IMMEDIATE")
@@ -303,10 +308,10 @@ def create_app(config=None):
                 if limit_price is None:
                     execute_fill(connection, wallet, user_id, order_id, asset, side, units, price, fee_bps, delayed)
                 else:
-                    fill_id = submit_limit(connection, wallet, user_id, order_id, asset, side, units,
-                                           limit_price, fee_bps, delayed)
+                    fill_id = submit_order(connection, wallet, user_id, order_id, asset, side, units,
+                                           limit_price, fee_bps, delayed, order_type=order_type, stop_price=stop_price)
                     if fill_id is None:
-                        flash("Limit order accepted. It will fill only if a synthetic quote meets your limit.", "success")
+                        flash("Limit order accepted." if order_type == "limit" else "Stop order accepted.", "success")
                         return redirect(url_for("spot_orders"), code=303)
         except ValueError as error:
             flash(str(error), "error")
@@ -317,12 +322,22 @@ def create_app(config=None):
     @app.get("/orders")
     @signed_in
     def spot_orders():
+        status = request.args.get("status", "")
+        page = request.args.get("page", 1, type=int)
+        if status not in ("", "open", "filled", "cancelled", "expired") or not 1 <= page <= 100_000:
+            abort(400, "Invalid order history page or status.")
         items = db().execute(
-            "SELECT o.*, r.id AS replacement FROM spot_limits o LEFT JOIN spot_limits r ON r.replaces_id = o.id "
-            "WHERE o.user_id = ? ORDER BY o.status = 'open' DESC, o.id DESC LIMIT 100",
-            (g.user["id"],),
+            "WITH combined AS (SELECT o.id AS id, o.submitted_at, o.symbol, o.side, o.units, o.stop_price, "
+            "o.limit_price, o.status, o.order_type, o.triggered_stage, o.failure_reason, o.fill_id, r.id AS replacement "
+            "FROM spot_limits o LEFT JOIN spot_limits r ON r.replaces_id = o.id WHERE o.user_id = ? "
+            "UNION ALL SELECT t.id, t.executed_at, t.symbol, t.side, t.units, NULL, NULL, 'filled', 'market', "
+            "NULL, NULL, t.id, NULL FROM trades t WHERE t.user_id = ? "
+            "AND NOT EXISTS (SELECT 1 FROM spot_limits WHERE fill_id = t.id)) "
+            "SELECT * FROM combined WHERE (? = '' OR status = ?) "
+            "ORDER BY status = 'open' DESC, submitted_at DESC, id DESC, order_type LIMIT 51 OFFSET ?",
+            (g.user["id"], g.user["id"], status, status, (page - 1) * 50),
         ).fetchall()
-        return render_template("spot_orders.html", orders=items)
+        return render_template("spot_orders.html", orders=items[:50], status=status, page=page, has_next=len(items) > 50)
 
     @app.post("/orders/<int:order_id>/amend")
     @signed_in
@@ -345,10 +360,10 @@ def create_app(config=None):
                     flash("This order already has a replacement.", "success")
                     return redirect(url_for("spot_orders"), code=303)
                 account = spot_wallet(connection, user_id)
-                if original["status"] != "open" or account["session_closed"]:
+                if original["status"] != "open" or original["order_type"] != "limit" or account["session_closed"]:
                     abort(409, "Only an open limit order can be replaced.")
                 connection.execute("UPDATE spot_limits SET status = 'cancelled' WHERE id = ?", (order_id,))
-                fill_id = submit_limit(
+                fill_id = submit_order(
                     connection, account, user_id, secrets.token_hex(16), ASSETS[original["symbol"]],
                     original["side"], units, price, fee_bps, app.config["SPOT_SCHEDULED_SETTLEMENT"],
                     replaces_id=order_id,
@@ -370,7 +385,7 @@ def create_app(config=None):
             ).rowcount
         if not changed:
             abort(404)
-        flash("Limit order cancelled. Its reservation was released.", "success")
+        flash("Order cancelled. Its reservation was released.", "success")
         return redirect(url_for("spot_orders"), code=303)
 
     @app.get("/fills/<int:fill_id>")
@@ -460,9 +475,9 @@ def create_app(config=None):
             ).rowcount
             if moved:
                 release_due(connection, g.user["id"], int(stage) + 1)
-                fills = match_limits(connection, g.user["id"], int(stage) + 1, app.config["SPOT_SCHEDULED_SETTLEMENT"])
+                fills = match_spot_orders(connection, g.user["id"], int(stage) + 1, app.config["SPOT_SCHEDULED_SETTLEMENT"])
         if moved:
-            flash(f"The market moved. Limit orders filled: {fills}.", "success")
+            flash(f"The market moved. Resting orders filled: {fills}.", "success")
         return redirect(url_for("portfolio"), code=303)
 
     @app.post("/portfolio/close-session")

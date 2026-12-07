@@ -1,23 +1,41 @@
 {% extends 'base.html' %}
-{% block title %}Synthetic limit orders · FinOS{% endblock %}
+{% block title %}Synthetic orders · FinOS{% endblock %}
 {% block content %}
-<div class="section-heading market-heading"><h1>Synthetic limit orders</h1><a class="button" href="{{ url_for('markets') }}">Browse markets</a></div>
-<p>Open orders reserve cash or settled shares. The scenario checks its displayed quote when a stage advances.</p>
+<div class="section-heading market-heading"><h1>Synthetic orders</h1><a class="button" href="{{ url_for('markets') }}">Browse markets</a></div>
+<p>Limit and stop orders reserve cash or settled shares. The scenario checks its displayed quote when a stage advances.</p>
+<form class="filters" method="get">
+  <label>Status<select name="status">
+    {% for value, label in [('', 'All orders'), ('open', 'Open'), ('filled', 'Filled'), ('cancelled', 'Cancelled'), ('expired', 'Expired')] %}
+      <option value="{{ value }}"{% if status == value %} selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select></label>
+  <button class="secondary" type="submit">Filter orders</button>
+</form>
 <div class="terminal table-wrap" role="region" aria-label="Limit orders" tabindex="0">
-  <table><thead><tr><th scope="col">Submitted (UTC)</th><th scope="col">Order</th><th scope="col" class="number">Units</th><th scope="col" class="number">Limit</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
+  <table><thead><tr><th scope="col">Submitted (UTC)</th><th scope="col">Order</th><th scope="col" class="number">Units</th><th scope="col" class="number">Stop</th><th scope="col" class="number">Limit</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
   <tbody>{% for order in orders %}
-    <tr><td>{{ order.submitted_at }}</td><th scope="row">{{ order.side | capitalize }} {{ order.symbol }}</th>
-      <td class="number">{{ order.units | quantity }}</td><td class="number">{{ order.limit_price | money }}</td><td>{{ 'Replaced by #' ~ order.replacement if order.replacement else order.status | capitalize }}</td>
+    <tr><td>{{ order.submitted_at }}</td><th scope="row">{{ order.side | capitalize }} {{ order.symbol }}<small>{{ order.order_type | replace('_', '-') | capitalize }}</small></th>
+      <td class="number">{{ order.units | quantity }}</td><td class="number">{{ order.stop_price | money if order.stop_price else '—' }}</td>
+      <td class="number">{{ order.limit_price | money if order.order_type in ('limit', 'stop_limit') else '—' }}</td>
+      <td>{{ 'Replaced by #' ~ order.replacement if order.replacement else order.status | capitalize }}
+        {% if order.triggered_stage is not none %}<small class="order-reason">Triggered in stage {{ order.triggered_stage + 1 }}</small>{% endif %}
+        {% if order.failure_reason %}<small class="order-reason">{{ order.failure_reason }}</small>{% endif %}</td>
       <td>{% if order.status == 'open' %}
         <form action="{{ url_for('cancel_spot_order', order_id=order.id) }}" method="post">{{ csrf() }}<button class="secondary" type="submit">Cancel<span class="sr-only"> order {{ order.id }}</span></button></form>
-        <details><summary>Amend order {{ order.id }}</summary>
+        {% if order.order_type == 'limit' %}<details><summary>Amend order {{ order.id }}</summary>
           <form class="stack" action="{{ url_for('amend_spot_order', order_id=order.id) }}" method="post">{{ csrf() }}
             <label>Quantity <input name="units" inputmode="decimal" required maxlength="9" value="{{ order.units | quantity | replace(',', '') }}"></label>
             <label>Limit price (USD) <input name="limit_price" inputmode="decimal" required maxlength="12" value="{{ '%d.%02d' | format(order.limit_price // 100, order.limit_price % 100) }}"></label>
             <button class="secondary" type="submit">Replace order</button>
           </form>
-        </details>
+        </details>{% endif %}
       {% elif order.fill_id %}<a href="{{ url_for('fill_receipt', fill_id=order.fill_id) }}">Receipt<span class="sr-only"> for order {{ order.id }}</span></a>{% endif %}</td></tr>
-  {% else %}<tr><td colspan="6">No limit orders submitted yet.</td></tr>{% endfor %}</tbody></table>
+  {% else %}<tr><td colspan="7">{{ 'No orders match this status.' if status else 'No orders submitted yet.' }}</td></tr>{% endfor %}</tbody></table>
 </div>
+{% if page > 1 or has_next %}
+<nav class="portfolio-section" aria-label="Order pages">
+  {% if page > 1 %}<a href="{{ url_for('spot_orders', status=status, page=page - 1) }}">Newer orders</a>{% endif %}
+  {% if has_next %}<a href="{{ url_for('spot_orders', status=status, page=page + 1) }}">Older orders</a>{% endif %}
+</nav>
+{% endif %}
 {% endblock %}
