@@ -6,6 +6,7 @@ from datetime import date
 from flask import Blueprint, abort, g, redirect, render_template, request, url_for
 
 from .backtest import MAX_BARS, run
+from .calculators import CALCULATORS
 from .db import get_db
 
 labs = Blueprint("labs", __name__, url_prefix="/labs")
@@ -79,3 +80,25 @@ def report(run_id):
     if saved is None:
         abort(404)
     return render_template("labs.html", saved=saved, report=json.loads(saved["result"]))
+
+
+@labs.get("/calculators")
+def calculators():
+    return render_template("calculators.html", calculators=CALCULATORS)
+
+
+@labs.route("/calculators/<key>", methods=["GET", "POST"])
+def calculator(key):
+    definition = CALCULATORS.get(key)
+    if definition is None:
+        abort(404)
+    values, results, error = {}, (), None
+    if request.method == "POST":
+        values = {field.key: request.form.get(field.key, "")[:41] for field in definition.fields}
+        try:
+            parsed = [field.parse(values[field.key]) for field in definition.fields]
+            results = definition.compute(*parsed)
+        except ValueError as exc:
+            error = str(exc)
+    return render_template("calculators.html", definition=definition, values=values,
+                           results=results, error=error), 422 if error else 200

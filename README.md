@@ -118,3 +118,13 @@ sell fills. No account or replay cash changes. Reports retain the source
 batch IDs and are visible only to their owner. Runs are limited to 1,000
 bars. The SMA strategy uses long-only whole shares, with no dividends,
 splits, or intraday fills in this model.
+
+### Financial calculators
+
+In **Labs**, open **Financial calculators** to explore investment growth,
+monthly SIP, CAGR, inflation, position size, margin, short P&L, brokerage,
+dividends, allocation, option expiry payoff, and annual-coupon bond yield.
+Each calculator explains its assumptions, checks inputs server-side, and
+reports results without placing orders or saving the supplied inputs.
+XIRR and theoretical option pricing are tracked separately in the
+implementation checklist.
