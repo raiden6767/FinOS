@@ -58,7 +58,7 @@ See [PRD.md](PRD.md) for the master specification and [IMPLEMENTATION.md](IMPLEM
 4. Advance from Opening to Rally, Pullback, and Recovery. In Recovery, review how your portfolio changed, how many trades you filled, and how much of your portfolio is in its largest holding. You can keep practicing at Recovery prices.
 5. Return to **Learn** and check your understanding. FinOS saves completed quizzes.
 
-Every quote is synthetic. The sample prices move through a fixed offline scenario and round to $10 increments so fractional trades are exact to the cent. Orders support 0.001-unit increments and fill immediately at the displayed quote. The app uses real instrument identifiers for recognition, with virtual funds and no connections to live feeds or brokers. This release covers immediate buy and sell orders and guided basics. Advanced order types, leverage, derivatives, and AI mentoring are outside this release. A future optional mentoring integration belongs on the backend and would run only for the final session review.
+Every quote is synthetic. The sample prices move through a fixed offline scenario and round to $10 increments so fractional trades are exact to the cent. Synthetic market orders support 0.001-unit increments and fill at the displayed quote. Limit orders can wait for a later stage. The app uses real instrument identifiers for recognition, with virtual funds and no connections to live feeds or brokers. This release covers market and limit buy and sell orders and guided basics. Advanced order types, leverage, derivatives, and AI mentoring are outside this release. A future optional mentoring integration belongs on the backend and would run only for the final session review.
 
 Each opening virtual balance and fill posts an immutable, balanced USD cash journal. The portfolio reconciles the wallet against the journal before displaying totals. Existing wallets get an opening entry inferred from their balance and fill history and one entry for each recorded fill. Synthetic spot sales consume the oldest purchase lots first (FIFO). The portfolio shows remaining cost basis and unrealized P&L alongside realized P&L from settled sales. FinOS allocates whole-cent amounts across partial fills without losing the final cent. Existing fills are backfilled during migration. The historical replay wallet still uses its separate accounting model.
 
@@ -75,6 +75,8 @@ For USD cash dividends, run `python -m flask --app finos import-dividends --help
 ## Market discovery
 
 In **Markets**, save instruments to your **Watchlist** and reorder them with the move controls. The full market list can sort by gains or losses since the preceding synthetic stage.
+
+Choose **Limit** in the synthetic order ticket to set a maximum buy or minimum sell price. A limit that crosses the displayed synthetic quote executes immediately at that quote. Otherwise, a buy reserves the limit value plus estimated fees, and a sell reserves settled units. Each scenario advance checks the new quote. Open orders can be cancelled from **Limit orders** and expire when the scenario closes. Eligible orders fill in full at the stage quote. This model has no order book, intrastage liquidity, partial spot fills, or stop orders yet.
 
 ## Tests
 

@@ -7,6 +7,9 @@ if (ticket) {
   const feeBps = Number(ticket.dataset.feeBps);
   const quantity = ticket.elements.units;
   const side = ticket.elements.side;
+  const orderType = ticket.elements.order_type;
+  const limitField = ticket.querySelector("[data-limit-field]");
+  const limit = ticket.elements.limit_price;
   const totalOutput = ticket.querySelector("[data-total]");
   const afterOutput = ticket.querySelector("[data-after]");
   const feeOutput = ticket.querySelector("[data-fee]");
@@ -15,10 +18,15 @@ if (ticket) {
 
   function updatePreview() {
     const amount = Number(quantity.value);
+    const usingLimit = orderType.value === "limit";
+    const limitPrice = Math.round(Number(limit.value) * 100);
+    limitField.hidden = !usingLimit;
+    limit.required = usingLimit;
+    limit.disabled = !usingLimit;
     quantity.setCustomValidity(quantity.value && (amount < 0.001 || amount > 10000)
       ? "Enter a quantity from 0.001 to 10,000."
       : "");
-    if (!quantity.value || !quantity.validity.valid) {
+    if (!quantity.value || !quantity.validity.valid || (usingLimit && (!limit.validity.valid || limitPrice <= 0))) {
       totalOutput.value = "—";
       afterOutput.value = "—";
       feeOutput.value = "—";
@@ -26,10 +34,11 @@ if (ticket) {
     }
 
     const units = Math.round(amount * 1000);
-    const total = price * units / 1000;
     const buying = side.value === "buy";
+    const waiting = usingLimit && (buying ? price > limitPrice : price < limitPrice);
+    const total = Math.floor(((waiting ? limitPrice : price) * units + 500) / 1000);
     const fee = Math.floor((total * feeBps + 5000) / 10000);
-    const remaining = cash + (buying ? -total : total) - fee;
+    const remaining = buying ? cash - total - fee : waiting ? cash : cash + total - fee;
     totalOutput.value = formatter.format(total / 100);
     feeOutput.value = formatter.format(fee / 100);
     if (buying && remaining < 0) {

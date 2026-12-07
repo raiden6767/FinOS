@@ -264,6 +264,44 @@ class FinOSTest(unittest.TestCase):
         self.register("other")
         self.assertIn(b"Your watchlist is empty", self.client.get(url).data)
 
+    def test_limit_buy_reserves_and_fills_at_better_stage_quote(self):
+        self.register()
+        order = self.order("AAPL")
+        fields = {"side": "buy", "units": "50", "order_type": "limit", "limit_price": "185", **order}
+        self.assertIn(b"Limit order accepted", self.post("/markets/AAPL", **fields).data)
+        self.assertIn(b"already submitted", self.post("/markets/AAPL", **fields).data)
+        self.assertIn(b"$9,250.00 reserved", self.client.get("/portfolio").data)
+        self.assertIn(b"cannot cover", self.post("/markets/AAPL", side="buy", units="4", **self.order("AAPL")).data)
+        self.post("/portfolio/advance", stage="0")
+        self.assertEqual(self.rows("SELECT status FROM spot_limits"), [("open",)])
+        self.post("/portfolio/advance", stage="1")
+        self.post("/portfolio/advance", stage="1")
+        self.assertEqual(self.rows("SELECT status, fill_id FROM spot_limits"), [("filled", 1)])
+        self.assertEqual(self.rows("SELECT price, total FROM trades"), [(17000, 850000)])
+        self.assertIn(b"$1,500.00", self.client.get("/portfolio").data)
+        self.assertEqual(self.app.test_cli_runner().invoke(args=["reconcile"]).exit_code, 0)
+
+    def test_limit_sell_reserves_units_and_cancel_is_owner_scoped(self):
+        self.register()
+        self.post("/markets/AAPL", side="buy", units="2", **self.order("AAPL"))
+        fields = {"side": "sell", "units": "2", "order_type": "limit", "limit_price": "999", **self.order("AAPL")}
+        self.post("/markets/AAPL", **fields)
+        self.assertIn(b"reserved for another order",
+                      self.post("/markets/AAPL", side="sell", units="1", **self.order("AAPL")).data)
+        owner = self.client
+        self.client = self.app.test_client()
+        self.register("other")
+        self.assertEqual(self.post("/orders/1/cancel").status_code, 404)
+        self.client = owner
+        self.assertIn(b"reservation was released", self.post("/orders/1/cancel").data)
+        self.assertIn(b"Sell filled", self.post("/markets/AAPL", side="sell", units="1", **self.order("AAPL")).data)
+        self.post("/markets/AAPL", side="sell", units="1", order_type="limit",
+                  limit_price="999", **self.order("AAPL"))
+        for stage in ("0", "1", "2"):
+            self.post("/portfolio/advance", stage=stage)
+        self.post("/portfolio/close-session")
+        self.assertEqual(self.rows("SELECT status FROM spot_limits ORDER BY id"), [("cancelled",), ("expired",)])
+
 
 if __name__ == "__main__":
     unittest.main()

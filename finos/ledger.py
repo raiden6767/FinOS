@@ -98,15 +98,21 @@ def reconcile(connection):
             "OR EXISTS (SELECT 1 FROM replay_dividend_payments p LEFT JOIN replay_cash_journals j "
             "ON j.dividend_id = p.id WHERE p.workspace_id = w.id AND j.id IS NULL)"
         ).fetchall()
-    return cash_errors, position_errors, lot_errors, fill_errors, settlement_errors, replay_errors
+        limit_errors = connection.execute(
+            "SELECT o.id FROM spot_limits o LEFT JOIN trades t ON t.id = o.fill_id "
+            "WHERE o.status = 'filled' AND (t.id IS NULL OR t.user_id != o.user_id OR t.order_id != o.order_key "
+            "OR t.symbol != o.symbol OR t.side != o.side OR t.units != o.units "
+            "OR (o.side = 'buy' AND t.price > o.limit_price) OR (o.side = 'sell' AND t.price < o.limit_price))"
+        ).fetchall()
+    return cash_errors, position_errors, lot_errors, fill_errors, settlement_errors, replay_errors, limit_errors
 
 
 def register_ledger_cli(app):
     @app.cli.command("reconcile")
     def reconcile_command():
         """Check persisted cash and net filled units."""
-        cash, positions, lots, fills, settlements, replay = reconcile(get_db())
-        if cash or positions or lots or fills or settlements or replay:
+        cash, positions, lots, fills, settlements, replay, limits = reconcile(get_db())
+        if cash or positions or lots or fills or settlements or replay or limits:
             for row in cash:
                 click.echo(f"Cash mismatch for account {row['id']}.", err=True)
             for row in positions:
@@ -119,5 +125,7 @@ def register_ledger_cli(app):
                 click.echo(f"Overdue settlement for fill {row['id']}.", err=True)
             for row in replay:
                 click.echo(f"Cash journal or lot mismatch for replay workspace {row['id']}.", err=True)
+            for row in limits:
+                click.echo(f"Fill mismatch for synthetic limit order {row['id']}.", err=True)
             raise click.ClickException("Reconciliation failed.")
         click.echo("Synthetic cash, positions, FIFO lots, settlement and replay cash reconcile.")
