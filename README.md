@@ -282,3 +282,13 @@ within 15 minutes. The preview binds the dataset, source metadata, file
 contents, and operator. The dashboard displays actual coverage and
 recent audit events. Dashboard imports and local role changes are
 audited. CLI dataset imports remain available separately.
+
+The Admin dashboard and local import commands also accept UTF-8 JSON.
+Use an array of objects whose keys exactly match the corresponding CSV
+headers. Prices, dividend amounts and volume may be JSON numbers or
+strings that meet the usual precision rules. FinOS checks duplicate
+keys, applies the same financial validation as CSV, and hashes the
+original file bytes. Committed CLI imports appear in the Admin audit
+log under Local CLI. Dry runs and duplicate imports leave the audit log
+unchanged. Confirm that historical prices are unadjusted before importing
+matching cash dividends.

@@ -1,57 +1,50 @@
 """Import sourced cash dividends for unadjusted replay prices."""
 
-import csv
 import hashlib
-import io
 from datetime import date
 from pathlib import Path
 
 import click
 
-from .catalog import MAX_BYTES, MAX_ROWS, validate_source
+from .audit import import_auditor
+from .catalog import validate_source
+from .dataset_files import MAX_BYTES, choose_format, dataset_rows
 from .db import get_db
 from .history import cents
 
 HEADER = ["symbol", "venue", "asset_class", "record_date", "pay_date", "dividend"]
 
 
-def load_dividends(connection, data, source_url, retrieved_on, permission_note, dry_run, audit=None):
+def load_dividends(connection, data, source_url, retrieved_on, permission_note, dry_run, audit=None, file_format='csv'):
     validate_source(source_url, retrieved_on, permission_note)
     cutoff = date.fromisoformat(retrieved_on)
-    if len(data) > MAX_BYTES:
-        raise ValueError("Dividend files must be 2 MB or smaller.")
     digest = hashlib.sha256(data).hexdigest()
     rows = []
     seen = set()
     with connection:
         connection.execute("BEGIN IMMEDIATE" if not dry_run else "BEGIN")
-        reader = csv.reader(io.StringIO(data.decode("utf-8-sig"), newline=""), strict=True)
-        if next(reader, None) != HEADER:
-            raise ValueError("Expected CSV columns: " + ", ".join(HEADER))
-        for line, row in enumerate(reader, start=2):
-            if len(rows) >= MAX_ROWS or len(row) != len(HEADER):
-                raise ValueError(f"Line {line}: invalid row count or column count.")
+        for location, row in dataset_rows(data, HEADER, file_format):
             symbol, venue, kind, record, pay, value = (item.strip() for item in row)
             identity = connection.execute(
                 "SELECT id FROM instruments WHERE symbol = ? AND venue = ? AND asset_class = ? "
                 "AND currency = 'USD' AND asset_class IN ('equity', 'etf')", (symbol.upper(), venue.upper(), kind.lower()),
             ).fetchone()
             if identity is None:
-                raise ValueError(f"Line {line}: unknown USD equity or ETF.")
+                raise ValueError(f"{location}: unknown USD equity or ETF.")
             record_day, pay_day = date.fromisoformat(record), date.fromisoformat(pay)
             amount = cents(value)
             if record != record_day.isoformat() or pay != pay_day.isoformat() or not record_day < pay_day <= cutoff or not amount:
-                raise ValueError(f"Line {line}: use ISO dates, a positive USD dividend, and a payment after the record date.")
+                raise ValueError(f"{location}: use ISO dates, a positive USD dividend, and a payment after the record date.")
             key = (identity["id"], record, pay)
             if key in seen:
-                raise ValueError(f"Line {line}: duplicate dividend.")
+                raise ValueError(f"{location}: duplicate dividend.")
             seen.add(key)
             existing = connection.execute(
                 "SELECT sha256, source_url, retrieved_on FROM replay_dividend_events "
                 "WHERE instrument_id = ? AND record_date = ? AND pay_date = ?", key,
             ).fetchone()
             if existing and tuple(existing) != (digest, source_url, retrieved_on):
-                raise ValueError(f"Line {line}: overlaps a previously imported dividend.")
+                raise ValueError(f"{location}: overlaps a previously imported dividend.")
             rows.append((*key, amount, source_url, permission_note, retrieved_on, digest))
         if not rows:
             raise ValueError("No dividend rows found.")
@@ -111,6 +104,9 @@ def register_dividend_cli(app):
         try:
             with file.open("rb") as stream:
                 data = stream.read(MAX_BYTES + 1)
-            click.echo(load_dividends(get_db(), data, source_url, retrieved_on, permission_note, dry_run))
-        except (OSError, ValueError, csv.Error) as error:
+            connection = get_db()
+            audit = import_auditor(connection, 'dividends', hashlib.sha256(data).hexdigest())
+            click.echo(load_dividends(connection, data, source_url, retrieved_on, permission_note, dry_run,
+                                       audit=audit, file_format=choose_format(file.name)))
+        except (OSError, ValueError) as error:
             raise click.ClickException(str(error)) from error
