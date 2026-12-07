@@ -101,6 +101,21 @@ class ReplayTest(unittest.TestCase):
         grid_report = self.client.get(grid_run.location)
         self.assertEqual(grid_report.status_code, 200)
         self.assertIn(b"Long-only grid", grid_report.data)
+        with self.app.app_context():
+            with get_db() as connection:
+                connection.execute("INSERT INTO instruments VALUES (2, 'OTHER', 'Other Asset', 'XNYS', 'USD', 'equity', 1)")
+            self.import_bars("".join(
+                f"OTHER,XNYS,equity,2020-01-{day:02},100,140,90,{100 + day},10000\n"
+                for day in range(8, 27)
+            ).encode())
+        self.assertIn(b"Backtest portfolio rebalancing", self.client.get("/labs/").data)
+        rebalanced = self.post(self.client, "/labs/backtests", instrument="1", second_instrument="2",
+                               start="2020-01-02", end="2020-01-26", strategy="rebalance", weight="60", cadence="2")
+        self.assertEqual(rebalanced.status_code, 303)
+        page = self.client.get(rebalanced.location)
+        self.assertEqual(page.status_code, 200)
+        self.assertIn(b"Portfolio rebalancing", page.data)
+        self.assertIn(b"Instrument</th>", page.data)
         other = self.app.test_client()
         self.register(other, "other_lab_user")
         self.assertEqual(other.get(response.location).status_code, 404)

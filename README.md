@@ -180,3 +180,13 @@ level. Signals apply to the next recorded open only. Intervals crossed
 on the same date share the previous session’s volume cap in crossing
 order. Unfilled amounts require a new crossing, and the model uses no
 intraday price path or short positions.
+
+Use **Backtest portfolio rebalancing** when two imported USD instruments
+share at least six recorded sessions. Set the first instrument’s target
+weight and rebalance interval. The second gets the remaining weight.
+The model sizes whole-share orders from prior shared closes and tries
+sells before buys at the next shared open. Cash, liquidity and execution
+costs can keep the holdings from reaching the target. Cash proceeds are
+available within the simulated rebalance. The benchmark buys the same
+target mix at the first shared open and holds without modeled costs.
+Training and holdout start independently.
