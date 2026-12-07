@@ -24,6 +24,7 @@ from .market_series import daily_bars
 from .journal import journal
 from .labs import labs
 from .replay import replay
+from .reports import reports
 from .settlement import pending_cash, release_due
 from .spot import (
     available_cash, execute_fill, held_units, match_spot_orders, reserved_cash, sellable_units,
@@ -73,6 +74,7 @@ def create_app(config=None):
     app.register_blueprint(replay)
     app.register_blueprint(labs)
     app.register_blueprint(journal)
+    app.register_blueprint(reports)
     app.register_blueprint(watchlist)
     register_ledger_cli(app)
 

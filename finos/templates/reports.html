@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Portfolio reports · FinOS{% endblock %}
+{% block content %}
+<section class="page-intro">
+  <p class="eyebrow">Synthetic spot</p>
+  <h1>Portfolio reports</h1>
+  <p>Review your virtual transactions and download the underlying records.</p>
+</section>
+<dl class="metrics stats">
+  <div class="stat"><dt class="stat-title">Fills</dt><dd class="stat-value">{{ summary.fills }}</dd></div>
+  <div class="stat"><dt class="stat-title">Fill fees</dt><dd class="stat-value">{{ summary.fill_fees | money }}</dd></div>
+  <div class="stat"><dt class="stat-title">Realized P&amp;L</dt><dd class="stat-value">{{ gains | money }}</dd></div>
+  <div class="stat"><dt class="stat-title">Posted wallet cash</dt><dd class="stat-value">{{ balance | money }}</dd></div>
+</dl>
+<section class="panel">
+  <h2>Download records</h2>
+  <p>Dates use UTC. CSV amounts use integer cents and quantities use thousandths of a unit. Realized gains use FIFO lot costs and net sale proceeds.</p>
+  <ul>{% for key, data in exports.items() %}
+    <li><a href="{{ url_for('reports.export', key=key) }}">{{ data.label }} CSV</a></li>
+  {% endfor %}</ul>
+  <p>Wallet cash includes posted proceeds awaiting settlement. See Portfolio for available buying power.</p>
+  <a class="button secondary" href="{{ url_for('spot_orders') }}">Order history</a>
+  <a class="button secondary" href="{{ url_for('portfolio') }}">Back to portfolio</a>
+</section>
+{% endblock %}

@@ -92,7 +92,8 @@
 ## P7 — reports, final review and operations
 
 - [x] Create, edit, tag, filter, and delete private trade plans and reviews with optional owner-scoped spot fill links. §7 (journal slice)
-- [ ] Reports, exports, settings, admin workflows and audit logs. §§7, 10, 12
+- [x] Add an owner-scoped spot reporting page and CSV exports for fills, posted cash entries and FIFO realized gains. §7 (spot reports slice)
+- [ ] Add configurable educational tax estimates, session reports, replay exports, settings, admin workflows and audit logs. §§7, 10, 12
 - [ ] Explicit opt-in final review, evidence validation, deterministic fallback and deletion. AC-20, AC-21
 - [ ] Authentication throttling, admin security, privacy and recovery tests. AC-23, AC-24
 

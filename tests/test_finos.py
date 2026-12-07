@@ -1,3 +1,4 @@
+import csv
 import re
 import sqlite3
 import tempfile
@@ -214,10 +215,32 @@ class FinOSTest(unittest.TestCase):
         self.assertIn(b"Cash journal", receipt.data)
         self.assertIn(b"+$189.81", receipt.data)
         self.assertIn("−$0.38".encode(), receipt.data)
+        report = self.client.get("/reports/")
+        self.assertIn("−$0.38".encode(), report.data)
+        self.assertIn(b"$9,999.62", report.data)
+        fills = self.client.get("/reports/fills.csv")
+        self.assertEqual(fills.headers["Content-Disposition"], 'attachment; filename="finos-fills.csv"')
+        self.assertEqual(fills.headers["Cache-Control"], "no-store")
+        fills_rows = list(csv.DictReader(fills.get_data(as_text=True).splitlines()))
+        self.assertEqual([row["fee_usd_cents"] for row in fills_rows], ["19", "19"])
+        self.assertEqual([row["quantity_milliunits"] for row in fills_rows], ["1000", "1000"])
+        gains_rows = list(csv.DictReader(self.client.get("/reports/realized-gains.csv").get_data(as_text=True).splitlines()))
+        self.assertEqual([(row["cost_basis_usd_cents"], row["net_proceeds_usd_cents"], row["realized_pnl_usd_cents"])
+                          for row in gains_rows], [("19019", "18981", "-38")])
+        ledger_rows = list(csv.DictReader(self.client.get("/reports/cash-ledger.csv").get_data(as_text=True).splitlines()))
+        self.assertEqual(sum(int(row["amount_cents"]) for row in ledger_rows), 0)
+        self.assertEqual(sum(int(row["amount_cents"]) for row in ledger_rows if row["account"] == "wallet"), 999962)
         self.assertEqual(self.app.test_cli_runner().invoke(args=["reconcile"]).exit_code, 0)
         self.client = self.app.test_client()
         self.register("another")
         self.assertEqual(self.client.get("/fills/2").status_code, 404)
+        for key in ("fills", "realized-gains"):
+            payload = self.client.get(f"/reports/{key}.csv").get_data(as_text=True)
+            self.assertEqual(len(payload.splitlines()), 1)
+        other_ledger = self.client.get("/reports/cash-ledger.csv").get_data(as_text=True)
+        self.assertNotIn(",fill,", other_ledger)
+        anonymous = self.app.test_client()
+        self.assertEqual(anonymous.get("/reports/fills.csv").status_code, 302)
 
     def test_scheduled_settlement_releases_once_and_excludes_unsettled_proceeds(self):
         self.app = create_app({"TESTING": True, "DATABASE": self.path, "SPOT_FEE_BPS": 0})
