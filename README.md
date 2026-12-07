@@ -26,7 +26,7 @@ Open http://127.0.0.1:5000 and create an account. SQLite creates `instance/finos
 
 ## Import the sample instrument identities
 
-Stop the local server if you want to take a backup before updating. Copy the SQLite database with SQLite's backup API or close every FinOS process before copying its files. FinOS applies pending schema migrations on startup and preserves existing accounts.
+Use the database backup command below before updating. FinOS applies pending schema migrations on startup and preserves existing accounts.
 
 ```powershell
 .\.venv\Scripts\python.exe -m flask --app finos import-instruments data/samples/instruments.csv --source-url https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data --retrieved-on 2026-12-07 --permission-note "Manually authored sample of public ticker and issuer identifiers" --dry-run
@@ -247,3 +247,26 @@ removed on later sign-in attempts. Client identity uses the address
 provided by the server, so untrusted forwarded headers do not affect
 these limits. A deployment behind a proxy must configure trusted
 client-address forwarding explicitly before relying on per-client limits.
+
+### Database backup and recovery
+
+From the repository directory in PowerShell, with the environment already
+set up by the launcher, run:
+
+```powershell
+.\.venv\Scripts\python.exe -m flask --app finos backup-db .\finos-backup.sqlite3
+.\.venv\Scripts\python.exe -m flask --app finos restore-db .\finos-backup.sqlite3 .\finos-restored.sqlite3
+$env:FINOS_DATABASE = (Resolve-Path .\finos-restored.sqlite3).Path
+.\run.cmd
+```
+
+Use an existing destination folder on a filesystem that supports hard
+links, such as NTFS. The backup reads committed SQLite data while the
+local server runs. Both commands verify database integrity, foreign
+keys, the current FinOS schema version, and the simulated ledger before
+publishing a new file. Restore with the FinOS version that wrote the
+backup, then update normally to apply newer migrations. Existing database
+files are preserved. Backup files contain private account data, including
+password hashes, so store them with the same access controls as the
+original database. Clear the override with
+`Remove-Item Env:FINOS_DATABASE` to return to the default database.

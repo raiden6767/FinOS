@@ -10,6 +10,7 @@ from flask import (
 )
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from .backup import register_backup_cli
 from .book import book_levels, execute_depth_order
 from .catalog import register_cli, search_catalog
 from .content import ASSETS, LESSONS, MARKET_STAGES
@@ -51,7 +52,7 @@ def create_app(config=None):
     app = Flask(__name__, instance_relative_config=True)
     app.config.from_mapping(
         SECRET_KEY=os.environ.get("FINOS_SECRET_KEY") or secrets.token_hex(32),
-        DATABASE=Path(app.instance_path) / "finos.sqlite3",
+        DATABASE=os.environ.get("FINOS_DATABASE") or Path(app.instance_path) / "finos.sqlite3",
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
         SESSION_COOKIE_SECURE=os.environ.get("FINOS_HTTPS") == "1",
@@ -78,6 +79,7 @@ def create_app(config=None):
     app.register_blueprint(reports)
     app.register_blueprint(watchlist)
     register_ledger_cli(app)
+    register_backup_cli(app)
 
     @app.before_request
     def load_user_and_check_csrf():
