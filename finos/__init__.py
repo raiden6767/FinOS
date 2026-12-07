@@ -6,13 +6,15 @@ from functools import wraps
 from pathlib import Path
 
 from flask import (
-    Flask, abort, flash, g, redirect, render_template, request, session, url_for,
+    Flask, abort, flash, g, jsonify, redirect, render_template, request, session, url_for,
 )
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from .catalog import register_cli
+from .catalog import register_cli, search_catalog
 from .content import ASSETS, LESSONS, MARKET_STAGES
 from .db import close_db, get_db as db, migrate
+from .ledger import journal_cash, post_cash, register_ledger_cli
+from .market_series import daily_bars
 
 STARTING_CASH = 1_000_000
 MAX_UNITS = 10_000_000
@@ -50,6 +52,7 @@ def create_app(config=None):
     with app.app_context():
         migrate(db())
     register_cli(app)
+    register_ledger_cli(app)
 
     @app.before_request
     def load_user_and_check_csrf():
@@ -114,6 +117,7 @@ def create_app(config=None):
                         "INSERT INTO users (username, password_hash, cash) VALUES (?, ?, ?)",
                         (username, password_hash, STARTING_CASH),
                     ).lastrowid
+                    post_cash(connection, user_id, STARTING_CASH)
             except sqlite3.IntegrityError:
                 return render_template("auth.html", register=True,
                                        error="That username is already taken."), 409
@@ -158,6 +162,50 @@ def create_app(config=None):
         return render_template("markets.html", assets=selected, query=query, kind=kind,
                                stage=MARKET_STAGES[g.user["stage"]])
 
+    def catalog_params():
+        query = request.args.get("q", "").strip()[:80]
+        asset_class = request.args.get("class", "")
+        raw_cursor = request.args.get("cursor", "0")
+        if asset_class not in ("", "equity", "etf", "crypto") or not re.fullmatch("[0-9]{1,18}", raw_cursor):
+            raise ValueError("Invalid asset class or cursor.")
+        return query, asset_class, int(raw_cursor)
+
+    @app.get("/api/instruments")
+    def instrument_api():
+        request_id = secrets.token_hex(8)
+        if g.user is None:
+            return jsonify(request_id=request_id, error={"code": "auth_required", "message": "Sign in."}), 401
+        try:
+            rows, next_cursor = search_catalog(db(), *catalog_params())
+        except ValueError as error:
+            return jsonify(request_id=request_id, error={"code": "invalid_query", "message": str(error)}), 400
+        return jsonify(request_id=request_id, data=[dict(row) for row in rows], next_cursor=next_cursor)
+
+    @app.get("/catalog")
+    @signed_in
+    def catalog():
+        try:
+            query, asset_class, cursor = catalog_params()
+        except ValueError as error:
+            abort(400, str(error))
+        rows, next_cursor = search_catalog(db(), query, asset_class, cursor)
+        return render_template("catalog.html", instruments=rows, next_cursor=next_cursor,
+                               query=query, asset_class=asset_class, cursor=cursor)
+
+    @app.get("/api/market/<symbol>/candles")
+    def candle_api(symbol):
+        request_id = secrets.token_hex(8)
+        if g.user is None:
+            return jsonify(request_id=request_id, error={"code": "auth_required", "message": "Sign in."}), 401
+        asset = ASSETS.get(symbol)
+        if asset is None:
+            return jsonify(request_id=request_id, error={"code": "unknown_instrument", "message": "Instrument not found."}), 404
+        if request.args.get("tf", "1D") != "1D":
+            return jsonify(request_id=request_id, error={"code": "unsupported_timeframe", "message": "Available timeframe: 1D."}), 400
+        bars = daily_bars(asset, g.user["stage"])
+        return jsonify(request_id=request_id, data=bars, mode="synthetic", timeframe="1D",
+                       as_of=bars[-1]["date"], currency="USD", price_units="cents")
+
     @app.get("/markets/<symbol>")
     @signed_in
     def ticket(symbol):
@@ -166,18 +214,12 @@ def create_app(config=None):
             abort(404)
         position = db().execute("SELECT units FROM positions WHERE user_id = ? AND symbol = ?",
                                 (g.user["id"], symbol)).fetchone()
-        quotes = [(name, asset.price(index)) for index, name in enumerate(MARKET_STAGES)
-                  if index <= g.user["stage"]]
-        low = min(price for _, price in quotes)
-        spread = max(price for _, price in quotes) - low
-        points = [
-            (24 + index * 168, 96 - round(72 * (price - low) / spread) if spread else 60)
-            for index, (_, price) in enumerate(quotes)
-        ]
+        stage = g.user["stage"]
+        bars = daily_bars(asset, stage)
         return render_template(
-            "ticket.html", asset=asset, price=asset.price(g.user["stage"]),
+            "ticket.html", asset=asset, price=asset.price(stage),
             holding=position["units"] if position else 0, order_id=secrets.token_hex(16),
-            quotes=quotes, points=points,
+            bars=bars, stage_name=MARKET_STAGES[stage],
         )
 
     @app.post("/markets/<symbol>")
@@ -232,11 +274,12 @@ def create_app(config=None):
                     )
                 else:
                     connection.execute("DELETE FROM positions WHERE user_id = ? AND symbol = ?", (user_id, symbol))
-                connection.execute(
+                trade_id = connection.execute(
                     "INSERT INTO trades (user_id, order_id, symbol, side, units, price, total) "
                     "VALUES (?, ?, ?, ?, ?, ?, ?)",
                     (user_id, order_id, symbol, side, units, price, total),
-                )
+                ).lastrowid
+                post_cash(connection, user_id, -total if side == "buy" else total, trade_id)
         except ValueError as error:
             flash(str(error), "error")
             return redirect(url_for("ticket", symbol=symbol), code=303)
@@ -252,6 +295,8 @@ def create_app(config=None):
         with connection:
             connection.execute("BEGIN")
             wallet = connection.execute("SELECT cash, stage FROM users WHERE id = ?", (user_id,)).fetchone()
+            if journal_cash(connection, user_id) != wallet["cash"]:
+                abort(500, "The cash ledger could not be reconciled.")
             positions = connection.execute(
                 "SELECT symbol, units FROM positions WHERE user_id = ? ORDER BY symbol", (user_id,),
             ).fetchall()
@@ -299,7 +344,15 @@ def create_app(config=None):
         completed = {row["lesson"] for row in db().execute(
             "SELECT lesson FROM learned WHERE user_id = ?", (g.user["id"],),
         )}
+        if "first-trade" in completed and not first_buy():
+            completed.remove("first-trade")
         return render_template("learn.html", lessons=LESSONS, completed=completed)
+
+    def first_buy():
+        return db().execute(
+            "SELECT symbol, units, total FROM trades WHERE user_id = ? AND side = 'buy' ORDER BY id LIMIT 1",
+            (g.user["id"],),
+        ).fetchone()
 
     @app.route("/learn/<slug>", methods=["GET", "POST"])
     @signed_in
@@ -309,6 +362,8 @@ def create_app(config=None):
             abort(404)
         connection = db()
         user_id = g.user["id"]
+        guided = slug == "first-trade"
+        fill = first_buy() if guided else None
         if request.method == "POST":
             answer = request.form.get("answer")
             if answer not in {str(index) for index in range(len(item.choices))}:
@@ -322,6 +377,7 @@ def create_app(config=None):
             return redirect(url_for("lesson", slug=slug), code=303)
         complete = connection.execute("SELECT 1 FROM learned WHERE user_id = ? AND lesson = ?",
                                       (user_id, slug)).fetchone()
-        return render_template("lesson.html", lesson=item, complete=complete)
+        return render_template("lesson.html", lesson=item, quiz_passed=complete, guided=guided,
+                               fill=fill, complete=complete and (not guided or fill))
 
     return app

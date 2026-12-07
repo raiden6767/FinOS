@@ -10,16 +10,20 @@
 - [x] Retain password hashing, CSRF checks, rotated sign-in sessions, and per-account data isolation. AC-01, AC-24 (partial security matrix)
 - [x] Import a local identity-only CSV with strict validation, normalized venue and asset class, dry run, atomic upsert, checksum, retrieval date, and permission notes. Duplicate symbols are allowed across venues. AC-02 (identity import slice)
 - [ ] Complete four-width browser and assistive-technology checks, part of P8. AC-22
-- **P0 gate:** Local Flask startup, upgrade, auth, and sample import are covered by the verification recorded below.
+- **P0 gate passed:** 9 integration tests, JavaScript syntax check, and a three-identity sample dry run.
 
 ## P1 — first guided trade and ledger
 
-- [ ] Connect the normalized catalog to indexed search, stable pagination, and the instrument detail page. AC-02, AC-03
+- [x] Expose normalized catalog identities and provenance in authenticated UI and same-origin API search with stable cursor pagination. AC-02, AC-03 (functional slice)
+- [ ] Measure indexed search against 10,000 identities and connect imported instruments to detail, quote and tradability rules. AC-03
 - [ ] Isolate workspace/account state, persist a reproducible clock, and expose mode and timestamp on market data. AC-04, AC-18
-- [ ] Add a native Canvas chart with accessible data, tested OHLC invariants, and bounded data requests. AC-04, AC-05
-- [ ] Replace balance-only settlement with immutable, balanced journals, owner-scoped access, and reconciliation. AC-08, AC-12, AC-16
-- [ ] Verify a guided first trade from authoritative fills and progress events. AC-17
-- **Available from the original app:** Seven synthetic instruments, a fractional buy/sell flow, basic holdings, and three quiz-based lessons. These provide a baseline and do not meet the full P1 gate.
+- [x] Render a device-scaled Canvas line chart with an accessible OHLC table, a simulated date, deterministic data and tests that verify no future scenario bar is included. AC-04, AC-05 (synthetic slice)
+- [x] Add immutable balanced USD cash journals for account opening and fills, backfill existing accounts, and reconcile current cash. AC-08, AC-16 (cash slice)
+- [x] Verify concurrent orders cannot double-spend and provide local reconciliation of posted cash and net fill quantities. AC-08, AC-16 (current spot model)
+- [ ] Add securities lot accounting, fees, settlement and historical replay. AC-04, AC-06, AC-08, AC-12, AC-16
+- [x] Require an actual account buy fill as well as a passed quiz for the first guided lesson. AC-17 (first trade)
+- **P1 remains open.** Seven synthetic instruments, basic spot orders, the cash subledger, and the verified first trade are usable. Workspace isolation across multiple scenarios, historical replay, and the full ledger are outstanding.
+- **P1 verification:** 12 tests, JavaScript syntax checks, sample import, and database reconciliation.
 
 ## P2 — execution and market tools
 
@@ -62,7 +66,7 @@
 
 ## Data, decisions and limits
 
-- Sample catalog includes three equity identities, with zero imported historical price records. The original synthetic trading list is a separate seven-instrument fixture until the P1 catalog integration is complete.
+- Sample catalog includes three equity identities, with zero imported historical price records. The separate seven-instrument synthetic trading fixture remains the executable universe.
 - Historical datasets, broad market coverage and redistribution permissions remain open. No live feeds, brokerage connection or custody are in scope.
 - The inherited wallet starts at USD 10,000. The proposed INR default, broader asset coverage and AI provider remain open.
 - The P0 CSV tool supports local identity files. JSON, OHLC validation, import rollback UI and historical data are future slices. Importing an identity does not make it tradable.

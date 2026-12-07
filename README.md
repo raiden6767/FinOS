@@ -30,7 +30,7 @@ Stop the local server if you want to take a backup before updating. Copy the SQL
 .\.venv\Scripts\python.exe -m flask --app finos import-instruments data/samples/instruments.csv --source-url https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data --retrieved-on 2026-12-07 --permission-note "Manually authored sample of public ticker and issuer identifiers" --dry-run
 ```
 
-Remove `--dry-run` to commit the validated batch. The CSV contains three manually authored equity identities and no quotes or financial data. The command works locally with an operator-supplied CSV, records provenance and checksum, and rejects the entire file when validation fails.
+Remove `--dry-run` to commit the validated batch. The CSV contains three manually authored equity identities and no quotes or financial data. The command works locally with an operator-supplied CSV, records provenance and checksum, and rejects the entire file when validation fails. Open **Markets → Imported catalog** to inspect the results.
 
 See [PRD.md](PRD.md) for the master specification and [IMPLEMENTATION.md](IMPLEMENTATION.md) for verified status.
 
@@ -43,6 +43,12 @@ See [PRD.md](PRD.md) for the master specification and [IMPLEMENTATION.md](IMPLEM
 5. Return to **Learn** and check your understanding. FinOS saves completed quizzes.
 
 Every quote is synthetic. The sample prices move through a fixed offline scenario and round to $10 increments so fractional trades are exact to the cent. Orders support 0.001-unit increments and fill immediately at the displayed quote. The app uses real instrument identifiers for recognition, with virtual funds and no connections to live feeds or brokers. This release covers immediate buy and sell orders and guided basics. Advanced order types, leverage, derivatives, and AI mentoring are outside this release. A future optional mentoring integration belongs on the backend and would run only for the final session review.
+
+Each opening virtual balance and fill posts an immutable, balanced USD cash journal. The portfolio reconciles the wallet against the journal before displaying totals. Existing wallets get an opening entry inferred from their balance and fill history and one entry for each recorded fill. Security inventory is still tracked in positions and fills.
+
+Authenticated catalog search is available at `GET /api/instruments?q=&class=&cursor=`. It returns up to 50 identities, source metadata, a request ID, and the next cursor. The ticker and issuer name filters match prefixes. Catalog identities do not receive synthetic or historical quotes automatically.
+
+Authenticated `GET /api/market/AAPL/candles?tf=1D` returns synthetic daily OHLC prices in USD cents and the simulated as-of date. It only returns bars through the current scenario stage. To check the database, run `python -m flask --app finos reconcile` with the virtual environment’s Python.
 
 ## Tests
 
