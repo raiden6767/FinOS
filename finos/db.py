@@ -17,6 +17,7 @@ MIGRATIONS = (
     (6, ROOT / "migrations" / "006_spot_lots.sql"),
     (7, ROOT / "migrations" / "007_fill_fees.sql"),
     (8, ROOT / "migrations" / "008_spot_settlement.sql"),
+    (9, ROOT / "migrations" / "009_replay_fees.sql"),
 )
 
 

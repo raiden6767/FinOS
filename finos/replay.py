@@ -3,9 +3,10 @@
 import re
 import secrets
 
-from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, url_for
 
 from .db import get_db
+from .fees import affordable_shares, execution_fee
 
 replay = Blueprint("replay", __name__, url_prefix="/replay")
 STARTING_CASH = 1_000_000
@@ -29,7 +30,7 @@ def workspace_or_404(connection, workspace_id):
 
 def balances(connection, workspace):
     movement = connection.execute(
-        "SELECT COALESCE(SUM(CASE side WHEN 'buy' THEN -fill_total ELSE fill_total END), 0) AS cash, "
+        "SELECT COALESCE(SUM((CASE side WHEN 'buy' THEN -fill_total ELSE fill_total END) - fee), 0) AS cash, "
         "COALESCE(SUM(CASE side WHEN 'buy' THEN filled_units ELSE -filled_units END), 0) AS units "
         "FROM replay_orders WHERE workspace_id = ?", (workspace["id"],),
     ).fetchone()
@@ -93,7 +94,8 @@ def detail(workspace_id):
     return render_template("replay.html", workspace=workspace, bars=series, mark=bars[0],
                            cash=cash, units=units, equity=cash + (units * bars[0]["close"] + 500) // 1000,
                            orders=orders, pending=orders and orders[0]["status"] == "open",
-                           has_next=has_next, order_key=secrets.token_hex(16))
+                           has_next=has_next, order_key=secrets.token_hex(16),
+                           fee_bps=current_app.config["SPOT_FEE_BPS"])
 
 
 @replay.post("/<int:workspace_id>/order")
@@ -164,7 +166,8 @@ def resolve_order(connection, workspace, order, bar):
         (workspace["instrument_id"], workspace["as_of"]),
     ).fetchone()["volume"]
     volume_cap = prior_volume // 100
-    capacity = cash // price if order["side"] == "buy" else owned // 1000
+    fee_bps = current_app.config["SPOT_FEE_BPS"]
+    capacity = affordable_shares(cash, price, fee_bps) if order["side"] == "buy" else owned // 1000
     shares = min(order["units"] // 1000, volume_cap, capacity)
     if shares:
         status = "filled" if shares * 1000 == order["units"] else "partial"
@@ -174,9 +177,10 @@ def resolve_order(connection, workspace, order, bar):
     else:
         status, reason = "rejected", "Insufficient cash or holdings at the next open."
     connection.execute(
-        "UPDATE replay_orders SET status = ?, filled_units = ?, fill_price = ?, fill_total = ?, "
+        "UPDATE replay_orders SET status = ?, filled_units = ?, fill_price = ?, fill_total = ?, fee = ?, "
         "resolved_on = ?, reason = ? WHERE id = ?",
-        (status, shares * 1000, price if shares else None, shares * price, bar["trade_date"], reason, order["id"]),
+        (status, shares * 1000, price if shares else None, shares * price,
+         execution_fee(shares * price, fee_bps), bar["trade_date"], reason, order["id"]),
     )
 
 

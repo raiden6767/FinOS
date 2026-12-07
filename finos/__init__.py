@@ -13,6 +13,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from .catalog import register_cli, search_catalog
 from .content import ASSETS, LESSONS, MARKET_STAGES
 from .db import close_db, get_db as db, migrate
+from .fees import execution_fee
 from .history import register_history_cli
 from .inventory import allocate_sale, spot_costs
 from .ledger import journal_cash, post_cash, register_ledger_cli
@@ -26,10 +27,6 @@ MAX_UNITS = 10_000_000
 
 def total_cents(price, units):
     return (price * units + 500) // 1000
-
-
-def execution_fee(total, basis_points):
-    return (total * basis_points + 5000) // 10000
 
 
 def parse_units(value):

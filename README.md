@@ -38,7 +38,7 @@ For licensed daily USD equity or ETF candles, first import the identities and th
 
 Open **Replay**, choose an imported instrument, and start a workspace with its own $10,000 virtual wallet. Every workspace pins the imported batches available at creation. You see bars only up to the current simulated date. Advance one session at a time and queue one market order at a time.
 
-The replay model uses the next recorded open and caps each order to 1% of the prior visible session’s volume, rounded down to whole shares. It fills only what available cash or holdings can cover and cancels any remainder. Replay cash and holdings derive from workspace fills, so they stay separate from the original synthetic wallet. Fees, multi-instrument replay, corporate actions, and shared ledger settlement are pending.
+The replay model uses the next recorded open and caps each order to 1% of the prior visible session’s volume, rounded down to whole shares. It fills only what available cash or holdings can cover, including a 0.10% simulated fee, and cancels any remainder. Fees appear in the replay order table. Replay cash and holdings derive from workspace fills, so they stay separate from the original synthetic wallet. Multi-instrument replay, corporate actions, and shared ledger settlement are pending.
 
 Both markets offer native Canvas line, area, candlestick, and OHLC charts. Use the chart controls to change range and arrow keys to inspect a bar. **Pause motion** pauses the ambient background. The app also honors system reduced-motion settings.
 
