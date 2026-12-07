@@ -54,6 +54,8 @@ document.addEventListener("DOMContentLoaded", () => {
           el.classList.remove("tick-up", "tick-down");
           void el.offsetWidth;
           el.classList.add(q.price > prev ? "tick-up" : "tick-down");
+          clearTimeout(el._tick);
+          el._tick = setTimeout(() => el.classList.remove("tick-up", "tick-down"), 900); // flash, then settle back
         }
       });
       for (const [k, q] of Object.entries(quotes)) last[k] = q.price;
