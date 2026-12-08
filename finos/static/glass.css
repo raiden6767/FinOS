@@ -1,0 +1,181 @@
+/* FinOS liquid-glass layer. Loaded last: restyles surfaces, motion and the public pages
+   without touching page layout. Palette: obsidian navy, ice-blue light, mint gains. */
+
+:root {
+  --background: #060a12;
+  --surface: #0c1420;
+  --raised: #131d2e;
+  --tint: #ffffff0f;
+  --line: #ffffff17;
+  --line-strong: #ffffff2e;
+  --field-line: #ffffff2e;
+  --ink: #eef3fb;
+  --muted: #a3b2c7;
+  --accent: #bcd7ff;
+  --accent-hot: #e0eeff;
+  --accent-soft: #bcd7ff1f;
+  --glass: linear-gradient(150deg, #ffffff14 0%, #ffffff06 45%, #ffffff0c 100%);
+  --glass-solid: #0b121d;
+  --edge: linear-gradient(150deg, #ffffff52 0%, #ffffff12 30%, #ffffff08 62%, #ffffff30 100%);
+  --lift: 0 34px 70px -34px #000d, 0 2px 8px #0007;
+  --shadow: var(--lift);
+  --spring: cubic-bezier(.34, 1.56, .64, 1);
+  --t: 0s; /* aurora phase, set per page load so the drift continues across navigations */
+}
+
+html { background: var(--background); }
+html body { background: transparent; color: var(--ink); }
+html body::before, html body::after { display: none; }
+
+/* ---------- Moving background ---------- */
+.aurora { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; view-transition-name: aurora; background: var(--background); }
+.aurora i { position: absolute; width: 62vmax; aspect-ratio: 1; border-radius: 50%; filter: blur(70px); opacity: .26; will-change: transform; animation: drift 120s linear infinite; animation-delay: var(--t); }
+.aurora i:nth-child(1) { left: -18vmax; top: -22vmax; background: radial-gradient(circle, #3558ff 0%, #3558ff00 66%); animation-duration: 60s; }
+.aurora i:nth-child(2) { right: -22vmax; top: 8vmax; background: radial-gradient(circle, #14c9c0 0%, #14c9c000 64%); opacity: .16; animation-duration: 120s; animation-direction: reverse; }
+.aurora i:nth-child(3) { left: 18vmax; bottom: -34vmax; background: radial-gradient(circle, #8a5cff 0%, #8a5cff00 64%); opacity: .14; animation-duration: 40s; }
+.aurora .grain { position: absolute; inset: 0; opacity: .07; mix-blend-mode: overlay;
+  background: url("grain.svg"); }
+.aurora .glow { position: absolute; left: 0; top: 0; width: 34rem; height: 34rem; margin: -17rem 0 0 -17rem; border-radius: 50%; background: radial-gradient(circle, #bcd7ff1f, transparent 65%); transform: translate3d(var(--gx, 50vw), var(--gy, 30vh), 0); opacity: 0; transition: opacity 600ms; }
+.aurora.live .glow { opacity: 1; }
+@keyframes drift {
+  0%   { transform: translate3d(0, 0, 0) rotate(0) scale(1); }
+  25%  { transform: translate3d(9vmax, 6vmax, 0) rotate(90deg) scale(1.12); }
+  50%  { transform: translate3d(2vmax, 13vmax, 0) rotate(180deg) scale(.94); }
+  75%  { transform: translate3d(-8vmax, 5vmax, 0) rotate(270deg) scale(1.08); }
+  100% { transform: translate3d(0, 0, 0) rotate(360deg) scale(1); }
+}
+
+/* ---------- Glass surfaces ---------- */
+.panel, .terminal, .metrics, .session-card, .account, .auth, .tape, .tour, .help-panel, .palette-card,
+.landing-preview, .landing-stats, .notice {
+  background: radial-gradient(520px circle at var(--mx, 50%) var(--my, -60%), #ffffff17, transparent 60%), var(--glass);
+  -webkit-backdrop-filter: blur(26px) saturate(1.7); backdrop-filter: blur(26px) saturate(1.7);
+  border-color: transparent;
+  box-shadow: inset 0 1px 0 #ffffff26, inset 0 -1px 0 #0000004d, var(--lift);
+}
+.panel, .terminal, .metrics, .session-card, .account, .auth, .landing-preview { border-radius: 1.4rem; }
+.panel::before, .terminal::before, .metrics::before, .session-card::before, .account::before, .auth::before, .tape::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 2;
+  background: var(--edge); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+}
+.tape { position: relative; border-radius: 99px; }
+.notice { border-radius: 1rem; }
+.spotlight::after { display: none; }
+.panel, .terminal, .metrics { transition: transform 500ms var(--ease), box-shadow 500ms var(--ease); }
+.terminal-heading { border-bottom-color: var(--line); }
+.terminal-heading, .terminal thead th { background: transparent; }
+thead th { background: #0b121de6; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+tbody tr { transition: background 250ms var(--ease); }
+tbody tr:hover { background: #ffffff0b; }
+td, th { border-color: var(--line); }
+
+/* ---------- Floating sidebar ---------- */
+.workspace { grid-template-columns: 16rem minmax(0, 1fr); }
+.workspace .header { background: transparent; border: 0; padding: .75rem 0 .75rem .75rem; view-transition-name: sidebar; }
+.workspace .bar { top: .75rem; height: calc(100dvh - 1.5rem); min-height: 0; overflow-y: auto; scrollbar-width: none; gap: 1.2rem; padding: 1.1rem .8rem; position: sticky; border-radius: 1.7rem;
+  background: radial-gradient(420px circle at var(--mx, 0%) var(--my, 0%), #ffffff12, transparent 60%), linear-gradient(170deg, #ffffff10, #ffffff04 40%, #ffffff08);
+  -webkit-backdrop-filter: blur(34px) saturate(1.8); backdrop-filter: blur(34px) saturate(1.8);
+  box-shadow: inset 0 1px 0 #ffffff2e, inset 0 0 0 1px #ffffff12, var(--lift); }
+.workspace .bar nav { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; gap: .1rem; align-content: start;
+  mask-image: linear-gradient(#000 calc(100% - 1.6rem), transparent); }
+.workspace .bar nav a { min-height: 2.35rem; }
+.workspace .bar .side-foot, .workspace .bar .side-search { flex: none; }
+.nav-label { letter-spacing: .12em; opacity: .7; }
+.workspace .bar nav a { z-index: 1; border-radius: .85rem; transition: color 250ms var(--ease), transform 400ms var(--ease); }
+.workspace .bar nav a:hover { background: transparent; transform: translateX(2px); }
+.workspace .bar nav a[aria-current] { background: linear-gradient(180deg, #ffffff22, #ffffff0d); box-shadow: inset 0 1px 0 #ffffff40, 0 8px 22px -12px #6fa4ff80; color: #fff; }
+.workspace .bar nav a[aria-current] svg { stroke: var(--accent-hot); }
+.nav-hover { position: absolute; left: 0; top: 0; width: 100%; border-radius: .85rem; background: #ffffff12; box-shadow: inset 0 1px 0 #ffffff1c; opacity: 0; pointer-events: none; transition: transform 380ms var(--ease), height 380ms var(--ease), opacity 250ms; }
+.nav-hover.on { opacity: 1; }
+.side-search { background: #ffffff0d; border-color: #ffffff1f; border-radius: .95rem; transition: background 250ms, border-color 250ms; }
+.side-search:hover { background: #ffffff17; border-color: #ffffff38; }
+.session-steps li { transition: background 600ms var(--ease), box-shadow 600ms; }
+.session-steps li.on { box-shadow: 0 0 12px #8fbaff99; }
+.live-dot { animation: pulse 2.4s ease-in-out infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 7px #69e3b200; } }
+.avatar { background: linear-gradient(145deg, #dcebff, #8fb8ff); color: #0d2142; }
+
+/* ---------- Controls ---------- */
+button, .button { background: #dcebff; color: #0c2040; border-color: transparent; box-shadow: inset 0 1px 0 #fff, 0 10px 30px -14px #8bb6ffb3;
+  transition: transform 450ms var(--spring), box-shadow 450ms var(--ease), background 300ms; }
+button:hover, .button:hover { background: #fff; transform: translateY(-1px); box-shadow: inset 0 1px 0 #fff, 0 16px 36px -14px #a8caffcc; }
+button.secondary, .button.secondary, button.quiet { background: #ffffff0d; color: var(--ink); border: 1px solid #ffffff29; box-shadow: inset 0 1px 0 #ffffff1f;
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+button.secondary:hover, .button.secondary:hover { background: #ffffff1c; border-color: #ffffff4d; color: #fff; box-shadow: inset 0 1px 0 #ffffff33, 0 10px 24px -14px #000; }
+input:not([type="radio"], [type="checkbox"]), select, textarea { background: #ffffff0a; border-color: #ffffff29; box-shadow: inset 0 1px 2px #0006; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); transition: border-color 250ms, box-shadow 400ms var(--ease), background 250ms; }
+input:not([type="radio"], [type="checkbox"]):hover, select:hover, textarea:hover { border-color: #ffffff4d; background: #ffffff10; }
+input:not([type="radio"], [type="checkbox"]):focus, select:focus, textarea:focus { border-color: var(--accent); background: #ffffff12; box-shadow: 0 0 0 4px #bcd7ff26, 0 0 32px -6px #6fa4ff80; }
+.chips a, .chips button { background: #ffffff0d; border: 1px solid #ffffff1f; color: var(--ink); box-shadow: none; transition: background 250ms, border-color 250ms, transform 450ms var(--spring); }
+.chips a:hover { background: #ffffff1c; transform: translateY(-2px); }
+.chips a[aria-current] { background: #dcebff; color: #0c2040; border-color: #ffffff59; }
+.chip { border-radius: 99px; }
+.help-open { background: #ffffff14; color: var(--ink); border: 1px solid #ffffff2e; -webkit-backdrop-filter: blur(20px) saturate(1.7); backdrop-filter: blur(20px) saturate(1.7); box-shadow: inset 0 1px 0 #ffffff33, 0 16px 34px -16px #000; border-radius: 99px; }
+.help-open:hover { background: #ffffff22; }
+.help-open::after { display: none; }
+dialog::backdrop { background: #03060cb3; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.palette-card, .help-panel { color: var(--ink); border-radius: 1.5rem; }
+:focus-visible { outline-color: var(--accent-hot); }
+::selection { background: #bcd7ff55; color: #fff; }
+
+/* ---------- Public pages: same dark world, no more light notebook ---------- */
+html body.landing, html body.account-entry { background: transparent; color: var(--ink); }
+html body:not(.workspace) .header { background: transparent; border-color: transparent; position: sticky; top: 0; z-index: 20;
+  -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6);
+  mask-image: linear-gradient(#000 70%, transparent); }
+html body.landing .header, html body.account-entry .header { background: #060a1266; border-color: transparent; }
+html body.landing .brand, html body.account-entry .brand { color: var(--ink); }
+html body.landing .bar nav a, html body.account-entry .bar nav a { color: var(--ink); border: 1px solid #ffffff2e; background: #ffffff10; border-radius: 99px; box-shadow: inset 0 1px 0 #ffffff26; }
+html body.landing .bar nav a:hover, html body.account-entry .bar nav a:hover { background: #ffffff1f; }
+.landing .help-open { border-color: #ffffff2e; }
+.landing-copy h1 { color: var(--ink); }
+.landing-copy p, .landing-stats dt, .landing-steps p { color: var(--muted); }
+.landing-copy .button { background: #dcebff; color: #0c2040; }
+.landing-text-link { color: var(--accent); }
+.landing-text-link:hover { color: #fff; }
+.landing-stats { border: 0; padding: .4rem 1.3rem; border-radius: 1.4rem; }
+.landing-stats > div { border-color: var(--line); }
+.landing-stats dd { color: var(--ink); }
+.landing-guide, .landing-steps li { color: var(--ink); border-color: var(--line); }
+.landing-preview { transform-style: preserve-3d; transition: transform 600ms var(--ease); }
+.auth-layout .auth { background: radial-gradient(520px circle at var(--mx, 50%) var(--my, -60%), #ffffff17, transparent 60%), var(--glass); color: var(--ink); border: 0; box-shadow: inset 0 1px 0 #ffffff26, var(--lift); }
+/* Border beam: one light travelling round the sign-in card */
+.auth::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none; z-index: 3;
+  background: conic-gradient(from var(--beam), transparent 0 78%, #8fbaff 90%, #fff 96%, transparent); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: beam 7s linear infinite; }
+@keyframes beam { to { --beam: 360deg; } }
+
+/* ---------- Motion ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  /* Page arrives: blur-in with a staggered rise. Different elements get different delays. */
+  .workspace main > *, body:not(.workspace) main > * { animation: rise 900ms var(--ease) both; }
+  main > :nth-child(2) { animation-delay: 70ms; } main > :nth-child(3) { animation-delay: 140ms; } main > :nth-child(4) { animation-delay: 210ms; }
+  main > :nth-child(5) { animation-delay: 280ms; } main > :nth-child(6) { animation-delay: 350ms; } main > :nth-child(n+7) { animation-delay: 420ms; }
+  .workspace .header { animation: slide-in 800ms var(--ease) both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(22px) scale(.985); filter: blur(10px); } }
+  @keyframes slide-in { from { opacity: 0; transform: translateX(-24px); filter: blur(8px); } }
+  /* Headline words resolve one after another */
+  .w { display: inline-block; animation: word 900ms var(--ease) both; animation-delay: calc(120ms + var(--i) * 55ms); }
+  @keyframes word { from { opacity: 0; transform: translateY(.5em); filter: blur(12px); } }
+  /* Below-the-fold blocks reveal on scroll */
+  .js .rv { opacity: 0; transform: translateY(28px) scale(.985); filter: blur(8px); transition: opacity 800ms var(--ease), transform 800ms var(--ease), filter 800ms var(--ease); }
+  .js .rv.rv-in { opacity: 1; transform: none; filter: none; }
+  /* Page change: old page blurs away, new one resolves in. Sidebar and aurora persist. */
+  ::view-transition-old(root) { animation: vt-out 240ms var(--ease) both; }
+  ::view-transition-new(root) { animation: vt-in 520ms var(--ease) 60ms both; }
+  ::view-transition-group(sidebar), ::view-transition-group(aurora) { animation-duration: 0s; }
+  ::view-transition-old(aurora) { display: none; }
+  @keyframes vt-out { to { opacity: 0; filter: blur(8px); transform: scale(.992); } }
+  @keyframes vt-in { from { opacity: 0; filter: blur(10px); transform: translateY(14px); } }
+  .tape-track { animation-duration: 70s; }
+  .live-dot { animation: pulse 2.4s ease-in-out infinite; }
+}
+@media (prefers-reduced-motion: reduce) { .aurora i, .auth::after { animation: none; } }
+:root[data-motion="paused"] .aurora i, :root[data-motion="paused"] .auth::after { animation-play-state: paused !important; animation: none !important; }
+:root[data-motion="paused"] .rv { opacity: 1; transform: none; filter: none; }
+
+@media (max-width: 860px) {
+  .workspace { grid-template-columns: 1fr; }
+  .workspace .header { padding: .6rem .6rem 0; }
+  .workspace .bar { position: relative; top: 0; height: auto; border-radius: 1.4rem; }
+  .aurora i { filter: blur(50px); }
+}
+.workspace .bar .nav-group + .nav-group { margin-top: .8rem; }
