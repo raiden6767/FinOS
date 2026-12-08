@@ -101,7 +101,7 @@ For USD cash dividends, run `python -m flask --app finos import-dividends --help
 
 ## Learn
 
-**Learn** organizes 15 lessons into Investment foundations, Trading and execution, and Derivatives and research. Each lesson ends with a quiz. FinOS saves your best score and marks 70% or higher as passing.
+**Learn** organizes 22 lessons into Investment foundations, Trading and execution, and Derivatives and research. Each lesson ends with a quiz. FinOS saves your best score and marks 70% or higher as passing.
 
 Use **Flashcards** to recall glossary definitions or **Practice scenarios** to get feedback on a trading decision. The **Guided trading lab** asks you to choose an order, predict when it will fill and settle, and compare those predictions with a simulated receipt. **Company comparison** asks you to calculate free cash flow and valuation for two fictional companies, then decide what to investigate next.
 
