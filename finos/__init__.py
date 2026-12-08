@@ -226,9 +226,9 @@ def create_app(config=None):
         if request.method == "POST":
             username = request.form.get("username", "").strip().lower()
             password = request.form.get("password", "")
-            if not re.fullmatch("[a-z0-9_]{3,24}", username) or not 10 <= len(password) <= 128:
+            if not re.fullmatch("[a-z0-9_]{3,24}", username) or not 6 <= len(password) <= 128:
                 return render_template("auth.html", register=True,
-                                       error="Use 3–24 letters, numbers or underscores and a 10–128 character password."), 400
+                                       error="Use 3–24 letters, numbers or underscores and a 6–128 character password."), 400
             password_hash = generate_password_hash(password)
             connection = db()
             try:
