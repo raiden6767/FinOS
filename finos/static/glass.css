@@ -165,7 +165,7 @@ html body.landing .bar nav a:hover, html body.account-entry .bar nav a:hover { b
   ::view-transition-old(aurora) { display: none; }
   @keyframes vt-out { to { opacity: 0; filter: blur(8px); transform: scale(.992); } }
   @keyframes vt-in { from { opacity: 0; filter: blur(10px); transform: translateY(14px); } }
-  .tape-track { animation-duration: 70s; }
+  .tape-track { animation-duration: 160s; }
   .live-dot { animation: pulse 2.4s ease-in-out infinite; }
 }
 @media (prefers-reduced-motion: reduce) { .aurora i, .auth::after { animation: none; } }
