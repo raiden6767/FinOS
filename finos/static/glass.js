@@ -37,7 +37,8 @@
     nav.addEventListener("pointerleave", () => pill.classList.remove("on"));
     nav.addEventListener("focusin", e => { const a = e.target.closest("a"); if (a) moveTo(a); });
     nav.addEventListener("focusout", () => pill.classList.remove("on"));
-    nav.querySelector('[aria-current]')?.scrollIntoView({ block: "nearest" });
+    const cur = nav.querySelector("[aria-current]");
+    if (cur) nav.scrollTop = cur.offsetTop - nav.clientHeight / 2 + cur.offsetHeight / 2;
   }
 
   // Headline resolves word by word.
