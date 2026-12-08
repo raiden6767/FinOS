@@ -12,6 +12,8 @@ Beyond market, limit and stop orders, the terminal has bracket/OCO/trailing orde
 
 **Windows:** Install Python 3.10 or newer and double-click `run.cmd`. It creates a local virtual environment and installs Flask on first use. Open http://127.0.0.1:5000 and keep the command window open. From PowerShell, run `.\run.cmd --check` to run the test suite instead of starting the server.
 
+If the Windows launcher reports an error, leave the window open and read the lines above the pause prompt. If you are using an earlier copy that closes immediately, open PowerShell in the extracted FinOS folder and run `.\run.cmd` there to keep its output visible.
+
 Use Python 3.10 or newer. From the repository directory on Windows (PowerShell):
 
 ```powershell

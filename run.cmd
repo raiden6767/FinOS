@@ -1,6 +1,7 @@
 @echo off
 setlocal
-pushd "%~dp0" || exit /b 1
+pushd "%~dp0"
+if errorlevel 1 goto folder_failed
 set "FINOS_PYTHON=.venv\Scripts\python.exe"
 
 if exist "%FINOS_PYTHON%" goto verify_environment
@@ -33,11 +34,19 @@ if /i "%~1"=="--check" goto check_program
 echo Open the local address printed below.
 echo Keep this window open. Press Ctrl+C to stop the server.
 "%FINOS_PYTHON%" -m flask --app finos run --host 127.0.0.1
+set "FINOS_EXIT=%ERRORLEVEL%"
+if not "%FINOS_EXIT%"=="0" goto server_failed
 goto finish
 
 :check_program
 "%FINOS_PYTHON%" -m unittest discover -s tests -v
+set "FINOS_EXIT=%ERRORLEVEL%"
 goto finish
+
+:folder_failed
+echo FinOS could not open its project folder.
+set "FINOS_EXIT=1"
+goto show_error
 
 :missing_python
 echo FinOS needs Python 3.10 or later. Install it and enable the Python launcher or PATH.
@@ -51,10 +60,21 @@ goto failed
 echo FinOS setup failed. Check the output above and rerun run.cmd.
 
 :failed
+set "FINOS_EXIT=1"
 popd
-exit /b 1
+goto show_error
+
+:server_failed
+echo FinOS stopped with exit code %FINOS_EXIT%.
+popd
+
+:show_error
+if /i "%~1"=="--check" exit /b %FINOS_EXIT%
+echo.
+echo The error above may explain why FinOS could not start.
+pause
+exit /b %FINOS_EXIT%
 
 :finish
-set "FINOS_EXIT=%ERRORLEVEL%"
 popd
 exit /b %FINOS_EXIT%
