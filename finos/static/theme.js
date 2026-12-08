@@ -7,3 +7,4 @@ try {
 } catch {
   // Use the system motion preference if storage is unavailable.
 }
+document.documentElement.style.setProperty("--t", -((Date.now() / 1000) % 120) + "s"); // aurora keeps its phase between pages
