@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% block title %}AI tutor · Learn · FinOS{% endblock %}
+{% block content %}
+<div class="section-heading"><div>
+  <h1>AI tutor</h1>
+  <p>Ask for a worked example, review a trading concept, or get a simpler explanation of a lesson.</p>
+</div></div>
+<section class="terminal spotlight">
+  {% if available %}
+  <form method="post" class="stack" action="{{ url_for('learn.ask_tutor') }}">
+    {{ csrf() }}
+    <label>Lesson context
+      <select name="lesson">
+        <option value="">General trading question</option>
+        {% for lesson in lessons %}
+        <option value="{{ lesson[0] }}"{% if topic == lesson[0] %} selected{% endif %}>{{ lesson[1] }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Your question
+      <textarea name="question" rows="4" maxlength="{{ max_length }}" required>{{ question }}</textarea>
+    </label>
+    <p class="muted">Your question and the selected lesson text are sent to the configured model server. Avoid including personal information or API keys.</p>
+    <div><button type="submit">Ask the tutor</button></div>
+  </form>
+  {% else %}
+  <p>The AI tutor is off. Configure a hosted API key or a local model endpoint in the environment that starts FinOS, then restart the app.</p>
+  {% endif %}
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  {% if answer %}
+  <h2>AI explanation</h2>
+  {% for paragraph in answer.splitlines() if paragraph.strip() %}<p>{{ paragraph }}</p>{% endfor %}
+  {% endif %}
+</section>
+<p class="lede-links"><a href="{{ url_for('learn.index') }}">Back to Learn</a></p>
+{% endblock %}

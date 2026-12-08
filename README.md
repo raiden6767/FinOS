@@ -1,8 +1,12 @@
 # FinOS
 
+[Project guide](docs/PROJECT_GUIDE.md) · [University project proposal](docs/PROJECT_PROPOSAL.md)
+
+Classroom submission files are available as [proposal PDF](docs/submission/FinOS_Project_Proposal.pdf), [editable Word proposal](docs/submission/FinOS_Project_Proposal.docx), and [PowerPoint presentation](docs/submission/FinOS_Presentation.pptx).
+
 FinOS is a paper-trading terminal. Each account opens with **$10,000 in virtual USD**. Trade 107 synthetic instruments across stocks, ETFs, mutual funds, bonds, forex, crypto and commodity futures, plus fictional IPOs.
 
-Beyond market, limit and stop orders, the terminal has bracket/OCO/trailing orders with time-in-force, short selling with margin and auto-cover, long options (Black-Scholes, cash-settled), price alerts, a chart wall, market overview, analytics (equity curve, drawdown, Sharpe), a leaderboard, and virtual funding. Prices follow a four-session synthetic scenario. The live ticks you see are cosmetic; fills always use the session price.
+Beyond market, limit and stop orders, the terminal has bracket/OCO/trailing orders with time-in-force, short selling with margin and auto-cover, long options (Black-Scholes, cash-settled), price alerts, a chart wall, market overview, analytics (equity curve, drawdown, Sharpe), a leaderboard, and virtual funding. Prices follow a four-session synthetic scenario. Eligible market orders can use simulated live ticks and slippage. Other pricing rules depend on the order and instrument.
 
 ## Run locally
 
@@ -36,7 +40,7 @@ Use the database backup command below before updating. FinOS applies pending sch
 
 Remove `--dry-run` to commit the validated batch. The CSV contains three manually authored equity identities and no quotes or financial data. The command works locally with an operator-supplied CSV, records provenance and checksum, and rejects the entire file when validation fails. Open **Markets → Imported catalog** to inspect the results.
 
-To try Replay and Labs without licensed data, import the bundled synthetic sample (random-walk bars for AAPL, MSFT and NVDA; not market data):
+After committing the instrument identities above, try Replay and Labs with the bundled synthetic sample (random-walk bars for AAPL, MSFT and NVDA; not market data):
 
 ```bash
 python -m flask --app finos import-history data/samples/history.csv --source-url https://example.invalid/finos-synthetic-sample --retrieved-on 2026-12-07 --permission-note "Synthetic random-walk sample bars generated for FinOS demos; not market data"
@@ -56,7 +60,7 @@ The replay model uses the next recorded open and caps each order to 1% of the pr
 
 Both markets offer native Canvas line, area, candlestick, and OHLC charts. Use the chart controls to change range and arrow keys to inspect a bar. **Pause motion** pauses the ambient background. The app also honors system reduced-motion settings.
 
-See [PRD.md](PRD.md) for the master specification and [IMPLEMENTATION.md](IMPLEMENTATION.md) for verified status.
+See [PRD.md](PRD.md) for the original requirements and [IMPLEMENTATION.md](IMPLEMENTATION.md) for the implementation checklist.
 
 ## Practice flow
 
@@ -66,7 +70,7 @@ See [PRD.md](PRD.md) for the master specification and [IMPLEMENTATION.md](IMPLEM
 4. Advance from Opening to Rally, Pullback, and Recovery. In Recovery, review how your portfolio changed, how many trades you filled, and how much of your portfolio is in its largest holding. You can keep practicing at Recovery prices.
 5. Return to **Learn** and check your understanding. FinOS saves completed quizzes.
 
-Every quote is synthetic. The sample prices move through a fixed offline scenario and round to $10 increments so fractional trades are exact to the cent. Synthetic market orders support 0.001-unit increments and fill at the displayed quote. Limit orders can wait for a later stage. The app uses real instrument identifiers for recognition, with virtual funds and no connections to live feeds or brokers. This release covers market and limit buy and sell orders and guided basics. Options cover calls, puts, straddles, strangles and vertical debit and credit spreads (credit spreads hold their full width as collateral); you can also write calls and puts (calls hold 150% of share value, puts are cash-secured, losses are capped at cash), and there is no AI mentoring. A future optional mentoring integration belongs on the backend and would run only for the final session review.
+Every quote is synthetic. The sample prices move through a fixed offline scenario and round to $10 increments so fractional trades are exact to the cent. Synthetic market orders support 0.001-unit increments and fill at the displayed quote. Limit orders can wait for a later stage. The app uses real instrument identifiers for recognition, with virtual funds and no connections to live feeds or brokers. This release covers market and limit buy and sell orders and guided basics. Options cover calls, puts, straddles, strangles and vertical debit and credit spreads (credit spreads hold their full width as collateral); you can also write calls and puts (calls hold 150% of share value, puts are cash-secured, losses are capped at cash), and the optional AI tutor can explain simulated fills and portfolio challenge results.
 
 Each opening virtual balance and fill posts an immutable, balanced USD cash journal. The portfolio reconciles the wallet against the journal before displaying totals. Existing wallets get an opening entry inferred from their balance and fill history and one entry for each recorded fill. Synthetic spot sales consume the oldest purchase lots first (FIFO). The portfolio shows remaining cost basis and unrealized P&L alongside realized P&L from settled sales. FinOS allocates whole-cent amounts across partial fills without losing the final cent. Existing fills are backfilled during migration. The historical replay wallet still uses its separate accounting model.
 
@@ -95,7 +99,36 @@ For USD cash dividends, run `python -m flask --app finos import-dividends --help
 
 ## Learn
 
-The **Learn** page has twelve short lessons (orders, profit and loss, diversification, settlement, options, spreads, short selling, position sizing, IPOs, alerts, backtests, journaling). Each links to the live page it teaches and ends with a quiz; the best score per lesson is saved and 70% passes. Lesson text lives in `finos/lessons.py`. Options, Short selling, Portfolio and the order ticket link back to the matching lesson.
+**Learn** organizes 15 lessons into Investment foundations, Trading and execution, and Derivatives and research. Each lesson ends with a quiz. FinOS saves your best score and marks 70% or higher as passing.
+
+Use **Flashcards** to recall glossary definitions or **Practice scenarios** to get feedback on a trading decision. In the **Portfolio challenge**, allocate a hypothetical $10,000 across stocks, bonds, and cash, then compare your result with a 60/40 benchmark and identify which holding drove the largest loss. The exercise uses its own virtual balance.
+
+### Optional AI tutor
+
+Open **Learn → AI tutor** to ask a question with optional lesson context. On a portfolio challenge result or synthetic spot receipt, choose **Explain with AI**. FinOS calculates the figures locally and sends the relevant data to the configured model server only when requested.
+
+**OpenAI:** Set `FINOS_OPENAI_API_KEY` in the environment that starts Flask. The default model is `gpt-4.1-mini`. Set `FINOS_OPENAI_MODEL` to use another model that supports the Responses API.
+
+**Another hosted provider:** Set `FINOS_TUTOR_BASE_URL` to the provider’s HTTPS OpenAI-compatible API base URL, `FINOS_TUTOR_MODEL` to its model ID, and `FINOS_TUTOR_API_KEY` to that provider’s key. For example, the base URL for OpenRouter is `https://openrouter.ai/api/v1`. FinOS appends `/chat/completions` and sends the key as a bearer token. Use the provider’s compatible endpoint or a gateway that provides this API. On Bash, to enter a key without echoing it or recording it in command history:
+
+```sh
+read -rsp 'Provider API key: ' FINOS_TUTOR_API_KEY
+echo
+export FINOS_TUTOR_API_KEY
+```
+
+**Local Ollama:** Start Ollama and make a model available, for example with `ollama pull llama3.2`. Then start FinOS with:
+
+```sh
+env -u FINOS_TUTOR_API_KEY \
+  FINOS_TUTOR_BASE_URL=http://127.0.0.1:11434/v1 \
+  FINOS_TUTOR_MODEL=llama3.2 \
+  .venv/bin/python -m flask --app finos run
+```
+
+For LM Studio or another OpenAI-compatible server, use its API base URL and model ID. The endpoint must be reachable from the machine or container running Flask. HTTP is supported on loopback. Other servers require HTTPS. A custom base URL uses only `FINOS_TUTOR_API_KEY`, if set, and never reuses `FINOS_OPENAI_API_KEY`.
+
+Restart FinOS after changing the configuration. Hosted calls can incur charges. The configuration is shared by signed-in users of that FinOS server. Lessons, quizzes, simulations, and built-in feedback work without a model configured.
 
 ## Market discovery
 

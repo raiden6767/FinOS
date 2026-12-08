@@ -4,7 +4,7 @@
 <div class="section-heading"><div><h1>{{ item[1] }}</h1><p>{{ item[2] }} · {{ item[3] }} min · {{ item[6] }}</p></div></div>
 <div class="overview-grid">
   <section class="terminal spotlight wide-2" aria-label="Lesson">{% for heading, text in item[7] %}<h2>{{ heading }}</h2><p>{{ text }}</p>{% endfor %}
-    <p><a class="button secondary" href="{{ url_for(item[4]) }}">{{ item[5] }} to try it</a></p></section>
+    <p><a class="button secondary" href="{{ url_for(item[4]) }}">{{ item[5] }} to try it</a> <a class="button secondary" href="{{ url_for('learn.ask_tutor', lesson=item[0]) }}">Ask the AI tutor</a></p></section>
   <section class="terminal spotlight wide-2" aria-label="Quiz"><h2>Quiz</h2>
     {% if result %}<p role="status"><strong>You scored {{ result.score }} of {{ result.total }}.</strong> {{ 'Passed.' if result.score * 100 >= result.total * 70 else 'You need 70% to pass. Review the lesson and try again.' }}</p>
     {% elif best %}<p class="muted">Best so far: {{ best.best }}/{{ best.total }}.</p>{% endif %}

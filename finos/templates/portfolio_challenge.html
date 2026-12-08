@@ -1,0 +1,83 @@
+{% extends 'base.html' %}
+{% block title %}Portfolio challenge · Learn · FinOS{% endblock %}
+{% block content %}
+<div class="section-heading"><div>
+  <h1>Portfolio challenge</h1>
+  <p>Allocate {{ starting | money }} in a hypothetical portfolio and test it against a downturn. This exercise uses a separate virtual balance.</p>
+</div></div>
+
+<div class="overview-grid">
+  <section class="terminal spotlight wide-2" aria-labelledby="allocation-title">
+    <h2 id="allocation-title">Choose a goal and allocate</h2>
+    <form method="post" class="stack">
+      {{ csrf() }}
+      <fieldset>
+        <legend>Investment goal</legend>
+        {% for key, item in challenges.items() %}
+        <label class="check"><input type="radio" name="goal" value="{{ key }}"{% if key == goal %} checked{% endif %}> {{ item.title }}</label>
+        <p class="muted">{{ item.goal }}</p>
+        {% endfor %}
+      </fieldset>
+      <fieldset>
+        <legend>Allocation percentages must total 100%</legend>
+        {% for key, label in assets %}
+        <label>{{ label }} (%) <input type="number" name="{{ key }}" min="0" max="100" step="1" value="{{ values[key] }}" required></label>
+        {% endfor %}
+      </fieldset>
+      <div><button type="submit">Run downturn</button></div>
+    </form>
+  </section>
+
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  {% if result %}
+  <section class="terminal spotlight wide-2" aria-labelledby="results-title">
+    <h2 id="results-title">Downturn results</h2>
+    <p>{{ challenge.market }}</p>
+    <p><strong>{{ result.end | money }} remaining</strong> ({{ '%+.2f%%' | format(result.change / starting * 100) }}). {{ 'You met' if result.end >= challenge.minimum else 'You fell short of' }} the {{ challenge.minimum | money }} target.</p>
+    <p>The 60% stocks and 40% bonds benchmark ends at {{ benchmark.end | money }} ({{ '%+.2f%%' | format(benchmark.change / starting * 100) }}). Use it as a comparison under the same shocks.</p>
+    <div class="table-wrap">
+      <table>
+        <caption>How each asset affected your result</caption>
+        <thead><tr><th scope="col">Asset</th><th scope="col">Weight</th><th scope="col">Asset return</th><th scope="col">Start</th><th scope="col">Change</th><th scope="col">End</th></tr></thead>
+        <tbody>{% for row in result.rows %}
+          <tr><th scope="row">{{ row.label }}</th><td>{{ row.weight }}%</td><td>{{ '%+d%%' | format(row.asset_return) }}</td><td>{{ row.start | money }}</td><td>{{ row.change | money }}</td><td>{{ row.end | money }}</td></tr>
+        {% endfor %}</tbody>
+      </table>
+    </div>
+    {% if ai_enabled %}
+    <form method="post" class="stack">
+      {{ csrf() }}
+      <input type="hidden" name="goal" value="{{ goal }}">
+      {% for key, value in values.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+      <p class="muted">This sends the hypothetical allocation and calculated results to the configured model server.</p>
+      <div><button type="submit" name="action" value="ai-explain">Explain with AI</button></div>
+    </form>
+    {% endif %}
+    {% include '_tutor_feedback.html' %}
+  </section>
+
+  <section class="terminal spotlight wide-2" aria-labelledby="reflection-title">
+    <h2 id="reflection-title">Explain the result</h2>
+    <form method="post" class="stack">
+      {{ csrf() }}
+      <input type="hidden" name="goal" value="{{ goal }}">
+      {% for key, value in values.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+      <fieldset>
+        <legend>Which holding contributed the largest dollar loss? If two tied, choose either.</legend>
+        {% for key, label in assets + (('none', 'No holding lost value'),) %}
+        <label class="check"><input type="radio" name="driver" value="{{ key }}" required{% if key == selected %} checked{% endif %}> {{ label }}</label>
+        {% endfor %}
+      </fieldset>
+      {% if reflection is not none %}
+      <p role="status"><strong>{{ 'Correct.' if reflection else 'Try again.' }}</strong> {% if reflection %}A holding’s contribution is its starting dollar allocation multiplied by its percentage change. Compare the dollar changes when explaining the portfolio’s result.{% else %}Compare the dollar changes in the table and look for the largest loss.{% endif %}</p>
+      {% endif %}
+      <div><button type="submit" name="action" value="reflect">Check explanation</button></div>
+    </form>
+    <p>Try another allocation. What would you change for a shorter time horizon? What might you give up if stocks later recover?</p>
+    <p class="muted">This exercise applies one hypothetical shock and excludes trading costs, dividends, and taxes. A single downturn cannot measure long-term growth.</p>
+  </section>
+  {% endif %}
+</div>
+
+<p class="lede-links"><a href="{{ url_for('learn.lesson', slug='portfolio-review') }}">Learn about benchmarks and rebalancing</a> · <a href="{{ url_for('learn.index') }}">Back to Learn</a></p>
+{% endblock %}

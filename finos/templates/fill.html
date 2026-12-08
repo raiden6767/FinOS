@@ -19,6 +19,19 @@
     {% endif %}
   </dl>
 </section>
+{% if ai_enabled or ai_error %}
+<section class="portfolio-section" aria-labelledby="receipt-tutor-title">
+  <h2 id="receipt-tutor-title">Understand this fill</h2>
+  {% if ai_enabled %}
+  <form method="post" class="stack">
+    {{ csrf() }}
+    <p class="muted">This sends the simulated fill amounts and settlement status to the configured model server.</p>
+    <div><button type="submit">Explain with AI</button></div>
+  </form>
+  {% endif %}
+  {% include '_tutor_feedback.html' %}
+</section>
+{% endif %}
 {% if review %}
 <section class="portfolio-section" aria-label="Trade review"><h2>Trade review</h2>
   <p>Result of the lots sold: <strong class="{{ 'gain' if review.gain > 0 else 'loss' if review.gain < 0 else '' }}">{{ '+' if review.gain > 0 else '' }}{{ review.gain | money }} ({{ '%+.1f%%' | format(review.pct) }})</strong>. {{ review.tip }}</p>

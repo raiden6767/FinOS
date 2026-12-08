@@ -1,6 +1,29 @@
 {% extends 'base.html' %}
-{% block title %}Glossary · Learn · FinOS{% endblock %}
+{% block title %}{{ 'Flashcards' if flashcards else 'Glossary' }} · Learn · FinOS{% endblock %}
 {% block content %}
-<div class="section-heading"><div><h1>Glossary</h1><p>Plain-language definitions of the terms used across FinOS. <a href="{{ url_for('learn.index') }}">Back to lessons</a></p></div></div>
-<section class="terminal spotlight" aria-label="Terms"><dl class="glossary-list">{% for term, meaning in terms %}<dt>{{ term }}</dt><dd>{{ meaning }}</dd>{% endfor %}</dl></section>
+<div class="section-heading">
+  <div>
+    <h1>{{ 'Flashcards' if flashcards else 'Glossary' }}</h1>
+    <p>{{ 'Recall a definition, then open the card to check it.' if flashcards else 'Plain-language definitions of the terms used across FinOS.' }}</p>
+  </div>
+</div>
+<p class="lede-links">
+  {% if flashcards %}<a href="{{ url_for('learn.glossary') }}">Read the glossary</a>
+  {% else %}<a href="{{ url_for('learn.glossary', mode='flashcards') }}">Study with flashcards</a>{% endif %}
+  · <a href="{{ url_for('learn.index') }}">Back to Learn</a>
+</p>
+<section class="terminal spotlight" aria-label="{{ 'Flashcards' if flashcards else 'Terms' }}">
+  {% if flashcards %}
+  <div class="stack">
+    {% for term, meaning in terms %}
+    <details>
+      <summary>{{ term }}</summary>
+      <p>{{ meaning }}</p>
+    </details>
+    {% endfor %}
+  </div>
+  {% else %}
+  <dl class="glossary-list">{% for term, meaning in terms %}<dt>{{ term }}</dt><dd>{{ meaning }}</dd>{% endfor %}</dl>
+  {% endif %}
+</section>
 {% endblock %}

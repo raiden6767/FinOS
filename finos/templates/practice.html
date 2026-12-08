@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% block title %}{{ scenario.title if scenario else 'Practice scenarios' }} · FinOS{% endblock %}
+{% block content %}
+<div class="section-heading">
+  <div>
+    <h1>{{ scenario.title if scenario else 'Practice scenarios' }}</h1>
+    {% if not scenario %}<p>Work through a trading decision and get feedback. These exercises use separate, hypothetical trades.</p>{% endif %}
+  </div>
+</div>
+{% if scenario %}
+<section class="terminal spotlight">
+  <form method="post" class="stack">
+    {{ csrf() }}
+    <fieldset>
+      <legend>{{ scenario.prompt }}</legend>
+      {% for label, explanation in scenario.choices %}
+      <label class="check"><input type="radio" name="choice" value="{{ loop.index0 }}" required{% if selected == loop.index0 %} checked{% endif %}> {{ label }}</label>
+      {% endfor %}
+    </fieldset>
+    {% if selected is not none %}
+    <p role="status"><strong>{{ 'Correct.' if selected == scenario.answer else 'Not quite.' }}</strong> {{ scenario.choices[selected][1] }}</p>
+    {% endif %}
+    <div class="lp-cta">
+      <button type="submit">{{ 'Check another answer' if selected is not none else 'Check answer' }}</button>
+      {% if scenario.lesson %}<a class="button secondary" href="{{ url_for('learn.lesson', slug=scenario.lesson) }}">Read the related lesson</a>{% endif %}
+      <a class="button secondary" href="{{ url_for('learn.practice_index') }}">All scenarios</a>
+    </div>
+  </form>
+</section>
+{% else %}
+<ul class="glossary">
+  {% for slug, item in scenarios.items() %}
+  <li><a href="{{ url_for('learn.practice_scenario', slug=slug) }}">{{ item.title }}</a></li>
+  {% endfor %}
+</ul>
+<p><a href="{{ url_for('learn.index') }}">Back to Learn</a></p>
+{% endif %}
+{% endblock %}

@@ -2,7 +2,7 @@ import unittest
 
 import tests.test_finos as base
 from finos.db import get_db
-from finos.lessons import LESSONS
+from finos.lessons import COURSE_ORDER, LESSONS
 
 
 class LearnTest(unittest.TestCase):
@@ -10,6 +10,7 @@ class LearnTest(unittest.TestCase):
 
     def test_lessons_are_well_formed(self):
         self.assertEqual(len({l[0] for l in LESSONS}), len(LESSONS))
+        self.assertCountEqual(COURSE_ORDER, [lesson[0] for lesson in LESSONS])
         for l in LESSONS:
             self.assertTrue(l[7] and l[8], l[0])
             for q in l[8]:
@@ -33,6 +34,63 @@ class LearnTest(unittest.TestCase):
         with self.app.app_context():
             row = get_db().execute("SELECT best, attempts FROM lesson_progress").fetchone()
         self.assertEqual(tuple(row), (3, 3))
+
+    def test_practice_scenarios_give_feedback_without_recording_quiz_progress(self):
+        self.assertEqual(self.client.get("/learn/practice").status_code, 302)
+        self.register("practice_user")
+        self.assertIn(b"/learn/practice", self.client.get("/learn/").data)
+        self.assertIn(b"Set a maximum purchase price", self.client.get("/learn/practice").data)
+        path = "/learn/practice/limit-order"
+        page = self.client.get(path)
+        self.assertEqual(page.status_code, 200)
+        self.assertNotIn(b"highest price you will accept", page.data)
+        self.assertIn(b"Not quite.", self.post(path, choice="0").data)
+        correct = self.post(path, choice="1")
+        self.assertIn(b"Correct.", correct.data)
+        self.assertIn(b"highest price you will accept", correct.data)
+        self.assertEqual(self.post(path, choice="9").status_code, 400)
+        self.assertEqual(self.client.get("/learn/practice/missing").status_code, 404)
+        with self.app.app_context():
+            self.assertEqual(get_db().execute("SELECT count(*) FROM lesson_progress").fetchone()[0], 0)
+
+    def test_flashcards_reuse_glossary_terms(self):
+        self.register("flashcard_user")
+        learn = self.client.get("/learn/")
+        self.assertIn(b"/learn/glossary?mode=flashcards", learn.data)
+        glossary = self.client.get("/learn/glossary")
+        flashcards = self.client.get("/learn/glossary?mode=flashcards")
+        self.assertIn(b"<dl", glossary.data)
+        self.assertIn(b"<details>", flashcards.data)
+        self.assertIn(b"<summary>", flashcards.data)
+        self.assertNotIn(b"<details open", flashcards.data)
+
+    def test_portfolio_challenge_scores_both_goals_without_changing_the_account(self):
+        path = "/learn/portfolio-challenge"
+        self.assertEqual(self.client.get(path).status_code, 302)
+        self.register("allocation_user")
+        self.assertIn(path.encode(), self.client.get("/learn/").data)
+        fields = {"goal": "near-term", "stocks": "20", "bonds": "40", "cash": "40"}
+        page = self.post(path, **fields)
+        self.assertEqual(page.status_code, 200)
+        self.assertIn(b"$9,300.00", page.data)
+        self.assertIn(b"$8,300.00", page.data)
+        self.assertIn(b"You fell short of", page.data)
+        self.assertIn(b"Correct.", self.post(path, **fields, action="reflect", driver="stocks").data)
+        self.assertIn(b"Try again.", self.post(path, **fields, action="reflect", driver="bonds").data)
+
+        fields.update(goal="long-term", stocks="0", bonds="40", cash="60")
+        page = self.post(path, **fields, action="reflect", driver="none")
+        self.assertIn(b"$10,200.00", page.data)
+        self.assertIn(b"You met", page.data)
+        self.assertIn(b"Correct.", page.data)
+        self.assertEqual(self.post(path, **dict(fields, stocks="-1")).status_code, 400)
+        self.assertEqual(self.post(path, **dict(fields, bonds="20")).status_code, 400)
+        self.assertEqual(self.post(path, **dict(fields, goal="missing")).status_code, 400)
+        with self.app.app_context():
+            connection = get_db()
+            self.assertEqual(connection.execute("SELECT cash FROM users").fetchone()[0], 1_000_000)
+            self.assertEqual(connection.execute("SELECT count(*) FROM lesson_progress").fetchone()[0], 0)
+
 
 
 class HelpTest(unittest.TestCase):

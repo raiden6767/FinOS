@@ -35,6 +35,7 @@ from .account import account, new_recovery_code
 from .goals import goals
 from .journal import journal
 from .learn import learn
+from . import tutor
 from .labs import labs
 from .replay import replay
 from .reports import reports
@@ -614,7 +615,7 @@ def create_app(config=None):
         flash("Order cancelled. Its reservation was released.", "success")
         return redirect(url_for("spot_orders"), code=303)
 
-    @app.get("/fills/<int:fill_id>")
+    @app.route("/fills/<int:fill_id>", methods=["GET", "POST"])
     @signed_in
     def fill_receipt(fill_id):
         connection = db()
@@ -644,14 +645,39 @@ def create_app(config=None):
                 tip = "A gain. Check whether you sold on a plan or on a feeling, and write that down in the journal."
                 lesson = "journal"
             elif gain < 0:
-                tip = "A loss. Compare it with the exit you intended. A stop order would have limited it in advance."
+                tip = "A loss. Compare it with the exit you intended. A stop can trigger an exit, and the fill price can differ from the stop price."
                 lesson = "risk"
             else:
                 tip = "Break-even after fees."
                 lesson = "pnl"
             review = {"gain": gain, "pct": pct, "tip": tip, "lesson": lesson}
-        return render_template("fill.html", fill=fill, journal=journal, allocations=allocations,
-                               settlement=settlement, stages=MARKET_STAGES, review=review)
+        ai_enabled = tutor.enabled()
+        ai_answer = ai_error = None
+        if request.method == "POST":
+            facts = {
+                "side": fill["side"],
+                "quantity_milliunits": fill["units"],
+                "fill_price_cents": fill["price"],
+                "gross_value_cents": fill["total"],
+                "fee_cents": fill["fee"],
+                "net_cash_change_cents": journal["amount"] if journal else None,
+                "settlement_pending": bool(settlement and settlement["released_session"] is None),
+                "matched_cost_cents": sum(lot["cost"] for lot in allocations) if allocations else None,
+                "realized_gain_cents": review["gain"] if review else None,
+            }
+            try:
+                ai_answer = tutor.explain(
+                    "Explain this synthetic spot receipt. Cover fees, cash, settlement, and FIFO if present. "
+                    "The order trigger and price history are unknown. Do not infer them.",
+                    facts,
+                )
+            except tutor.TutorUnavailable:
+                ai_error = tutor.UNAVAILABLE_MESSAGE
+        return render_template(
+            "fill.html", fill=fill, journal=journal, allocations=allocations, settlement=settlement,
+            stages=MARKET_STAGES, review=review, ai_enabled=ai_enabled, ai_answer=ai_answer,
+            ai_error=ai_error,
+        ), 503 if ai_error else 200
 
     @app.get("/portfolio")
     @signed_in

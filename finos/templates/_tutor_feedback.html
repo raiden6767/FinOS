@@ -1,0 +1,5 @@
+{% if ai_error %}<p role="alert">{{ ai_error }}</p>{% endif %}
+{% if ai_answer %}
+<h3>AI explanation</h3>
+{% for paragraph in ai_answer.splitlines() if paragraph.strip() %}<p>{{ paragraph }}</p>{% endfor %}
+{% endif %}

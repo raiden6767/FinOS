@@ -1,5 +1,7 @@
 # FinOS handover
 
+This handover records an earlier project snapshot. See the [current project guide](docs/PROJECT_GUIDE.md) for the expanded curriculum, optional AI tutor, and Docker smoke-test status.
+
 State of the project as of the last merge to `main`: 125 tests pass, 42 migrations, no known failing page. Written for whoever picks this up next. `README.md` has the user-facing docs; this file is the map and the gotchas.
 
 ## What it is
