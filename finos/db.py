@@ -52,6 +52,8 @@ MIGRATIONS = (
     (40, ROOT / "migrations" / "040_lesson_progress.sql"),
     (41, ROOT / "migrations" / "041_archived_users.sql"),
     (42, ROOT / "migrations" / "042_recovery_code.sql"),
+    (43, ROOT / "migrations" / "043_skill_progress.sql"),
+    (44, ROOT / "migrations" / "044_classroom.sql"),
 )
 
 

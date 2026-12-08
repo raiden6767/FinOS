@@ -6,17 +6,17 @@
   <title>{% block title %}FinOS{% endblock %}</title>
   <script src="{{ url_for('static', filename='theme.js') }}"></script>
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='experience.css') }}">
   <script defer src="{{ url_for('static', filename='app.js') }}"></script>
   <script defer src="{{ url_for('static', filename='fx.js') }}"></script>
   <script defer src="{{ url_for('static', filename='live.js') }}"></script>
   <script defer src="{{ url_for('static', filename='tour.js') }}"></script>
   <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
-  <meta name="theme-color" content="#050a09">
+  <meta name="theme-color" content="#101221">
   <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='icon-192.png') }}">
-  <script defer src="{{ url_for('static', filename='dist/islands.js') }}"></script>
 </head>
-<body{% if g.user %} class="workspace" data-auth="1"{% endif %}>
+<body class="{% if g.user %}workspace{% endif %}{% if request.blueprint and request.blueprint.startswith('learn') %} learning{% endif %} {% block page_class %}{% endblock %}"{% if g.user %} data-auth="1"{% endif %}>
   {% macro csrf() %}<input type="hidden" name="csrf" value="{{ session.csrf }}">{% endmacro %}
   
   <a class="skip" href="#content">Skip to content</a>
@@ -29,6 +29,7 @@
           ('insights.overview', 'Overview', 'M3 3h8v8H3zM13 3h8v5h-8zM13 10h8v11h-8zM3 13h8v8H3z', ['insights.overview']),
           ('markets', 'Markets', 'M4 20V10m5 10V4m5 16v-7m5 7V8', ['markets', 'ticket', 'depth_ticket']),
           ('portfolio', 'Portfolio', 'M3 7h18v13H3zM8 7V4h8v3M3 12h18m-11 0v2h4v-2', ['portfolio', 'spot_orders']),
+          ('learn.index', 'Learn', 'M3 8l9-4 9 4-9 4zM7 10v5c0 1.5 2.2 3 5 3s5-1.5 5-3v-5', ['learn.index', 'learn.lesson']),
           ('ipo.index', 'IPO', 'M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z', ['ipo.index'])]),
         ('Instruments', [
           ('derivs.options', 'Options', 'M4 18l5-12 4 8 3-5 4 9', ['derivs.options']),
@@ -43,14 +44,13 @@
           ('derivs.funding', 'Funding', 'M12 3v18m4-14H10a3 3 0 0 0 0 6h4a3 3 0 0 1 0 6H8', ['derivs.funding']),
           ('replay.index', 'Replay', 'M3 9a9 9 0 1 1 1 8M3 4v5h5m4-2v6l4 2', ['replay.index', 'reports.replay_report']),
           ('labs.index', 'Labs', 'M9 3h6m-5 0v7l-5 8a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-8V3M8 15h8', ['labs.index']),
-          ('account.settings', 'Settings', 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1-2-4-2 .5-1.5-1L15 4H9l-.5 2.5-1.5 1L5 7 3 11l2 1v0l-2 1 2 4 2-.5 1.5 1L9 20h6l.5-2.5 1.5-1 2 .5 2-4z', ['account.settings']),
-          ('learn.index', 'Learn', 'M3 8l9-4 9 4-9 4zM7 10v5c0 1.5 2.2 3 5 3s5-1.5 5-3v-5', ['learn.index', 'learn.lesson'])])] %}
+          ('account.settings', 'Settings', 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1-2-4-2 .5-1.5-1L15 4H9l-.5 2.5-1.5 1L5 7 3 11l2 1v0l-2 1 2 4 2-.5 1.5 1L9 20h6l.5-2.5 1.5-1 2 .5 2-4z', ['account.settings'])])] %}
       <button class="side-search" type="button" data-palette-open aria-label="Search and jump"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Search</span><kbd>/</kbd></button>
       <nav aria-label="Main navigation">
         {% for label, items in groups %}
         <div class="nav-group"><p class="nav-label">{{ label }}</p>
           {% for endpoint, text, icon, match in items %}
-            <a href="{{ url_for(endpoint) }}"{% if request.endpoint in match or request.blueprint in match %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icon }}"/></svg><span>{{ text }}</span></a>
+            <a href="{{ url_for(endpoint) }}"{% if endpoint in ('insights.overview', 'markets', 'portfolio', 'learn.index') %} data-primary-nav{% endif %}{% if request.endpoint in match or request.blueprint in match or (endpoint == 'learn.index' and request.blueprint and request.blueprint.startswith('learn')) %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icon }}"/></svg><span>{{ text }}</span></a>
           {% endfor %}
         </div>
         {% endfor %}
@@ -76,23 +76,23 @@
       {% endif %}
     </div>
   </header>
-  {% if g.user %}<section id="tour" class="tour" hidden aria-label="Quick tour" tabindex="-1">
-    <p class="tour-step" data-tour-text></p>
+  {% if g.user and request.endpoint == 'markets' %}<section id="tour" class="tour" hidden aria-label="Quick tour" tabindex="-1">
+    <p class="tour-step" role="status" data-tour-text></p>
     <div class="lp-cta"><button type="button" data-tour-next>Next</button><button type="button" class="secondary" data-tour-skip>Skip tour</button></div>
   </section>{% endif %}
   {% if help_page %}
-  <button class="help-open" type="button" popovertarget="help-panel" aria-label="Help for this page"><span aria-hidden="true">?</span><span class="help-text">Help</span></button>
-  <aside id="help-panel" class="help-panel" popover aria-label="Help for {{ help_page[0] }}">
-    <header><h2>{{ help_page[0] }}</h2><button type="button" class="secondary" popovertarget="help-panel" popovertargetaction="hide">Close</button></header>
+  <button class="help-open" type="button" aria-controls="help-panel" aria-haspopup="dialog" aria-label="Help for this page" data-help-open><span aria-hidden="true">?</span><span class="help-text">Help</span></button>
+  <dialog id="help-panel" class="help-panel" aria-label="Help for {{ help_page[0] }}">
+    <header><h2>{{ help_page[0] }}</h2><form method="dialog"><button type="submit" class="secondary" autofocus>Close</button></form></header>
     <p>{{ help_page[1] }}</p>
     <h3>Step by step</h3><ol>{% for step in help_page[2] %}<li>{{ step }}</li>{% endfor %}</ol>
     <h3>What the terms mean</h3><dl>{% for term, meaning in help_page[3] %}<dt>{{ term }}</dt><dd>{{ meaning }}</dd>{% endfor %}</dl>
     <h3>The basics</h3><dl>{% for term, meaning in help_basics %}<dt>{{ term }}</dt><dd>{{ meaning }}</dd>{% endfor %}</dl>
     {% if g.user %}<p><a href="{{ url_for('learn.index') }}">Open the Learn lessons</a></p>{% endif %}
-  </aside>
+  </dialog>
   {% endif %}
-  <main class="shell" id="content">
-    <div class="tape" role="group" aria-label="Simulated market tape">
+  <main class="shell" id="content" tabindex="-1">
+    {% if g.user %}<div class="tape" role="group" aria-label="Simulated market tape" tabindex="0">
       <div class="tape-track">
         {% for pass in (0, 1) %}<ul{% if pass %} aria-hidden="true"{% endif %}>
           {% for item in tape %}<li><b>{{ item.symbol }}</b><span class="number" data-live="{{ item.symbol }}">{{ item.price | money }}</span><span class="chip {{ 'gain' if item.change > 0 else 'loss' if item.change < 0 else '' }}">{{ '%+.2f%%' | format(item.change) }}</span></li>{% endfor %}
@@ -104,7 +104,8 @@
       {% elif request.blueprint == 'labs' %}Historical backtesting <span>•</span> Modeled fills
       {% else %}Practice environment <span>•</span> Synthetic prices{% endif %}
       <span>•</span> Virtual USD
-    </aside>
+      <button type="button" class="motion-toggle secondary" data-motion-toggle hidden>Pause motion</button>
+    </aside>{% endif %}
     {% for category, message in get_flashed_messages(with_categories=true) %}
       <p class="notice {{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</p>
     {% endfor %}

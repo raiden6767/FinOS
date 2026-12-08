@@ -38,6 +38,7 @@
   <p class="muted"><a href="{{ url_for('learn.lesson', slug=review.lesson) }}">Learn more</a> or <a href="{{ url_for('journal.create', fill=fill.id) }}">write it up in your journal</a>.</p>
 </section>
 {% endif %}
+{% include '_trade_autopsy.html' %}
 {% if allocations %}
 <section class="portfolio-section">
   <h2>FIFO lot allocations</h2>

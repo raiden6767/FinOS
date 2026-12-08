@@ -70,7 +70,13 @@ def export_all():
             "options": rows("SELECT underlying, kind, strike, expiry_stage, contracts FROM option_positions WHERE user_id = ?"),
             "alerts": rows("SELECT * FROM price_alerts WHERE user_id = ?"),
             "journal": rows("SELECT title, thesis, intended_risk, exit_plan, notes, review, tags FROM trading_journal WHERE user_id = ?"),
-            "lessons": rows("SELECT slug, best, total, attempts FROM lesson_progress WHERE user_id = ?")}
+            "lessons": rows("SELECT slug, best, total, attempts FROM lesson_progress WHERE user_id = ?"),
+            "skills": rows("SELECT activity, attempts, mastered FROM skill_progress WHERE user_id = ? ORDER BY activity"),
+            "spaced_review": rows("SELECT question, due_on, streak, attempts FROM review_cards WHERE user_id = ?"),
+            "classroom_submissions": [
+                {"id": row["id"], "submitted_at_utc": row["submitted_at"], **json.loads(row["details"])}
+                for row in rows("SELECT id, submitted_at, details FROM classroom_submissions WHERE user_id = ?")
+            ]}
     return app_response(json.dumps(data, indent=2, default=str))
 
 

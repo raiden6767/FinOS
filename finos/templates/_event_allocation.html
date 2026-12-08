@@ -1,0 +1,12 @@
+<div>
+  <label for="market-event">Market event</label>
+  <select id="market-event" name="event">
+    {% for key, item in events.items() %}<option value="{{ key }}"{% if key == event_key %} selected{% endif %}>{{ item.title }}</option>{% endfor %}
+  </select>
+</div>
+<fieldset>
+  <legend>Starting allocation in whole percentages, totaling 100%</legend>
+  {% for key, label in assets %}
+  <label>{{ label }} (%) <input type="number" name="{{ key }}" min="0" max="100" step="1" value="{{ values[key] }}" required></label>
+  {% endfor %}
+</fieldset>

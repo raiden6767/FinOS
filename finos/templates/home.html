@@ -1,61 +1,40 @@
 {% extends 'base.html' %}
+{% block page_class %}landing{% endblock %}
 {% block content %}
-{% macro marquee(words) %}<div class="lp-track" aria-hidden="true">{% for _ in range(2) %}{% for w in words %}<span>{{ w }}</span>{% endfor %}{% endfor %}</div>{% endmacro %}
-<section class="lp-hero">
-  <div>
-    <h1 class="lp-display">Trade everything.<mark>Risk nothing.</mark></h1>
-    <p class="lp-lead">A full paper-trading desk with $10,000 in virtual cash. Stocks, ETFs, mutual funds, bonds, forex, crypto, gold, oil futures, options, short selling and IPOs. Real order types, live-moving prices and a market that reacts to the news.</p>
+<section class="landing-hero" aria-labelledby="landing-title">
+  <div class="landing-copy">
+    <h1 id="landing-title">Paper trading,<br>from order to outcome.</h1>
+    <p>Build a portfolio with $10,000 in virtual cash. Place an order, see what fills, and trace the result through fees, settlement, and profit or loss.</p>
     <div class="lp-cta">
       <a class="button" href="{{ url_for('register') }}">Open practice account</a>
-      <a class="button secondary" href="{{ url_for('login') }}">Sign in</a>
+      <a class="landing-text-link" href="#how-it-works">How it works</a>
     </div>
-    <dl class="lp-facts">
-      <div><dd>{{ assets | length }}</dd><dt>Instruments</dt></div>
-      <div><dd>$10,000</dd><dt>Starting cash</dt></div>
-      <div><dd>0</dd><dt>Real money at risk</dt></div>
-    </dl>
   </div>
-  <div class="terminal quote-panel hero-chart">
-    <header class="terminal-heading"><h2>{{ featured.symbol }} <span>{{ featured.name }}</span></h2><span>Simulated · USD</span></header>
+  <dl class="landing-stats" aria-label="Practice market at a glance">
+    <div><dt>Simulated instruments</dt><dd>{{ assets | length }}</dd></div>
+    <div><dt>Market sessions</dt><dd>{{ session_count }}</dd></div>
+    <div><dt>Lessons</dt><dd>{{ lesson_count }}</dd></div>
+  </dl>
+</section>
+
+<section class="landing-preview terminal" aria-label="Interactive market preview">
+  <header class="terminal-heading">
+    <div>
+      <h2>{{ featured.symbol }} <span>{{ featured.name }}</span></h2>
+      <p>Simulated daily prices in USD</p>
+    </div>
     <div class="quote-value">{{ bars[-1].close | money }}</div>
-    {% set chart_label = featured.symbol ~ ' synthetic daily prices' %}
-    {% include 'chart_panel.html' %}
-  </div>
+  </header>
+  {% set chart_label = featured.symbol ~ ' synthetic daily prices' %}
+  {% include 'chart_panel.html' %}
 </section>
 
-<div class="lp-band">{{ marquee(['No real money', 'Stocks', 'Forex', 'Crypto', 'Gold', 'Oil', 'Zero risk']) }}</div>
-<div class="lp-band">{{ marquee(['Options', 'Short selling', 'Trailing stops', 'OCO exits', 'IPOs', 'Backtests']) }}</div>
-
-<section class="lp-paper">
-  <div class="lp-in"><p class="lp-big">Every order, fill and fee is modeled. Limits reserve cash, stops <em>wait for the market</em>, and nothing is guessed.</p></div>
-</section>
-
-<section class="lp-section" aria-labelledby="doors-h">
-  <div class="lp-head"><h2 id="doors-h">One desk. Every market.</h2><p>Trade the whole board from a single account, then see how you did.</p></div>
-  <ul class="lp-doors">
-    <li><a class="lp-door" href="{{ url_for('register') }}"><b>→</b><span class="tag">{{ assets | length }} instruments</span><strong>Stocks, funds and bonds</strong><span>Stocks, ETFs, mutual funds and Treasuries, all with sparklines and a live ticker.</span></a></li>
-    <li><a class="lp-door" href="{{ url_for('register') }}"><b>→</b><span class="tag">Forex &amp; futures</span><strong>Currencies and commodities</strong><span>Major currency pairs, crude, gold, metals, grains and index futures.</span></a></li>
-    <li><a class="lp-door" href="{{ url_for('register') }}"><b>→</b><span class="tag">IPO calendar</span><strong>Get in before the listing</strong><span>Subscribe at the offer price, get a partial allocation, then trade the debut.</span></a></li>
-    <li><a class="lp-door" href="{{ url_for('register') }}"><b>→</b><span class="tag">Options &amp; shorts</span><strong>Go long, short or hedge</strong><span>Calls and puts, margin short selling, trailing stops and OCO exits.</span></a></li>
-    <li><a class="lp-door" href="{{ url_for('register') }}"><b>→</b><span class="tag">Insights</span><strong>Heatmap, news, alerts</strong><span>Movers, sector performance, headlines from the tape and price alerts that fire on their own.</span></a></li>
-    <li><a class="lp-door" href="{{ url_for('register') }}"><b>→</b><span class="tag">Analytics</span><strong>Beat the leaderboard</strong><span>Equity curve, drawdown, win rate and a ranking against every other paper trader.</span></a></li>
-  </ul>
-</section>
-
-<section class="lp-paper">
-  <div class="lp-in">
-    <div class="lp-head"><h2>Up and trading in a minute.</h2><p>No card, no deposit, no catch.</p></div>
-    <ol class="lp-steps">
-      <li><strong>Make an account</strong><p>Pick a username and a password. You start with $10,000 in virtual cash.</p></li>
-      <li><strong>Pick a market</strong><p>Browse the heatmap, read the news, then open a ticket on anything that moves you.</p></li>
-      <li><strong>Move the clock</strong><p>Advance the session and watch limits fill, stops trigger and IPOs list.</p></li>
-    </ol>
-    <div class="lp-classes" aria-label="Asset classes">{% for k in ['Stocks', 'ETFs', 'Mutual funds', 'Bonds', 'Forex', 'Crypto', 'Oil', 'Gold', 'Index futures', 'Options', 'Shorting', 'IPOs'] %}<span>{{ k }}</span>{% endfor %}</div>
-  </div>
-</section>
-
-<section class="lp-final">
-  <h2>Start with $10,000. Trade like it counts.</h2>
-  <a class="button" href="{{ url_for('register') }}">Open practice account</a>
+<section class="landing-guide" id="how-it-works" aria-labelledby="guide-title">
+  <div><h2 id="guide-title">How to practice</h2><p>Work through a decision, then check it against the simulator.</p></div>
+  <ol class="landing-steps">
+    <li><strong>Plan the order</strong><p>Choose an instrument and predict when your order will fill.</p></li>
+    <li><strong>Advance the session</strong><p>See how a price change affects open orders and positions.</p></li>
+    <li><strong>Read the receipt</strong><p>Check what you paid, what you own, and when the trade settles.</p></li>
+  </ol>
 </section>
 {% endblock %}

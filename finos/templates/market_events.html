@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+{% block title %}Market event simulator · FinOS{% endblock %}
+{% block content %}
+<div class="section-heading"><div><h1>Market event simulator</h1><p>Choose a fictional market event and see how a $10,000 portfolio responds.</p></div></div>
+<div class="overview-grid">
+  <section class="terminal spotlight wide-2">
+    <h2>Set up the experiment</h2>
+    {% if error %}<p role="alert" tabindex="-1" autofocus>{{ error }}</p>{% endif %}
+    <form method="post" class="stack">
+      {{ csrf() }}
+      {% include '_event_allocation.html' %}
+      <div><button type="submit">Run market event</button></div>
+    </form>
+  </section>
+  {% if result %}
+  <section class="terminal spotlight wide-2" aria-labelledby="event-results">
+    <h2 id="event-results" tabindex="-1" autofocus>{{ event.title }}</h2>
+    <p>{{ event.story }}</p>
+    <p role="status">Ending balance <strong>{{ result.end | money }}</strong> · Change {{ result.change | money }}</p>
+    <div class="table-wrap" role="region" aria-label="Asset effects" tabindex="0">
+      <table>
+        <caption>How each asset changed</caption>
+        <thead><tr><th scope="col">Asset</th><th scope="col">Price change</th><th scope="col">Portfolio impact</th></tr></thead>
+        <tbody>{% for row in result.rows %}
+          <tr><th scope="row">{{ row.label }}</th><td>{{ '%+d%%' | format(row.asset_return) }}</td><td>{{ row.change | money }}</td></tr>
+        {% endfor %}</tbody>
+      </table>
+    </div>
+    <p><a href="{{ url_for('.decision_replay', event=event_key, **values) }}">Replay holding versus selling after this event</a></p>
+  </section>
+  {% endif %}
+</div>
+<p class="lede-links"><a href="{{ url_for('learn.index') }}">Back to Learn</a></p>
+{% endblock %}

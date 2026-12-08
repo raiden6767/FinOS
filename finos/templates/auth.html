@@ -1,11 +1,12 @@
 {% extends 'base.html' %}
 {% block title %}{{ 'Create account' if register else 'Sign in' }} · FinOS{% endblock %}
+{% block page_class %}account-entry{% endblock %}
 {% block content %}
-<section class="panel narrow auth beam">
+<div class="auth-layout"><section class="panel narrow auth">
   <h1>{{ 'Create your account' if register else 'Sign in' }}</h1>
   {% if register %}<p>Every account opens with $10,000 in virtual cash.</p>{% endif %}
-  {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
-  <form method="post" class="stack">
+  {% if error %}<p class="notice error" role="alert" tabindex="-1" autofocus>{{ error }}</p>{% endif %}
+  <form method="post" action="{{ url_for('register' if register else 'login') }}" class="stack">
     {{ csrf() }}
     <label>Username <input name="username" autocomplete="username" required maxlength="24"{% if register %} minlength="3" pattern="[A-Za-z0-9_]{3,24}" aria-describedby="name-hint"{% endif %}></label>
     {% if register %}<small id="name-hint">Use 3–24 letters, numbers, or underscores.</small>{% endif %}
@@ -15,5 +16,5 @@
   </form>
   {% if not register %}<p><a href="{{ url_for('account.forgot') }}">Forgot your password?</a></p>{% endif %}
   <p>{% if register %}Already registered? <a href="{{ url_for('login') }}">Sign in</a>{% else %}New to FinOS? <a href="{{ url_for('register') }}">Create an account</a>{% endif %}</p>
-</section>
+</section></div>
 {% endblock %}

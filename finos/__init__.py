@@ -35,6 +35,7 @@ from .account import account, new_recovery_code
 from .goals import goals
 from .journal import journal
 from .learn import learn
+from .lessons import LESSONS
 from . import tutor
 from .labs import labs
 from .replay import replay
@@ -218,7 +219,7 @@ def create_app(config=None):
             return redirect(url_for("portfolio"))
         featured = ASSETS["AAPL"]
         return render_template("home.html", assets=ASSETS.values(), featured=featured,
-                               bars=daily_bars(featured, 0))
+                               bars=daily_bars(featured, 0), session_count=len(MARKET_STAGES), lesson_count=len(LESSONS))
 
     @app.route("/register", methods=["GET", "POST"])
     def register():
@@ -432,7 +433,8 @@ def create_app(config=None):
                 if side == "buy" and not request.form.get("confirm") and total_cents(limit_price or price, units) * 4 > wallet["cash"]:
                     raise ValueError("This order is over 25% of your cash. Tick the large-order confirmation box and submit again.")
                 if limit_price is None:
-                    execute_fill(connection, wallet, user_id, order_id, asset, side, units, price, fee_bps, delayed)
+                    execute_fill(connection, wallet, user_id, order_id, asset, side, units, price, fee_bps, delayed,
+                                 immediate_order_type="market")
                     if side == "buy" and request.form.get("bracket_take") and request.form.get("bracket_stop"):
                         take, stop = cents(request.form["bracket_take"]), cents(request.form["bracket_stop"])
                         if not stop < price < take:
@@ -633,9 +635,23 @@ def create_app(config=None):
             "WHERE m.sell_id = ? AND b.user_id = ? ORDER BY m.buy_id", (fill_id, g.user["id"]),
         ).fetchall()
         settlement = connection.execute(
-            "SELECT s.due_session, r.released_session FROM spot_settlements s "
+            "SELECT s.due_session, r.released_session, r.released_at FROM spot_settlements s "
             "LEFT JOIN spot_settlement_releases r USING (trade_id) WHERE s.trade_id = ?", (fill_id,),
         ).fetchone()
+        submission = connection.execute(
+            "SELECT order_type, submitted_at, triggered_stage, limit_price, stop_price FROM spot_limits "
+            "WHERE user_id = ? AND fill_id = ? UNION ALL "
+            "SELECT 'depth', o.submitted_at, NULL, NULL, NULL FROM spot_depth_orders o "
+            "JOIN spot_depth_fills f ON f.order_id = o.id WHERE o.user_id = ? AND f.fill_id = ?",
+            (g.user["id"], fill_id, g.user["id"], fill_id),
+        ).fetchone()
+        plans = connection.execute(
+            "SELECT j.id, j.title, j.thesis, j.intended_risk, j.exit_plan, j.review, j.changed_at "
+            "FROM trading_journal j WHERE j.user_id = ? AND "
+            "(j.trade_id = ? OR j.trade_id IN (SELECT buy_id FROM spot_lot_matches WHERE sell_id = ?)) "
+            "ORDER BY j.id DESC",
+            (g.user["id"], fill_id, fill_id),
+        ).fetchall()
         review = None
         if fill["side"] == "sell" and allocations:
             gain = sum(a["proceeds"] - a["cost"] for a in allocations)
@@ -676,7 +692,7 @@ def create_app(config=None):
         return render_template(
             "fill.html", fill=fill, journal=journal, allocations=allocations, settlement=settlement,
             stages=MARKET_STAGES, review=review, ai_enabled=ai_enabled, ai_answer=ai_answer,
-            ai_error=ai_error,
+            ai_error=ai_error, submission=submission, plans=plans,
         ), 503 if ai_error else 200
 
     @app.get("/portfolio")
@@ -756,9 +772,12 @@ def create_app(config=None):
             post_cash(connection, new_id, STARTING_CASH)
             mark_equity(connection, new_id, "opening")
             connection.execute("UPDATE lesson_progress SET user_id = ? WHERE user_id = ?", (new_id, old["id"]))
+            connection.execute("UPDATE skill_progress SET user_id = ? WHERE user_id = ?", (new_id, old["id"]))
+            connection.execute("UPDATE review_cards SET user_id = ? WHERE user_id = ?", (new_id, old["id"]))
+            connection.execute("UPDATE classroom_submissions SET user_id = ? WHERE user_id = ?", (new_id, old["id"]))
         session.clear()
         session["user_id"] = new_id
-        flash("Fresh start: $10,000 of practice cash and the first session. Your lesson progress was kept.", "success")
+        flash("Fresh start: $10,000 of practice cash and the first session. Your learning progress was kept.", "success")
         return redirect(url_for("markets"), code=303)
 
     @app.post("/portfolio/advance")

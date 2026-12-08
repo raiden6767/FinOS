@@ -37,7 +37,9 @@ For detailed behavior and examples, see the [README](../README.md). The [PRD](..
 
 FinOS saves each signed-in learner’s best quiz score and attempt count. A score of at least 70% passes a lesson. Recommendations use the course order and features the learner has tried. Flashcards reveal definitions from the glossary. Practice scenarios give feedback on limit orders, settlement, concentration and option break-even.
 
-The **Portfolio Challenge** starts with a hypothetical $10,000. Learners choose a near-term tuition goal or a longer-horizon goal, allocate whole percentages across a broad stock fund, bond fund and cash, and run a fixed downturn. FinOS calculates each holding’s dollar contribution, the ending balance, whether it met the target, and how it compared with a 60% stock and 40% bond benchmark. Learners identify the largest dollar loss and can retry. These runs use a separate virtual balance and do not count toward quiz completion.
+The **Portfolio Challenge** starts with a hypothetical $10,000. Learners choose a near-term tuition goal or a longer-horizon goal, allocate whole percentages across a broad stock fund, bond fund and cash, and run a fixed downturn. FinOS calculates each holding’s dollar contribution, the ending balance, whether it met the target, and how it compared with a 60% stock and 40% bond benchmark. Learners identify the largest dollar loss and can retry. A second round lets learners rebalance the remaining funds and compare the recovery with holding the original allocation. The guided trading lab compares predicted order execution and settlement with a simulated receipt. The company comparison exercise asks learners to interpret cash flow, valuation and debt before choosing what to investigate. Learning progress shows practice attempts separately from quiz scores. These exercises use separate virtual balances.
+
+The **Market event simulator** applies a fictional rate hike or earnings miss to a chosen allocation. **Decision replay** compares holding the stock fund with selling it immediately after the shock, using identical starting conditions and subsequent price changes. **Classroom assignment** provides a fixed rate-hike case, stores the learner’s decision and reflection with the computed results, and offers a private JSON export or printable report. **Spaced review** queues missed quiz and practice questions, then schedules correct repeats after 1, 3, 7, 14 and 30 days. Trade receipts include a **Trade autopsy** timeline, with recorded submission and release details when available and current linked journal notes for comparison.
 
 ### Optional AI tutor
 
@@ -99,7 +101,7 @@ A browser sends same-origin requests to Flask. Blueprint handlers validate input
 | Research, reports and reflection | `finos/labs.py`, `finos/backtest.py`, `finos/calculators.py`, `finos/monte_carlo.py`, `finos/reports.py`, `finos/journal.py` |
 | Interface and automated verification | `finos/templates/`, `finos/static/`, `frontend/`, `tests/`, `scripts/smoke.js` |
 
-The default SQLite schema currently has 42 registered migrations. When changing the database, add a numbered migration, register it in `finos/db.py`, and update the migration expectation in the foundation tests. Route templates should respect the app’s content security policy. Cash-changing operations should go through the ledger and preserve transactional invariants.
+The default SQLite schema currently has 44 registered migrations. When changing the database, add a numbered migration, register it in `finos/db.py`, and update the migration expectation in the foundation tests. Route templates should respect the app’s content security policy. Cash-changing operations should go through the ledger and preserve transactional invariants.
 
 Passwords are hashed, forms use CSRF tokens, sign-in attempts are throttled, and receipts, replay workspaces and reports check ownership. SQLite files and backups contain account data and should be kept private. The process generates a session key by default. A persistent random `FINOS_SECRET_KEY` keeps sessions valid across restarts. Set `FINOS_HTTPS=1` only when using HTTPS for browser access.
 
@@ -113,7 +115,7 @@ From the repository root:
 .venv/bin/python -m flask --app finos reconcile
 ```
 
-The current workspace passed 135 tests and 42 subtests. The Python suite covers migration and ledger behavior, account isolation, trading and settlement, replay, reports, strategy calculations and the learning flows. Tutor tests use controlled provider responses. A separate keyless loopback check exercised the HTTP protocol. GitHub Actions runs pytest on Python 3.12. The browser smoke script needs Playwright and Chromium. It crawls its listed pages at desktop and mobile widths and can use a local axe-core script.
+The current workspace passed 143 tests and 42 subtests. The Python suite covers migration and ledger behavior, account isolation, trading and settlement, replay, reports, strategy calculations and the learning flows. Tutor tests use controlled provider responses. A separate keyless loopback check exercised the HTTP protocol. GitHub Actions runs pytest on Python 3.12. The browser smoke script needs Playwright and Chromium. It crawls its listed pages at desktop and mobile widths and can use a local axe-core script. A separate keyboard check covered registration, sign-in errors, a simulated stock order, the portfolio’s equity-data table, and the new exercises. Axe reported zero WCAG A/AA violations in the five main-content areas scanned.
 
 To rebuild the React bundle after changing its source:
 

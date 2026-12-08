@@ -28,10 +28,10 @@
     </form>
   </section>
 
-  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  {% if error %}<p role="alert" tabindex="-1" autofocus>{{ error }}</p>{% endif %}
   {% if result %}
   <section class="terminal spotlight wide-2" aria-labelledby="results-title">
-    <h2 id="results-title">Downturn results</h2>
+    <h2 id="results-title"{% if reflection is none and not recovery and not error %} tabindex="-1" autofocus{% endif %}>Downturn results</h2>
     <p>{{ challenge.market }}</p>
     <p><strong>{{ result.end | money }} remaining</strong> ({{ '%+.2f%%' | format(result.change / starting * 100) }}). {{ 'You met' if result.end >= challenge.minimum else 'You fell short of' }} the {{ challenge.minimum | money }} target.</p>
     <p>The 60% stocks and 40% bonds benchmark ends at {{ benchmark.end | money }} ({{ '%+.2f%%' | format(benchmark.change / starting * 100) }}). Use it as a comparison under the same shocks.</p>
@@ -69,12 +69,42 @@
         {% endfor %}
       </fieldset>
       {% if reflection is not none %}
-      <p role="status"><strong>{{ 'Correct.' if reflection else 'Try again.' }}</strong> {% if reflection %}A holding’s contribution is its starting dollar allocation multiplied by its percentage change. Compare the dollar changes when explaining the portfolio’s result.{% else %}Compare the dollar changes in the table and look for the largest loss.{% endif %}</p>
+      <p role="status" tabindex="-1" autofocus><strong>{{ 'Correct.' if reflection else 'Try again.' }}</strong> {% if reflection %}A holding’s contribution is its starting dollar allocation multiplied by its percentage change. Compare the dollar changes when explaining the portfolio’s result.{% else %}Compare the dollar changes in the table and look for the largest loss.{% endif %}</p>
       {% endif %}
       <div><button type="submit" name="action" value="reflect">Check explanation</button></div>
     </form>
-    <p>Try another allocation. What would you change for a shorter time horizon? What might you give up if stocks later recover?</p>
-    <p class="muted">This exercise applies one hypothetical shock and excludes trading costs, dividends, and taxes. A single downturn cannot measure long-term growth.</p>
+  </section>
+  <section class="terminal spotlight wide-2" aria-labelledby="recovery-title">
+    <h2 id="recovery-title">Rebalance for a recovery</h2>
+    <p>You can reallocate the {{ result.end | money }} remaining after the downturn. Compare your revised allocation with keeping the original holdings and with the original 60/40 benchmark held through both rounds.</p>
+    <form method="post" class="stack">
+      {{ csrf() }}
+      <input type="hidden" name="goal" value="{{ goal }}">
+      {% for key, value in values.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+      <fieldset>
+        <legend>Revised allocation percentages must total 100%</legend>
+        {% for key, label in assets %}
+        <label>{{ label }} (%) <input type="number" name="revised_{{ key }}" min="0" max="100" step="1" value="{{ revised[key] }}" required></label>
+        {% endfor %}
+      </fieldset>
+      <div><button type="submit" name="action" value="recover">Run recovery</button></div>
+    </form>
+    {% if recovery %}
+    <h3 tabindex="-1" autofocus>Recovery results</h3>
+    <p>Stocks rise 20%, bonds rise 2%, and cash is unchanged.</p>
+    <dl class="glossary-list">
+      <dt>Rebalanced portfolio</dt><dd>{{ recovery.rebalance | money }}</dd>
+      <dt>Original holdings without rebalancing</dt><dd>{{ recovery.hold | money }}</dd>
+      <dt>Benchmark without rebalancing</dt><dd>{{ recovery.benchmark | money }}</dd>
+    </dl>
+    <ul>
+      {% for asset, amount, rate in recovery.rows %}
+      <li>{{ asset }} starts the recovery with {{ amount | money }} in the rebalanced portfolio, at a {{ rate }}% return.</li>
+      {% endfor %}
+    </ul>
+    <p>Which change in exposure explains the difference? Would it still suit your goal if prices fell again?</p>
+    {% endif %}
+    <p class="muted">The recovery is hypothetical. Rebalancing assumes no trading costs, dividends, or taxes.</p>
   </section>
   {% endif %}
 </div>

@@ -18,7 +18,7 @@
       {% endfor %}
     </fieldset>
     {% if selected is not none %}
-    <p role="status"><strong>{{ 'Correct.' if selected == scenario.answer else 'Not quite.' }}</strong> {{ scenario.choices[selected][1] }}</p>
+    <p role="status" tabindex="-1" autofocus><strong>{{ 'Correct.' if selected == scenario.answer else 'Not quite.' }}</strong> {{ scenario.choices[selected][1] }}</p>
     {% endif %}
     <div class="lp-cta">
       <button type="submit">{{ 'Check another answer' if selected is not none else 'Check answer' }}</button>

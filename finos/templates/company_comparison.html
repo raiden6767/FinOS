@@ -1,0 +1,68 @@
+{% extends 'base.html' %}
+{% block title %}Company comparison · FinOS{% endblock %}
+{% block content %}
+<div class="section-heading"><div>
+  <h1>Company comparison</h1>
+  <p>Compare two fictional manufacturers. Decide which one to investigate and what evidence you still need.</p>
+</div></div>
+<div class="overview-grid">
+  <section class="terminal spotlight wide-2" aria-labelledby="company-data">
+    <h2 id="company-data">Financial snapshot</h2>
+    <div class="table-wrap" role="region" aria-labelledby="company-data" tabindex="0">
+      <table>
+        <caption>Last full year, in millions of USD</caption>
+        <thead><tr><th scope="col">Measure</th>{% for company in companies %}<th scope="col">{{ company.name }}</th>{% endfor %}</tr></thead>
+        <tbody>
+          {% for key, label in [('revenue', 'Revenue'), ('profit', 'Net profit'), ('cash_flow', 'Operating cash flow'), ('capex', 'Capital spending'), ('debt', 'Total debt'), ('market_value', 'Market value')] %}
+          <tr><th scope="row">{{ label }}</th>{% for company in companies %}<td>{{ company[key] }}</td>{% endfor %}</tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <section class="terminal spotlight wide-2" aria-labelledby="company-questions">
+    <h2 id="company-questions">Decide what to investigate</h2>
+    {% if error %}<p role="alert" tabindex="-1" autofocus>{{ error }}</p>{% endif %}
+    <form method="post" class="stack">
+      {{ csrf() }}
+      {% for key, label in [('preference', 'Which company would you investigate first?'),
+                           ('cash_flow', 'Which has higher free cash flow after capital spending?'),
+                           ('valuation', 'Which trades at a lower price-to-earnings multiple?')] %}
+      <label>{{ label }}
+        <select name="{{ key }}" required>
+          <option value="">Choose a company</option>
+          {% for value, company in [('cedar', companies[0]), ('harbor', companies[1])] %}
+          <option value="{{ value }}"{% if fields[key] == value %} selected{% endif %}>{{ company.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      {% endfor %}
+      <label>Which additional evidence would help you judge debt risk?
+        <select name="evidence" required>
+          <option value="">Choose evidence</option>
+          <option value="maturities"{% if fields.evidence == 'maturities' %} selected{% endif %}>When debt is due and how much interest it costs</option>
+          <option value="ticker"{% if fields.evidence == 'ticker' %} selected{% endif %}>The company’s stock ticker</option>
+        </select>
+      </label>
+      <div><button type="submit">Check comparison</button></div>
+    </form>
+  </section>
+  {% if result %}
+  <section class="terminal spotlight wide-2" aria-labelledby="company-result">
+    <h2 id="company-result" tabindex="-1" autofocus>Comparison feedback</h2>
+    <p role="status">{{ result.values() | select | list | length }} of 3 evidence questions correct. Either company can be a reasonable research starting point.</p>
+    <ul>
+      <li><strong>{{ 'Correct.' if result.cash_flow else 'Review cash flow.' }}</strong> Operating cash flow minus capital spending gives Cedar {{ metrics[0].free_cash_flow }} million and Harbor {{ metrics[1].free_cash_flow }} million.</li>
+      <li><strong>{{ 'Correct.' if result.valuation else 'Review valuation.' }}</strong> Market value divided by net profit gives Cedar {{ metrics[0].pe }}× earnings and Harbor {{ metrics[1].pe }}×. Both have a {{ metrics[0].margin }}% net margin.</li>
+      <li><strong>{{ 'Correct.' if result.evidence else 'Review debt risk.' }}</strong> Debt maturities and interest payments show when the business needs cash and how much it needs.</li>
+    </ul>
+    {% if fields.preference == 'cedar' %}
+    <p>Cedar has less total debt. Investigate its lower free cash flow and what could justify paying more per dollar of earnings.</p>
+    {% else %}
+    <p>Harbor has higher free cash flow and a lower earnings multiple. Investigate how its larger debt balance could affect those advantages.</p>
+    {% endif %}
+  </section>
+  {% endif %}
+</div>
+<p class="lede-links"><a href="{{ url_for('learn.lesson', slug='company-analysis') }}">Read the company analysis lesson</a> · <a href="{{ url_for('learn.skill_progress') }}">Learning progress</a></p>
+{% endblock %}

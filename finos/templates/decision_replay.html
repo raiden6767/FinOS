@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block title %}Decision replay · FinOS{% endblock %}
+{% block content %}
+<div class="section-heading"><div><h1>Decision replay</h1><p>Compare holding versus selling with the same starting portfolio and market path.</p></div></div>
+<div class="overview-grid">
+  <section class="terminal spotlight wide-2">
+    <h2>Choose conditions</h2>
+    <form method="get" class="stack">
+      {% include '_event_allocation.html' %}
+      <div><button type="submit">Compare decisions</button></div>
+    </form>
+  </section>
+  <section class="terminal spotlight wide-2">
+    <h2>{{ event.title }}</h2>
+    <p>{{ event.story }}</p>
+    {% include '_decision_results.html' %}
+  </section>
+</div>
+<p class="lede-links"><a href="{{ url_for('learn.index') }}">Back to Learn</a></p>
+{% endblock %}

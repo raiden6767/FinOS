@@ -1,0 +1,41 @@
+<section class="portfolio-section" aria-labelledby="trade-autopsy-title">
+  <h2 id="trade-autopsy-title">Trade autopsy</h2>
+  <ol class="glossary">
+    <li><strong>Order submission.</strong>
+    {% if submission %}
+      {{ submission.order_type | replace('_', ' ') | capitalize }} order submitted {{ submission.submitted_at }} UTC.
+      {% if submission.order_type in ('limit', 'stop_limit') %}Limit {{ submission.limit_price | money }}.{% endif %}
+      {% if submission.stop_price is not none %}Stop {{ submission.stop_price | money }}.{% endif %}
+      {% if submission.triggered_stage is not none %}Triggered in {{ stages[submission.triggered_stage] }}.{% endif %}
+    {% elif fill.immediate_order_type %}
+      {{ fill.immediate_order_type | capitalize }} order accepted and filled immediately in the same recorded execution.
+    {% else %}The fill record has no linked submission timestamp.{% endif %}
+    </li>
+    <li><strong>Execution.</strong> Filled {{ fill.executed_at }} UTC at {{ fill.price | money }} per unit, with a {{ fill.fee | money }} fee.
+    {% if journal %}Net cash movement {{ journal.amount | money }}.{% endif %}
+    {% if review %}The matched FIFO lots realized {{ review.gain | money }} after fees.{% endif %}
+    </li>
+    <li><strong>Settlement.</strong>
+    {% if settlement and settlement.released_at %}
+      Released {{ settlement.released_at }} UTC in {{ stages[settlement.released_session] if settlement.released_session < stages | length else 'session close' }}.
+    {% elif settlement %}
+      Pending until {{ stages[settlement.due_session] if settlement.due_session < stages | length else 'session close' }}.
+    {% else %}No delayed settlement was recorded for this fill.{% endif %}
+    </li>
+  </ol>
+  <h3>Compare with your journal</h3>
+  {% if plans %}
+  <p>The entries below are the current versions of notes linked to this fill or its matched purchase lots.</p>
+  {% for plan in plans %}
+  <details>
+    <summary>{{ plan.title }} · Updated {{ plan.changed_at }} UTC</summary>
+    <dl class="glossary-list">
+      <dt>Thesis</dt><dd>{{ plan.thesis or 'No thesis recorded.' }}</dd>
+      <dt>Intended risk</dt><dd>{{ plan.intended_risk or 'No intended risk recorded.' }}</dd>
+      <dt>Exit plan</dt><dd>{{ plan.exit_plan or 'No exit plan recorded.' }}</dd>
+      <dt>Reflection</dt><dd>{{ plan.review or 'No reflection recorded.' }}</dd>
+    </dl>
+  </details>
+  {% endfor %}
+  {% else %}<p><a href="{{ url_for('journal.create', fill=fill.id) }}">Link a journal entry to this fill</a> to compare your plan with the outcome.</p>{% endif %}
+</section>

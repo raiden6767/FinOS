@@ -89,7 +89,7 @@ For USD cash dividends, run `python -m flask --app finos import-dividends --help
 ## Live fills, start over, CI, Docker
 
 - **Live fills:** market orders for non-fund instruments fill at the live tick (the same small deterministic wobble `/api/quotes` shows) instead of the flat session price. Set `FINOS_LIVE_FILLS=0` to fill at the session price. Tests use the session price unless a test turns it on.
-- **Start over:** Portfolio > Start over archives the account (history stays in the database, hidden from the leaderboard) and opens a fresh $10,000 account with the same login. Lesson progress is kept.
+- **Start over:** Portfolio > Start over archives the account (history stays in the database, hidden from the leaderboard) and opens a fresh $10,000 account with the same login. Lesson and practice progress are kept.
 - **Slippage:** with live fills on, a market order moves the price against you by 1 basis point per $2,000 of order value (capped at 1%).
 - **Accounts:** registration shows a one-time recovery code. Forgot password uses it; Settings changes the password, makes a new code, downloads your data as JSON and deletes the account (archives it).
 - **Goals, glossary, certificate:** `/goals/` shows 13 badges computed from your activity; `/learn/glossary` lists every term; `/learn/certificate` unlocks after all lessons are passed.
@@ -101,7 +101,13 @@ For USD cash dividends, run `python -m flask --app finos import-dividends --help
 
 **Learn** organizes 15 lessons into Investment foundations, Trading and execution, and Derivatives and research. Each lesson ends with a quiz. FinOS saves your best score and marks 70% or higher as passing.
 
-Use **Flashcards** to recall glossary definitions or **Practice scenarios** to get feedback on a trading decision. In the **Portfolio challenge**, allocate a hypothetical $10,000 across stocks, bonds, and cash, then compare your result with a 60/40 benchmark and identify which holding drove the largest loss. The exercise uses its own virtual balance.
+Use **Flashcards** to recall glossary definitions or **Practice scenarios** to get feedback on a trading decision. The **Guided trading lab** asks you to choose an order, predict when it will fill and settle, and compare those predictions with a simulated receipt. **Company comparison** asks you to calculate free cash flow and valuation for two fictional companies, then decide what to investigate next.
+
+In the **Portfolio challenge**, allocate a hypothetical $10,000, compare the downturn with a 60/40 benchmark, then test how rebalancing affects the recovery. These exercises use separate virtual balances. **Learning progress** shows your quiz total and saved practice attempts, including demonstrated skills and completed recovery rounds.
+
+**Market event simulator** compares asset responses to a fictional rate hike or earnings miss. **Decision replay** shows the effect of holding versus selling on the same price path. **Spaced review** schedules questions you missed from quizzes or practice scenarios. **Classroom assignment** gives each learner the same rate-hike case and saves their reasoning, reflection and a reproducible calculation snapshot for JSON export.
+
+Open a simulated spot receipt to see **Trade autopsy**, covering accepted orders when submission data exists, fee and cash movement, settlement, realized results, and linked journal notes.
 
 ### Optional AI tutor
 
@@ -363,6 +369,8 @@ record, and blocks rollback when a replay workspace can read its events
 or a payment references them. Reimporting a rolled-back dataset assigns
 new event IDs beyond earlier workspace cutoffs.
 
-## Frontend (React islands)
+## Frontend
 
-The UI is server-rendered by Flask. A few animated pieces (hero aurora, blur-in headline, count-up values, the call-to-action button) are React components adapted from [React Bits](https://github.com/DavidHDev/react-bits), mounted onto the server HTML. The built bundle is committed in `finos/static/dist`, so Python alone runs the app. To change them, edit `frontend/src` and run `cd frontend && npm install && npm run build`.
+FinOS renders its pages with Flask and Jinja. The workspace uses CSS transitions and native browser controls. Its pricing charts and indicative quotes use JavaScript, and financial amounts appear at their calculated values from the first render. Users can pause visual motion in the workspace. The interface also follows the system’s reduced-motion preference.
+
+The repository retains the earlier React island source under `frontend/src`. To rebuild that bundle independently, run `cd frontend && npm ci && npm run build`.

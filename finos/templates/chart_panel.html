@@ -14,7 +14,7 @@
   </div>
   <canvas class="market-chart" data-series="{{ bars | tojson | forceescape }}" role="img"
           tabindex="0" aria-label="{{ chart_label }}" aria-describedby="chart-instructions"></canvas>
-  <p class="chart-instructions" id="chart-instructions">Point to a {{ 'month' if percentile_chart else 'snapshot' if equity_chart else 'bar' }} or focus the chart and use the arrow keys to inspect it.</p>
+  <p class="chart-instructions" id="chart-instructions">Point to a {{ 'month' if percentile_chart else 'snapshot' if equity_chart else 'price point' }} or focus the chart and use the arrow keys to inspect it.</p>
   <output class="chart-readout" data-chart-readout aria-live="polite"></output>
 </div>
 <script defer src="{{ url_for('static', filename='chart.js') }}"></script>

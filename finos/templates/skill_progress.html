@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% block title %}Learning progress · FinOS{% endblock %}
+{% block content %}
+<div class="section-heading"><div>
+  <h1>Learning progress</h1>
+  <p>{{ passed }} of {{ lesson_count }} lesson quizzes passed. Your practice attempts and best outcomes are saved separately.</p>
+</div></div>
+<section class="terminal spotlight" aria-labelledby="skills-title">
+  <h2 id="skills-title">Practice skills</h2>
+  <div class="table-wrap" role="region" aria-labelledby="skills-title" tabindex="0">
+    <table>
+      <thead><tr><th scope="col">Activity</th><th scope="col">Status</th><th scope="col">Attempts</th></tr></thead>
+      <tbody>
+        {% for key, title, url in activities %}
+        {% set row = done.get(key) %}
+        <tr>
+          <th scope="row"><a href="{{ url }}">{{ title }}</a></th>
+          <td>{% if row and row.mastered %}{{ 'Completed' if key.startswith('recovery/') else 'Demonstrated' }}{% elif row %}Needs practice{% else %}Not started{% endif %}</td>
+          <td>{{ row.attempts if row else 0 }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+<p><a href="{{ url_for('learn.index') }}">Back to Learn</a></p>
+{% endblock %}

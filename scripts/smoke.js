@@ -16,7 +16,7 @@ const check = (ok, what) => { if (!ok) { failed++; console.log("FAIL", what); } 
     await page.goto(base + "/register");
     await page.fill("[name=username]", `smoke${name}${Date.now() % 1e6}`);
     await page.fill("[name=password]", "secure-dummy-pass");
-    await page.click("button[type=submit]");
+    await page.getByRole("button", {name: "Create account", exact: true}).click();
     await page.goto(base + "/markets");
     check(await page.locator("#tour").isVisible(), `${name} first-run tour shows`);
     await page.click("[data-tour-skip]");
@@ -39,6 +39,7 @@ const check = (ok, what) => { if (!ok) { failed++; console.log("FAIL", what); } 
     await page.click(".help-open");
     check(await page.locator("#help-panel").isVisible(), `${name} Help drawer opens`);
     await page.keyboard.press("Escape");
+    await page.locator("#help-panel").waitFor({state: "hidden"});
     check(!(await page.locator("#help-panel").isVisible()), `${name} Help drawer closes with Escape`);
     await page.goto(base + "/overview");
     check((await page.locator("[class*=heat] a, [class*=heat] [data-live]").count()) > 0 || (await page.locator("text=Heatmap").count()) > 0, `${name} heatmap present`);

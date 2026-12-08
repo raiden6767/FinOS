@@ -4,8 +4,10 @@
 <div class="section-heading"><div><h1>Market overview</h1><p>{{ stage_name }} session · heatmap, movers, news and calendar</p></div>
   <a class="button secondary" href="{{ url_for('learn.index') }}">Learn · {{ lessons_passed }} of {{ lessons_total }} passed</a></div>
 <div class="overview-grid" data-drag="overview">
-  <section data-id="c1" draggable="true" class="terminal spotlight wide" aria-label="Market heatmap">
-    <h2>Heatmap</h2>
+  <section data-id="c1" draggable="true" class="terminal wide overview-heatmap" aria-labelledby="market-heatmap-title">
+    <div class="heatmap-heading"><div><h2 id="market-heatmap-title">Market heatmap</h2><p>Open any instrument to see its price and trade ticket.</p></div>
+      <div class="heatmap-legend"><span class="gain">● Gains</span><span class="loss">● Losses</span></div>
+    </div>
     <div class="heatmap">
       {% for a in heat %}{% set c = changes.get(a.symbol, 0) %}
         <a class="heat {{ 'up' if c > 0 else 'down' if c < 0 else '' }}" data-heat="{{ [c|abs, 8]|min }}" href="{{ url_for('ticket', symbol=a.symbol) }}">

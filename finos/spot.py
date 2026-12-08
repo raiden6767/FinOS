@@ -58,7 +58,8 @@ def check_resources(connection, account, user_id, symbol, side, units, cost, hel
         raise ValueError("Some units have not settled or are reserved for another order.")
 
 
-def execute_fill(connection, account, user_id, key, asset, side, units, price, fee_bps, delayed, except_order=None):
+def execute_fill(connection, account, user_id, key, asset, side, units, price, fee_bps, delayed,
+                 except_order=None, *, immediate_order_type=None):
     total = total_cents(price, units)
     if total == 0:
         raise ValueError("The order total must be at least one cent.")
@@ -76,8 +77,9 @@ def execute_fill(connection, account, user_id, key, asset, side, units, price, f
     else:
         connection.execute("DELETE FROM positions WHERE user_id = ? AND symbol = ?", (user_id, asset.symbol))
     fill_id = connection.execute(
-        "INSERT INTO trades (user_id, order_id, symbol, side, units, price, total, fee) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        (user_id, key, asset.symbol, side, units, price, total, fee),
+        "INSERT INTO trades (user_id, order_id, symbol, side, units, price, total, fee, immediate_order_type) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (user_id, key, asset.symbol, side, units, price, total, fee, immediate_order_type),
     ).lastrowid
     post_cash(connection, user_id, cash_delta, fill_id)
     if side == "sell":
@@ -106,7 +108,8 @@ def submit_order(connection, account, user_id, key, asset, side, units, price, f
     immediate = stop_price is None and crosses(side, quote, price)
     reserve = reference_total + execution_fee(reference_total, fee_bps) if side == "buy" else 0
     if immediate:
-        fill_id = execute_fill(connection, account, user_id, key, asset, side, units, quote, fee_bps, delayed)
+        fill_id = execute_fill(connection, account, user_id, key, asset, side, units, quote, fee_bps, delayed,
+                               immediate_order_type="limit")
     else:
         if immediate_only:
             raise ValueError("Immediate-or-cancel: the order is not marketable at the current quote, so it was cancelled.")

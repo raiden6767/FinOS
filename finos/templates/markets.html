@@ -34,7 +34,7 @@
     <thead><tr><th scope="col">Instrument</th><th scope="col">Type</th><th scope="col" class="number">Price</th><th scope="col" class="number">Change</th><th scope="col"><span class="sr-only">Trend</span></th><th scope="col">Order</th><th scope="col">Watchlist</th></tr></thead>
     <tbody>
       {% for asset in assets %}
-        <tr><th scope="row"><strong class="ticker">{{ asset.symbol }}</strong><small>{{ asset.name }}</small></th><td><span class="tag">{{ asset.kind }}</span></td>
+        <tr><th scope="row"><a class="market-symbol" href="{{ url_for('ticket', symbol=asset.symbol) }}"><strong class="ticker">{{ asset.symbol }}</strong><small>{{ asset.name }}</small></a></th><td><span class="tag">{{ asset.kind }}</span></td>
           <td class="number" data-live="{{ asset.symbol }}">{{ asset.price(g.user.stage) | money }}</td>
           {% set change = changes.get(asset.symbol) %}
           <td class="number"><span class="chip {{ 'gain' if change and change > 0 else 'loss' if change and change < 0 else '' }}">{{ '%+.2f%%' | format(change) if change is not none else '—' }}</span></td>

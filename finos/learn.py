@@ -3,12 +3,18 @@
 from flask import Blueprint, abort, g, redirect, render_template, request, url_for
 
 from . import tutor
+from .classroom import classroom
+from .spaced_review import remember_miss
 from .db import get_db
+from .learning_exercises import COMPANIES, LAB_CASH, LAB_LIMIT, LAB_QUOTES, company_metrics, lab_fill, record_skill
 from .lessons import BY_SLUG, COURSE_ORDER, COURSE_TRACKS, LESSONS
-from .portfolio_challenge import ASSETS, BENCHMARK, CHALLENGES, STARTING_CENTS, allocation_result
+from .portfolio_challenge import (
+    ASSETS, BENCHMARK, CHALLENGES, STARTING_CENTS, allocation_result, parse_weights, recovery_result,
+)
 from .practice import SCENARIOS
 
 learn = Blueprint("learn", __name__, url_prefix="/learn")
+learn.register_blueprint(classroom)
 
 
 @learn.before_request
@@ -68,6 +74,9 @@ def lesson(slug):
                 "ON CONFLICT(user_id, slug) DO UPDATE SET best = MAX(best, excluded.best), "
                 "total = excluded.total, attempts = attempts + 1, updated_at = CURRENT_TIMESTAMP",
                 (g.user["id"], slug, score, len(quiz)))
+            for index, (pick, correct, question) in enumerate(zip(picks, marks, quiz)):
+                if not correct and pick in {str(i) for i in range(len(question[1]))}:
+                    remember_miss(connection, g.user["id"], f"lesson/{slug}/{index}")
         result = {"score": score, "total": len(quiz), "marks": marks, "picks": picks}
     index_of = COURSE_ORDER.index(slug)
     nxt = BY_SLUG[COURSE_ORDER[index_of + 1]] if index_of + 1 < len(COURSE_ORDER) else None
@@ -90,7 +99,70 @@ def practice_scenario(slug):
         selected = choices.get(request.form.get("choice"))
         if selected is None:
             abort(400)
+        correct = selected == scenario["answer"]
+        with get_db() as connection:
+            if not correct:
+                remember_miss(connection, g.user["id"], f"practice/{slug}")
+            record_skill(connection, g.user["id"], f"practice/{slug}", correct)
     return render_template("practice.html", scenario=scenario, selected=selected)
+
+
+@learn.get("/progress")
+def skill_progress():
+    activities = [
+        (f"practice/{slug}", item["title"], url_for("learn.practice_scenario", slug=slug))
+        for slug, item in SCENARIOS.items()
+    ] + [
+        ("trading-lab", "Predict and explain a trade", url_for("learn.trading_lab")),
+        ("company-comparison", "Compare company financials", url_for("learn.company_comparison")),
+        *[(f"downturn/{goal}", item["title"] + " in a downturn",
+           url_for("learn.portfolio_challenge", goal=goal)) for goal, item in CHALLENGES.items()],
+        *[(f"recovery/{goal}", item["title"] + " through a recovery",
+           url_for("learn.portfolio_challenge", goal=goal)) for goal, item in CHALLENGES.items()],
+    ]
+    done = {row["activity"]: row for row in get_db().execute(
+        "SELECT activity, attempts, mastered FROM skill_progress WHERE user_id = ?", (g.user["id"],)
+    )}
+    passed = sum(row["best"] * 100 >= row["total"] * 70 for row in progress(g.user["id"]).values())
+    return render_template("skill_progress.html", activities=activities, done=done,
+                           passed=passed, lesson_count=len(LESSONS))
+
+
+@learn.route("/trading-lab", methods=["GET", "POST"])
+def trading_lab():
+    selected = {key: request.form.get(key, "") for key in ("order", "fill", "settlement")}
+    result = error = None
+    if request.method == "POST":
+        sessions = {session for session, _ in LAB_QUOTES}
+        if (selected["order"] not in {"market", "limit"}
+                or selected["fill"] not in sessions or selected["settlement"] not in sessions):
+            error = "Choose an order and predict both the fill session and the settlement session."
+        else:
+            result = lab_fill(selected["order"])
+            result["mastered"] = (selected["order"] == "limit" and selected["fill"] == result["session"]
+                                  and selected["settlement"] == result["settlement"])
+            record_skill(get_db(), g.user["id"], "trading-lab", result["mastered"])
+    return render_template("trading_lab.html", selected=selected, result=result, error=error,
+                           quotes=LAB_QUOTES, cash=LAB_CASH, limit=LAB_LIMIT), 400 if error else 200
+
+
+@learn.route("/company-comparison", methods=["GET", "POST"])
+def company_comparison():
+    fields = {key: request.form.get(key, "") for key in ("preference", "cash_flow", "valuation", "evidence")}
+    result = error = None
+    if request.method == "POST":
+        companies = {"cedar", "harbor"}
+        if (any(fields[key] not in companies for key in ("preference", "cash_flow", "valuation"))
+                or fields["evidence"] not in {"maturities", "ticker"}):
+            error = "Select a company to research and answer all three questions."
+        else:
+            result = {"cash_flow": fields["cash_flow"] == "harbor",
+                      "valuation": fields["valuation"] == "harbor",
+                      "evidence": fields["evidence"] == "maturities"}
+            record_skill(get_db(), g.user["id"], "company-comparison", all(result.values()))
+    return render_template("company_comparison.html", companies=COMPANIES,
+                           metrics=[company_metrics(company) for company in COMPANIES] if result else None,
+                           fields=fields, result=result, error=error), 400 if error else 200
 
 
 @learn.route("/tutor", methods=["GET", "POST"])
@@ -125,18 +197,19 @@ def ask_tutor():
 
 @learn.route("/portfolio-challenge", methods=["GET", "POST"])
 def portfolio_challenge():
-    goal = request.form.get("goal", "near-term")
+    fields = request.form if request.method == "POST" else request.args
+    goal = fields.get("goal", "near-term")
     challenge = CHALLENGES.get(goal)
     if challenge is None:
         abort(400)
     values = {key: request.form.get(key, str(weight)) for (key, _), weight in zip(ASSETS, BENCHMARK)}
-    result = benchmark = error = reflection = ai_answer = ai_error = None
+    revised = {key: request.form.get(f"revised_{key}", values[key]) for key, _ in ASSETS}
+    result = benchmark = error = reflection = ai_answer = ai_error = recovery = None
     ai_enabled = tutor.enabled()
     selected = request.form.get("driver")
     if request.method == "POST":
-        weights = [int(value) for value in values.values()
-                   if 1 <= len(value) <= 3 and value.isascii() and value.isdecimal()]
-        if len(weights) != len(ASSETS) or sum(weights) != 100:
+        weights = parse_weights(values.values())
+        if weights is None:
             error = "Enter a whole percentage from 0 to 100 for each asset. The total must be 100%."
         else:
             result = allocation_result(weights, challenge["returns"])
@@ -156,11 +229,20 @@ def portfolio_challenge():
                     error = "Choose an answer before checking your explanation."
                 else:
                     reflection = selected in result["drivers"]
+                    record_skill(get_db(), g.user["id"], f"downturn/{goal}", reflection)
+            elif action == "recover":
+                revised_weights = parse_weights(revised.values())
+                if revised_weights is None:
+                    error = "Enter three revised whole percentages that total 100%."
+                else:
+                    recovery = recovery_result(result, benchmark, revised_weights)
+                    record_skill(get_db(), g.user["id"], f"recovery/{goal}", True)
     return render_template(
         "portfolio_challenge.html", assets=ASSETS, challenges=CHALLENGES, goal=goal,
         challenge=challenge, values=values, result=result, benchmark=benchmark, error=error,
         starting=STARTING_CENTS, reflection=reflection, selected=selected,
         ai_enabled=ai_enabled, ai_answer=ai_answer, ai_error=ai_error,
+        revised=revised, recovery=recovery,
     ), 400 if error else 503 if ai_error else 200
 
 

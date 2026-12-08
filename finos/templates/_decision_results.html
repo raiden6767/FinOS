@@ -1,0 +1,13 @@
+<p>Both paths start with {{ paths.starting_cents | money }} and have {{ paths.after_shock_cents | money }} after the shock. Selling converts the post-shock stock position to cash at a 0.10% fee. There is no reinvestment or settlement delay in this exercise.</p>
+<div class="table-wrap" role="region" aria-label="Decision comparison" tabindex="0">
+  <table>
+    <caption>Same starting portfolio and market path</caption>
+    <thead><tr><th scope="col">Measure</th><th scope="col">Hold stocks</th><th scope="col">Sell stocks</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Sale fee</th><td>{{ paths.hold.sale_fee_cents | money }}</td><td>{{ paths.sell.sale_fee_cents | money }}</td></tr>
+      <tr><th scope="row">Portfolio immediately after decision</th><td>{{ paths.hold.after_decision_cents | money }}</td><td>{{ paths.sell.after_decision_cents | money }}</td></tr>
+      <tr><th scope="row">Portfolio at end of next period</th><td>{{ paths.hold.ending_cents | money }}</td><td>{{ paths.sell.ending_cents | money }}</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>In the next period, stocks move {{ '%+d%%' | format(event.recovery[0]) }}, bonds move {{ '%+d%%' | format(event.recovery[1]) }}, and cash stays flat. Holding keeps exposure to the stock fund. Selling gives up that exposure and incurs a fee. Another price path could change the result.</p>

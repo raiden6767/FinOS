@@ -38,3 +38,35 @@ def allocation_result(weights, returns):
     largest_loss = min(row["change"] for row in rows)
     drivers = tuple(row["key"] for row in rows if row["change"] == largest_loss) if largest_loss < 0 else ("none",)
     return {"rows": rows, "end": STARTING_CENTS + total_change, "change": total_change, "drivers": drivers}
+
+
+RECOVERY_RETURNS = (20, 2, 0)
+
+
+def parse_weights(values):
+    if any(not (1 <= len(value) <= 3 and value.isascii() and value.isdecimal())
+           for value in values):
+        return None
+    weights = tuple(map(int, values))
+    return weights if sum(weights) == 100 else None
+
+
+def recovery_result(downturn, benchmark, weights):
+    """Apply a second shock to post-downturn holdings and a rebalanced copy."""
+    starting_value = downturn["end"]
+    products = [starting_value * weight for weight in weights]
+    revised = [value // 100 for value in products]
+    remainder_order = sorted(range(len(weights)), key=lambda index: products[index] % 100, reverse=True)
+    for index in remainder_order[:starting_value - sum(revised)]:
+        revised[index] += 1
+
+    def apply_recovery(holdings):
+        return sum(amount + (amount * rate + 50) // 100
+                   for amount, rate in zip(holdings, RECOVERY_RETURNS))
+
+    return {
+        "hold": apply_recovery([row["end"] for row in downturn["rows"]]),
+        "rebalance": apply_recovery(revised),
+        "benchmark": apply_recovery([row["end"] for row in benchmark["rows"]]),
+        "rows": tuple(zip((label for _, label in ASSETS), revised, RECOVERY_RETURNS)),
+    }

@@ -1,22 +1,73 @@
 {% extends 'base.html' %}
 {% block title %}Learn · FinOS{% endblock %}
 {% block content %}
-<div class="section-heading"><div><h1>Learn</h1><p>Learn how markets work, practice trading decisions, and test a portfolio under stress. {{ passed }} of {{ lessons | length }} passed.</p></div></div>
-{% if picks %}<section class="terminal spotlight" aria-label="Recommended"><h2>Recommended for you</h2>
-  <ul class="glossary">{% for l, why in picks %}<li><a href="{{ url_for('learn.lesson', slug=l[0]) }}"><strong>{{ l[1] }}</strong></a> {{ why }}.</li>{% endfor %}</ul></section>{% endif %}
-<p class="lede-links"><a href="{{ url_for('learn.practice_index') }}">Practice scenarios</a> · <a href="{{ url_for('learn.glossary', mode='flashcards') }}">Flashcards</a> · <a href="{{ url_for('learn.glossary') }}">Glossary</a> · <a href="{{ url_for('learn.ask_tutor') }}">AI tutor</a>{% if passed == lessons | length %} · <a href="{{ url_for('learn.certificate') }}">View your certificate</a>{% endif %}</p>
-<section class="terminal spotlight" aria-labelledby="portfolio-challenge-title">
-  <h2 id="portfolio-challenge-title"><a href="{{ url_for('learn.portfolio_challenge') }}">Portfolio challenge</a></h2>
-  <p>Allocate a virtual $10,000, test it in a downturn, and explain what drove the result.</p>
-</section>
-{% for title, track in tracks %}
-<h2>{{ title }}</h2>
-<div class="overview-grid">
-{% for l in track %}{% set d = done.get(l[0]) %}
-  <section class="terminal spotlight" aria-label="{{ l[1] }}"><h2><a href="{{ url_for('learn.lesson', slug=l[0]) }}">{{ l[1] }}</a></h2>
-    <p class="muted">{{ l[2] }} · {{ l[3] }} min</p><p>{{ l[6] }}</p>
-    {% if d %}<span class="chip {{ 'gain' if d.best * 100 >= d.total * 70 else '' }}">Best {{ d.best }}/{{ d.total }}{% if d.best * 100 >= d.total * 70 %} · passed{% endif %}</span>{% else %}<span class="chip">Not started</span>{% endif %}
-  </section>{% endfor %}
+<div class="section-heading learn-heading">
+  <div><h1>Learn</h1><p>Build investing and trading skills one decision at a time.</p></div>
+  <a class="button secondary" href="{{ url_for('learn.skill_progress') }}">Learning progress</a>
 </div>
-{% endfor %}
+
+<div class="learn-feature-grid">
+  <section class="terminal learn-feature" aria-labelledby="guided-lab-title">
+    <div>
+      <h2 id="guided-lab-title">Guided trading lab</h2>
+      <p>Pick an order, predict the fill and settlement, then compare your answers with the simulated receipt.</p>
+      <a class="button" href="{{ url_for('learn.trading_lab') }}">Start trading lab</a>
+    </div>
+    <ol class="lab-sequence" aria-label="Trading lab steps">
+      <li>Choose an order</li><li>Predict the outcome</li><li>Read the receipt</li>
+    </ol>
+  </section>
+  <section class="terminal learn-progress" aria-labelledby="learning-title">
+    <h2 id="learning-title">Lesson progress</h2>
+    <p class="learn-count"><strong>{{ passed }}</strong> / {{ lessons | length }}</p>
+    <progress value="{{ passed }}" max="{{ lessons | length }}" aria-label="Lessons passed"></progress>
+    {% if picks %}
+    <p class="learn-next">Recommended for you</p>
+    <a href="{{ url_for('learn.lesson', slug=picks[0][0][0]) }}">{{ picks[0][0][1] }}</a>
+    <p class="muted">{{ picks[0][1] }}</p>
+    {% else %}
+    <a href="{{ url_for('learn.certificate') }}">View your certificate</a>
+    {% endif %}
+  </section>
+</div>
+
+<section class="learn-block" aria-labelledby="practice-tools">
+  <div class="section-heading"><h2 id="practice-tools">Hands-on exercises</h2></div>
+  <ul class="learn-exercises">
+    {% for endpoint, title, description in [
+      ('learn.portfolio_challenge', 'Portfolio challenge', 'Allocate virtual cash and compare holding with rebalancing.'),
+      ('learn.company_comparison', 'Company comparison', 'Compare company financials and choose what to research.'),
+      ('learn.classroom.market_events', 'Market event simulator', 'See how a fictional event affects different holdings.'),
+      ('learn.classroom.decision_replay', 'Decision replay', 'Compare holding and selling on the same price path.'),
+      ('learn.classroom.assignment', 'Classroom assignment', 'Save and export your decision and reflection.'),
+      ('learn.practice_index', 'Practice scenarios', 'Work through short trading decisions and get feedback.')
+    ] %}
+    <li><a href="{{ url_for(endpoint) }}"><strong>{{ title }}</strong><span>{{ description }}</span></a></li>
+    {% endfor %}
+  </ul>
+  <nav class="learn-resources" aria-label="Study resources">
+    <a href="{{ url_for('learn.classroom.review') }}">Spaced review</a>
+    <a href="{{ url_for('learn.glossary', mode='flashcards') }}">Flashcards</a>
+    <a href="{{ url_for('learn.glossary') }}">Glossary</a>
+    <a href="{{ url_for('learn.ask_tutor') }}">AI tutor</a>
+  </nav>
+</section>
+
+<section class="learn-block" aria-labelledby="lesson-tracks">
+  <div class="section-heading"><h2 id="lesson-tracks">Lesson tracks</h2></div>
+  <div class="learn-tracks">
+    {% for title, track in tracks %}
+    <section class="terminal learn-track">
+      <h3>{{ title }}</h3>
+      <ul>
+      {% for l in track %}{% set d = done.get(l[0]) %}
+        <li><a href="{{ url_for('learn.lesson', slug=l[0]) }}"><strong>{{ l[1] }}</strong>
+          <span>{{ l[2] }} · {{ l[3] }} min{% if d %} · Best {{ d.best }}/{{ d.total }}{% if d.best * 100 >= d.total * 70 %} · passed{% endif %}{% endif %}</span>
+        </a></li>
+      {% endfor %}
+      </ul>
+    </section>
+    {% endfor %}
+  </div>
+</section>
 {% endblock %}

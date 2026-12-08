@@ -79,11 +79,11 @@ document.addEventListener("DOMContentLoaded", () => {
   if (!document.body.dataset.auth) return;
   const pages = [["Overview", "/overview"], ["Markets", "/markets"], ["Portfolio", "/portfolio"], ["IPO calendar", "/ipo"],
     ["Alerts", "/alerts"], ["Options", "/options"], ["Short selling", "/shorts"], ["Analytics", "/analytics"], ["Leaderboard", "/leaderboard"], ["Funding", "/funding"],
-    ["Replay", "/replay"], ["Labs", "/labs"]];
-  const box = document.createElement("div");
-  box.className = "palette";
-  box.hidden = true;
-  box.innerHTML = '<div class="palette-card" role="dialog" aria-modal="true" aria-label="Command palette"><input type="text" placeholder="Jump to a page or symbol…" aria-label="Search"><ul></ul></div>';
+    ["Replay", "/replay"], ["Labs", "/labs"], ["Learn", "/learn/"]];
+  const box = document.createElement("dialog");
+  box.className = "palette-card";
+  box.setAttribute("aria-label", "Command palette");
+  box.innerHTML = '<input type="text" placeholder="Jump to a page or symbol…" aria-label="Search" autofocus><ul></ul>';
   document.body.append(box);
   const input = box.querySelector("input"), list = box.querySelector("ul");
   let index = 0, shown = [];
@@ -94,21 +94,27 @@ document.addEventListener("DOMContentLoaded", () => {
     index = Math.min(index, Math.max(shown.length - 1, 0));
     list.replaceChildren(...shown.map(([name, url], i) => {
       const li = document.createElement("li");
-      li.textContent = name;
+      const link = document.createElement("a");
+      link.href = url;
+      link.textContent = name;
+      li.append(link);
       if (i === index) li.className = "on";
-      li.addEventListener("click", () => { location.href = url; });
       return li;
     }));
   };
-  const open = () => { box.hidden = false; input.value = ""; index = 0; render(); input.focus(); };
-  const close = () => { box.hidden = true; };
+  const open = () => {
+    if (box.open) return;
+    input.value = "";
+    index = 0;
+    render();
+    box.showModal();
+  };
   document.addEventListener("keydown", event => {
     const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
     if ((event.key === "k" && (event.metaKey || event.ctrlKey)) || (event.key === "/" && !typing)) {
       event.preventDefault();
-      box.hidden ? open() : close();
-    } else if (!box.hidden) {
-      if (event.key === "Escape") close();
+      box.open ? box.close() : open();
+    } else if (box.open && document.activeElement === input) {
       if (event.key === "ArrowDown") { index = Math.min(index + 1, shown.length - 1); render(); event.preventDefault(); }
       if (event.key === "ArrowUp") { index = Math.max(index - 1, 0); render(); event.preventDefault(); }
       if (event.key === "Enter" && shown[index]) location.href = shown[index][1];
@@ -116,5 +122,10 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   document.addEventListener("palette:open", open);
   input.addEventListener("input", () => { index = 0; render(); });
-  box.addEventListener("click", event => { if (event.target === box) close(); });
+  box.addEventListener("click", event => {
+    if (event.target !== box) return;
+    const bounds = box.getBoundingClientRect();
+    if (event.clientX < bounds.left || event.clientX > bounds.right ||
+        event.clientY < bounds.top || event.clientY > bounds.bottom) box.close();
+  });
 });

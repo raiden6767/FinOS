@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+{% block title %}Spaced review · FinOS{% endblock %}
+{% block content %}
+<div class="section-heading"><div><h1>Spaced review</h1><p>Review questions you missed in lesson quizzes or practice scenarios. Dates use UTC.</p></div></div>
+<section class="terminal spotlight">
+  {% if question %}
+    <h2>Review a question</h2>
+    {% if next_date %}
+    <p role="status" tabindex="-1" autofocus><strong>{{ 'Correct.' if correct else 'Not quite.' }}</strong> {{ question[3] }} Review again on {{ next_date }}.</p>
+    {% else %}
+    <form method="post" class="stack">
+      {{ csrf() }}
+      <fieldset>
+        <legend>{{ question[0] }}</legend>
+        {% for choice in question[1] %}<label class="check"><input type="radio" name="choice" value="{{ loop.index0 }}" required> {{ choice }}</label>{% endfor %}
+      </fieldset>
+      <div><button type="submit">Check review answer</button></div>
+    </form>
+    {% endif %}
+    <p><a href="{{ url_for('.review') }}">All review questions</a></p>
+  {% else %}
+    <h2>Your review schedule</h2>
+    {% if cards %}
+    <ul class="glossary">
+      {% for row, title in cards %}
+      <li>{% if row.due %}<a href="{{ url_for('.review_question', key=row.question) }}">{{ title }}</a> · Due now{% else %}{{ title }} · Due {{ row.due_on }}{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {% else %}<p>No questions yet. Missed answers from future quizzes and practice scenarios will appear here.</p>{% endif %}
+  {% endif %}
+</section>
+<p><a href="{{ url_for('learn.index') }}">Back to Learn</a></p>
+{% endblock %}

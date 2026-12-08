@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block title %}Classroom submission · FinOS{% endblock %}
+{% block content %}
+<div class="section-heading"><div><h1>Classroom submission</h1><p>{{ report.assignment }} · {{ report.learner }} · {{ report.submitted_at_utc }} UTC</p></div></div>
+<section class="terminal spotlight">
+  <h2>{{ report.event.title }}</h2>
+  <p>{{ report.event.story }}</p>
+  <p>Starting allocation{% for asset, weight in report.weights_percent.items() %} · {{ asset }} {{ weight }}%{% endfor %}</p>
+  {% set event = report.event %}
+  {% set paths = report.calculations %}
+  {% include '_decision_results.html' %}
+</section>
+<section class="terminal spotlight">
+  <h2>Your decision and reflection</h2>
+  <p><strong>{{ report.calculations[report.decision].action }}</strong></p>
+  <h3>Reason for your choice</h3>
+  {% for line in report.reasoning.splitlines() %}<p>{{ line }}</p>{% endfor %}
+  <h3>Reflection</h3>
+  {% for line in report.reflection.splitlines() %}<p>{{ line }}</p>{% endfor %}
+  <p><a class="button" href="{{ url_for('.export_assignment', submission_id=submission_id) }}">Download submission JSON</a></p>
+  <p>Share the downloaded file with your teacher or print this page to PDF.</p>
+</section>
+<p><a href="{{ url_for('.assignment') }}">Back to classroom assignment</a></p>
+{% endblock %}
