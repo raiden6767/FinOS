@@ -6,7 +6,7 @@
   <section class="terminal spotlight" aria-label="Change password"><h2>Change password</h2>
     <form method="post" class="stack">{{ csrf() }}<input type="hidden" name="action" value="password">
       <label>Current password <input type="password" name="password" autocomplete="current-password" required maxlength="128"></label>
-      <label>New password <input type="password" name="new_password" autocomplete="new-password" required minlength="10" maxlength="128"></label>
+      <label>New password <input type="password" name="new_password" autocomplete="new-password" required minlength="6" maxlength="128"></label>
       <button type="submit">Change password</button></form></section>
   <section class="terminal spotlight" aria-label="Recovery code"><h2>Recovery code</h2>
     <p class="muted">A recovery code is the only way to reset a forgotten password. {{ 'You have one saved. Making a new one replaces it.' if has_code else 'You do not have one yet.' }}</p>

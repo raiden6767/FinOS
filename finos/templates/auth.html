@@ -10,8 +10,8 @@
     {{ csrf() }}
     <label>Username <input name="username" autocomplete="username" required maxlength="24"{% if register %} minlength="3" pattern="[A-Za-z0-9_]{3,24}" aria-describedby="name-hint"{% endif %}></label>
     {% if register %}<small id="name-hint">Use 3–24 letters, numbers, or underscores.</small>{% endif %}
-    <label>Password <input type="password" name="password" required maxlength="128" autocomplete="{{ 'new-password' if register else 'current-password' }}"{% if register %} minlength="10" aria-describedby="password-hint"{% endif %}></label>
-    {% if register %}<small id="password-hint">Use at least 10 characters.</small>{% endif %}
+    <label>Password <input type="password" name="password" required maxlength="128" autocomplete="{{ 'new-password' if register else 'current-password' }}"{% if register %} minlength="6" aria-describedby="password-hint"{% endif %}></label>
+    {% if register %}<small id="password-hint">Use at least 6 characters.</small>{% endif %}
     <button type="submit">{{ 'Create account' if register else 'Sign in' }}</button>
   </form>
   {% if not register %}<p><a href="{{ url_for('account.forgot') }}">Forgot your password?</a></p>{% endif %}

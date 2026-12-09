@@ -6,7 +6,7 @@
   <form method="post" class="stack">{{ csrf() }}
     <label>Username <input name="username" autocomplete="username" required maxlength="24"></label>
     <label>Recovery code <input name="code" autocomplete="off" required maxlength="20" placeholder="ABCD-EFGH-JKMN"></label>
-    <label>New password <input type="password" name="new_password" autocomplete="new-password" required minlength="10" maxlength="128"></label>
+    <label>New password <input type="password" name="new_password" autocomplete="new-password" required minlength="6" maxlength="128"></label>
     <button type="submit">Reset password</button></form>
   <p><a href="{{ url_for('login') }}">Back to sign in</a></p></section>
 {% endblock %}

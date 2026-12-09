@@ -35,8 +35,8 @@ def settings():
             return redirect(url_for("account.settings"), code=303)
         if action == "password":
             new = request.form.get("new_password", "")
-            if not 10 <= len(new) <= 128:
-                flash("Use a new password of 10 to 128 characters.", "error")
+            if not 6 <= len(new) <= 128:
+                flash("Use a new password of 6 to 128 characters.", "error")
                 return redirect(url_for("account.settings"), code=303)
             with connection:
                 connection.execute("UPDATE users SET password_hash = ? WHERE id = ?", (generate_password_hash(new), user["id"]))
@@ -92,7 +92,7 @@ def forgot():
         username = request.form.get("username", "").strip().lower()
         user = connection.execute("SELECT * FROM users WHERE username = ? AND archived = 0", (username,)).fetchone() if username else None
         new = request.form.get("new_password", "")
-        ok = bool(user and user["recovery_hash"] and 10 <= len(new) <= 128
+        ok = bool(user and user["recovery_hash"] and 6 <= len(new) <= 128
                   and check_password_hash(user["recovery_hash"], request.form.get("code", "").strip().upper()))
         if not ok:
             flash("That username, recovery code and new password did not work. Codes look like ABCD-EFGH-JKMN.", "error")
