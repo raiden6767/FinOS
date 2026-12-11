@@ -1,6 +1,47 @@
 """Offline instruments for the practice market."""
 
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
+from functools import lru_cache
+from random import Random
+
+# The trading day of the account being served. Day 0 is the original scripted scenario; later days continue
+# from the previous close with a deterministic walk, so every account sees the same prices on the same day.
+_day = ContextVar("market_day", default=0)
+
+
+def set_market_day(day):
+    _day.set(day or 0)
+
+
+@contextmanager
+def market_day(day):
+    """Price instruments as of another trading day (used when valuing other accounts)."""
+    token = _day.set(day or 0)
+    try:
+        yield
+    finally:
+        _day.reset(token)
+
+
+def current_day():
+    return _day.get()
+
+
+@lru_cache(maxsize=None)
+def _day_path(symbol, moves, unit, day):
+    """Session price factors (relative to the opening price) for a trading day."""
+    if day == 0:
+        return tuple(m / unit for m in moves)
+    cur = _day_path(symbol, moves, unit, day - 1)[-1]          # tomorrow opens where today closed
+    rnd = Random(f"{symbol}:{day}")
+    vol = max(0.0004, max(abs(m / unit - 1) for m in moves) / 2.2)
+    path = [cur]
+    for _ in moves[1:]:
+        cur = max(0.05, cur * (1 + (1 - cur) * 0.12 + rnd.uniform(-1, 1) * vol))   # gentle pull back to the start
+        path.append(cur)
+    return tuple(path)
 
 
 @dataclass(frozen=True)
@@ -18,6 +59,10 @@ class Asset:
     scale: int = 1                 # moves are in 1/scale percent (forex moves less than 1% a session)
 
     def price(self, step):
+        day = _day.get()
+        if day and step >= 0:
+            factor = _day_path(self.symbol, self.moves, 100 * self.scale, day)[step]
+            return max(self.tick, round(self.start * factor / self.tick) * self.tick)
         if step < self.listing_stage:
             return self.offer
         base = self.start * self.moves[step]
@@ -33,7 +78,7 @@ class Asset:
         return self.kind in ("Stock", "ETF", "Fund", "Bond")
 
     def listed(self, stage):
-        return stage >= self.listing_stage
+        return _day.get() > 0 or stage >= self.listing_stage
 
 
 MARKET_STAGES = ("Opening", "Rally", "Pullback", "Recovery")

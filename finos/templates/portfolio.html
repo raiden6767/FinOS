@@ -35,7 +35,7 @@
  <div class="scenario">
   <div>
     <h2 id="market-heading">Practice market</h2>
-    <p>Stage {{ wallet.stage + 1 }} of {{ stages | length }} · {{ stages[wallet.stage] }}</p>
+    <p>{% if wallet.day %}Day {{ wallet.day + 1 }} · {% endif %}Stage {{ wallet.stage + 1 }} of {{ stages | length }} · {{ stages[wallet.stage] }}{% if wallet.session_closed %} · closed{% endif %}</p>
   </div>
   {% if wallet.stage + 1 < stages | length %}
     <form action="{{ url_for('advance') }}" method="post">{{ csrf() }}
@@ -45,7 +45,11 @@
     <form action="{{ url_for('close_session') }}" method="post">{{ csrf() }}
       <button class="secondary" type="submit">Close session and settle</button>
     </form>
-  {% else %}<a href="#practice-review">See practice results</a>{% endif %}
+  {% else %}
+    <form action="{{ url_for('next_day') }}" method="post">{{ csrf() }}
+      <button type="submit">Start day {{ wallet.day + 2 }}</button>
+    </form>
+  {% endif %}
   <details class="reset"><summary>Start over</summary>
     <form action="{{ url_for('reset_account') }}" method="post" class="stack">{{ csrf() }}
       <p class="muted">Archives this account's trades and positions and gives you a fresh $10,000 at the first session. Lesson progress is kept. This cannot be undone.</p>
@@ -71,6 +75,9 @@
   {% else %}
     <p>You reached Recovery with your opening cash intact. Place an order to see how a holding changes your portfolio.</p>
     <a href="{{ url_for('markets') }}">Find an instrument to practice with</a>
+  {% endif %}
+  {% if wallet.session_closed %}
+    <p class="muted">Everything has settled. Start day {{ wallet.day + 2 }} above: it opens at today's closing prices with four new sessions, and your holdings carry over.</p>
   {% endif %}
 </section>
 {% endif %}

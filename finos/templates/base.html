@@ -60,10 +60,14 @@
       </nav>
       <div class="side-foot">
         <section class="session-card" aria-label="Market session">
-          <div class="session-top"><span class="live-dot" aria-hidden="true"></span><strong>{{ side.stage_name }}</strong><small>Session {{ side.stage + 1 }} of {{ side.stages }}</small></div>
+          <div class="session-top"><span class="live-dot" aria-hidden="true"></span><strong>{{ 'Closed' if side.closed else side.stage_name }}</strong><small>{% if side.day > 1 %}Day {{ side.day }} · {% endif %}Session {{ side.stage + 1 }} of {{ side.stages }}</small></div>
           <ol class="session-steps" aria-hidden="true">{% for i in range(side.stages) %}<li{% if i <= side.stage %} class="on"{% endif %}></li>{% endfor %}</ol>
-          {% if side.stage + 1 < side.stages and not g.user.session_closed %}
+          {% if side.closed %}
+          <form action="{{ url_for('next_day') }}" method="post">{{ csrf() }}<button type="submit">Start day {{ side.day + 1 }}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-5-6l6 6-6 6"/></svg></button></form>
+          {% elif side.stage + 1 < side.stages %}
           <form action="{{ url_for('advance') }}" method="post">{{ csrf() }}<input type="hidden" name="stage" value="{{ side.stage }}"><button type="submit">Advance market<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-5-6l6 6-6 6"/></svg></button></form>
+          {% else %}
+          <form action="{{ url_for('close_session') }}" method="post">{{ csrf() }}<button type="submit">Close the day<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-5-6l6 6-6 6"/></svg></button></form>
           {% endif %}
         </section>
         <form class="account" action="{{ url_for('logout') }}" method="post">

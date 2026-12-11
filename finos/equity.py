@@ -1,15 +1,16 @@
 """Observed synthetic portfolio marks, captured in the originating transaction."""
 
-from .content import ASSETS
+from .content import ASSETS, market_day
 from .fees import total_cents
 
 
 def mark_equity(connection, user_id, event):
     from .derivs import extra_equity  # noqa: PLC0415  (derivs imports db, which imports this module)
-    account = connection.execute("SELECT cash, stage FROM users WHERE id = ?", (user_id,)).fetchone()
+    account = connection.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
     holdings = connection.execute("SELECT symbol, units FROM positions WHERE user_id = ?", (user_id,))
-    value = sum(total_cents(ASSETS[row["symbol"]].price(account["stage"]), row["units"]) for row in holdings)
-    value += extra_equity(connection, user_id, account["stage"])
+    with market_day(account["day"] if "day" in account.keys() else 0):  # old schemas (migration backfill) have no day
+        value = sum(total_cents(ASSETS[row["symbol"]].price(account["stage"]), row["units"]) for row in holdings)
+        value += extra_equity(connection, user_id, account["stage"])
     cash = account["cash"]
     if value < 0:  # short liabilities exceed holdings: fold the excess into cash so cash + holdings stays true equity
         cash, value = max(0, cash + value), 0

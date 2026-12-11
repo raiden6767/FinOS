@@ -16,7 +16,7 @@ from .admin import admin, register_admin_cli
 from .backup import register_backup_cli
 from .book import book_levels, execute_depth_order
 from .catalog import MAX_BYTES as IMPORT_MAX_BYTES, register_cli, search_catalog
-from .content import ASSETS, MARKET_STAGES
+from .content import ASSETS, MARKET_STAGES, set_market_day
 from .db import close_db, get_db as db, migrate
 from .dividends import register_dividend_cli
 from .equity import equity_history, mark_equity
@@ -125,6 +125,11 @@ def create_app(config=None):
                 abort(400, "The form expired. Reload the page and try again.")
         user_id = session.get("user_id")
         g.user = db().execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone() if user_id else None
+        set_market_day(g.user["day"] if g.user else 0)   # prices follow the signed-in account's trading day
+
+    @app.teardown_request
+    def reset_market_day(_error):
+        set_market_day(0)        # never let one account's trading day leak into later work on this thread
 
     @app.after_request
     def add_security_headers(response):
@@ -182,6 +187,7 @@ def create_app(config=None):
             held = sum(total_cents(a.price(stage), r["units"]) for r in db().execute(
                 "SELECT symbol, units FROM positions WHERE user_id = ?", (g.user["id"],)) for a in [ASSETS[r["symbol"]]])
             side = {"stage": stage, "stages": len(MARKET_STAGES), "stage_name": MARKET_STAGES[stage],
+                    "day": g.user["day"] + 1, "closed": bool(g.user["session_closed"]),
                     "equity": g.user["cash"] + held + extra_equity(db(), g.user["id"], stage)}
         return {"side": side, "tape": tape, "spark": spark, "change_of": change, "candles": candles, "sma_points": sma_points}
 
@@ -703,7 +709,7 @@ def create_app(config=None):
         # One snapshot keeps the wallet, positions, and ledger in sync on screen.
         with connection:
             connection.execute("BEGIN")
-            wallet = connection.execute("SELECT cash, stage, session_closed FROM users WHERE id = ?", (user_id,)).fetchone()
+            wallet = connection.execute("SELECT cash, stage, session_closed, day FROM users WHERE id = ?", (user_id,)).fetchone()
             if journal_cash(connection, user_id) != wallet["cash"]:
                 abort(500, "The cash ledger could not be reconciled.")
             positions = connection.execute(
@@ -822,6 +828,27 @@ def create_app(config=None):
                 mark_equity(connection, g.user["id"], "close")
                 flash("Synthetic trading closed and all pending deliveries settled."
                       + (f" {covered} open short(s) were covered at the closing price." if covered else ""), "success")
+        return redirect(url_for("portfolio"), code=303)
+
+    @app.post("/portfolio/next-day")
+    @signed_in
+    def next_day():
+        """Open the next trading day: four fresh sessions that start from yesterday's closing prices."""
+        connection = db()
+        with connection:
+            moved = connection.execute(
+                "UPDATE users SET stage = 0, session_closed = 0, day = day + 1 WHERE id = ? AND session_closed = 1",
+                (g.user["id"],)).rowcount
+            if moved:
+                day = connection.execute("SELECT day FROM users WHERE id = ?", (g.user["id"],)).fetchone()["day"]
+                set_market_day(day)
+                bracket_notes = activate_brackets(connection, g.user["id"], 0)
+                triggered = check_alerts(connection, g.user["id"], 0)
+                fills = match_spot_orders(connection, g.user["id"], 0, app.config["SPOT_SCHEDULED_SETTLEMENT"])
+                mark_equity(connection, g.user["id"], "advance")
+        if moved:
+            flash(f"Day {day + 1} is open. Prices start from yesterday's close." + (f" Resting orders filled: {fills}." if fills else "")
+                  + (f" Alerts triggered: {', '.join(triggered)}." if triggered else "") + (f" {'; '.join(bracket_notes)}." if bracket_notes else ""), "success")
         return redirect(url_for("portfolio"), code=303)
 
     return app

@@ -4,6 +4,8 @@ import math
 from datetime import date, timedelta
 from random import Random
 
+from .content import current_day, market_day
+
 OPENING_DATE = date(2025, 1, 1)
 
 
@@ -14,13 +16,18 @@ BANDS = {"Forex": (9940, 10040, 2, 12), "Bond": (9850, 10100, 5, 25)}
 def daily_bars(asset, stage):
     random = Random(asset.symbol)
     low_band, high_band, wick_lo, wick_hi = BANDS.get(asset.kind, (9650, 10350, 10, 75))
-    initial = asset.price(0)
+    with market_day(0):
+        initial = asset.price(0)
     close = initial
     bars = []
-    for index in range(-19, stage + 1):
+    sessions = len(asset.moves)
+    for index in range(-19, current_day() * sessions + stage + 1):
         opening = close
-        close = (initial * random.randint(low_band, high_band) // 10000
-                 if index < 0 else asset.price(index))
+        if index < 0:
+            close = initial * random.randint(low_band, high_band) // 10000
+        else:                       # every earlier day, then today up to the current session
+            with market_day(index // sessions):
+                close = asset.price(index % sessions)
         wick = max(1, initial * random.randint(wick_lo, wick_hi) // 10000)
         bars.append({
             "date": (OPENING_DATE + timedelta(days=index)).isoformat(),
@@ -32,7 +39,14 @@ def daily_bars(asset, stage):
 
 def session_change(asset, stage):
     """Percent move since the previous session close; the opening session compares with the prior day's close."""
-    previous = asset.price(stage - 1) if stage else daily_bars(asset, 0)[-2]["close"]
+    day = current_day()
+    if stage:
+        previous = asset.price(stage - 1)
+    elif day:
+        with market_day(day - 1):
+            previous = asset.price(len(asset.moves) - 1)
+    else:
+        previous = daily_bars(asset, 0)[-2]["close"]
     return 100 * (asset.price(stage) - previous) / previous if previous else 0.0
 
 
