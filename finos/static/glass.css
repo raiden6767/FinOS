@@ -366,3 +366,48 @@ html:not(.lens) .nav-hover { box-shadow: inset 0 1px 0 #ffffff80, inset 0 -1px 0
   .workspace .bar, .tape, .help-open, .side-search, .notice, .palette-card, .help-panel, .landing-stats, .auth-layout .auth, .landing-steps li,
   .panel, .terminal, .metrics, .session-card, .account, .tour { background: #0b0f15f2; }
 }
+
+/* Layout rules from the liquid-glass kit: 8px minimum between separate glass controls, one 40px control height. */
+.chips, .watch-actions { gap: .5rem; }
+button, .button { min-height: 2.5rem; }
+
+/* Kit-style controls: spring easing, glass switch, select, accordion, invalid shake. */
+:root { --spring-lin: linear(0, .064, .217, .411, .609, .785, .925, 1.027, 1.09, 1.12, 1.126, 1.115, 1.093, 1.069, 1.044, 1.023, 1.006, .994, .987, .984, .984, .986, .989, .992, .995, .998, 1, 1.001, 1.002, 1.002, 1); interpolate-size: allow-keywords; }
+
+/* Checkbox becomes a switch; the knob swells while it crosses, like the kit's. */
+input[type="checkbox"], .replay-choices input[type="checkbox"] {
+  appearance: none; flex: none; position: relative; display: inline-block; width: 2.5rem; height: 1.5rem; margin: 0; vertical-align: middle; cursor: pointer;
+  border-radius: 99px; border: 1px solid #ffffff2e; background: linear-gradient(180deg, #ffffff14, #ffffff06); box-shadow: inset 0 1px 3px #0008;
+  transition: background 300ms, border-color 300ms;
+}
+input[type="checkbox"]::after {
+  content: ""; position: absolute; top: 50%; left: .15rem; width: 1.1rem; height: 1.1rem; border-radius: 99px; translate: 0 -50%;
+  background: linear-gradient(180deg, #fff, #cfe0fa); box-shadow: inset 0 1px 0 #fff, 0 2px 6px #0009;
+  transition: left 520ms var(--spring-lin), width 260ms var(--ease);
+}
+input[type="checkbox"]:active::after { width: 1.5rem; }
+input[type="checkbox"]:checked { background: linear-gradient(180deg, #8fbaff, #5b93f0); border-color: #ffffff59; }
+input[type="checkbox"]:checked::after { left: calc(100% - 1.25rem); }
+input[type="checkbox"]:checked:active::after { left: calc(100% - 1.65rem); }
+input[type="checkbox"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+/* Select: glass field with a drawn chevron. */
+select { appearance: none; padding-right: 2.2rem; cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, #ffffffb3 50%), linear-gradient(135deg, #ffffffb3 50%, transparent 50%);
+  background-position: calc(100% - 1.2rem) 52%, calc(100% - .9rem) 52%; background-size: .3rem .3rem; background-repeat: no-repeat; }
+select option { background: #11161e; color: var(--ink); }
+
+/* Accordion: content grows open on the spring instead of snapping. */
+details::details-content { block-size: 0; overflow: clip; transition: block-size 420ms var(--ease), content-visibility 420ms allow-discrete; }
+details[open]::details-content { block-size: auto; }
+details > summary { transition: color 250ms; }
+details > summary:hover { color: #fff; }
+
+/* A field that fails its check shakes once. */
+input:user-invalid, select:user-invalid, textarea:user-invalid { border-color: #ff6b6b; animation: shake 420ms var(--ease); }
+@keyframes shake { 20%, 60% { translate: -5px 0; } 40%, 80% { translate: 5px 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  input[type="checkbox"]::after, details::details-content { transition-duration: 1ms; }
+  input:user-invalid, select:user-invalid, textarea:user-invalid { animation: none; }
+}
