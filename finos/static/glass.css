@@ -440,3 +440,8 @@ input:user-invalid, select:user-invalid, textarea:user-invalid { border-color: #
 @media (max-width: 820px) { .coach-step { bottom: 5rem; } }
 .stack .bracket-fields small { margin-top: 0; }
 .terminal > .chart-note { padding-inline: 0; }
+
+/* Alignment: one left edge inside a panel. */
+.terminal.spotlight > :is(.lede, dl, .payoffs) { margin-inline: 0; padding-inline: 1.25rem; }
+.terminal.learn-progress > p { margin-inline: 0; }
+.learn-exercises a { align-content: start; }

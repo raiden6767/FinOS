@@ -31,8 +31,10 @@
     <li><a href="{{ url_for('reports.export', key=key) }}">{{ data.label }} CSV</a></li>
   {% endfor %}</ul>
   <p>Wallet cash includes posted proceeds awaiting settlement. See Portfolio for available buying power.</p>
-  <a class="button secondary" href="{{ url_for('reports.tax_exercise') }}">Tax exercise</a>
-  <a class="button secondary" href="{{ url_for('spot_orders') }}">Order history</a>
-  <a class="button secondary" href="{{ url_for('portfolio') }}">Back to portfolio</a>
+  <div class="watch-actions">
+    <a class="button secondary" href="{{ url_for('reports.tax_exercise') }}">Tax exercise</a>
+    <a class="button secondary" href="{{ url_for('spot_orders') }}">Order history</a>
+    <a class="button secondary" href="{{ url_for('portfolio') }}">Back to portfolio</a>
+  </div>
 </section>
 {% endblock %}
