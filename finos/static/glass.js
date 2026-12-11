@@ -19,24 +19,6 @@
     root.classList.add("lens");
   }
 
-  // Pointer light: surfaces glow where the cursor is; a soft ambient glow trails it across the page.
-  const aurora = document.querySelector(".aurora");
-  let gx = innerWidth / 2, gy = innerHeight / 3, tx = gx, ty = gy, raf = 0;
-  const follow = () => {
-    gx += (tx - gx) * .12; gy += (ty - gy) * .12;
-    aurora.style.setProperty("--gx", gx + "px"); aurora.style.setProperty("--gy", gy + "px");
-    raf = Math.abs(tx - gx) + Math.abs(ty - gy) > .5 ? requestAnimationFrame(follow) : 0;
-  };
-  addEventListener("pointermove", e => {
-    if (e.pointerType === "touch") return;
-    for (let el = e.target.closest?.(GLASS); el; el = el.parentElement?.closest(GLASS)) {
-      const r = el.getBoundingClientRect();
-      el.style.setProperty("--mx", e.clientX - r.left + "px");
-      el.style.setProperty("--my", e.clientY - r.top + "px");
-    }
-    if (aurora && !still()) { tx = e.clientX; ty = e.clientY; aurora.classList.add("live"); raf ||= requestAnimationFrame(follow); }
-  }, { passive: true });
-
   // Sliding hover pill behind the sidebar links.
   const nav = document.querySelector(".workspace .bar nav");
   if (nav) {
