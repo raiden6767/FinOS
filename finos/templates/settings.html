@@ -21,6 +21,10 @@
       <label>Model (optional) <input name="tutor_model" value="{{ ai_model }}" autocomplete="off" maxlength="300" placeholder="gpt-4.1-mini"></label>
       <label>Current password <input type="password" name="password" autocomplete="current-password" required maxlength="128"></label>
       <button type="submit">Save key</button></form>
+    <form method="post" class="stack">{{ csrf() }}<input type="hidden" name="action" value="coach">
+      <label class="check"><input type="checkbox" name="coach" value="1"{{ ' checked' if g.user.tutor_coach }}> Coach me after each trade</label>
+      <label>Current password <input type="password" name="password" autocomplete="current-password" required maxlength="128"></label>
+      <button class="secondary" type="submit">Save</button></form>
     {% if ai_own %}<form method="post" class="stack">{{ csrf() }}<input type="hidden" name="action" value="ai_remove">
       <label>Current password <input type="password" name="password" autocomplete="current-password" required maxlength="128"></label>
       <button class="secondary" type="submit">Remove my key</button></form>{% endif %}</section>

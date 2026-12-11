@@ -37,6 +37,7 @@ from .journal import journal
 from .learn import learn
 from .lessons import LESSONS
 from . import tutor
+from .coach import coach
 from .labs import labs
 from .replay import replay
 from .reports import reports
@@ -106,6 +107,7 @@ def create_app(config=None):
     register_backup_cli(app)
     register_admin_cli(app)
     app.register_blueprint(admin)
+    app.register_blueprint(coach)
 
     @app.before_request
     def load_user_and_check_csrf():
@@ -188,7 +190,8 @@ def create_app(config=None):
                 "SELECT symbol, units FROM positions WHERE user_id = ?", (g.user["id"],)) for a in [ASSETS[r["symbol"]]])
             side = {"stage": stage, "stages": len(MARKET_STAGES), "stage_name": MARKET_STAGES[stage],
                     "day": g.user["day"] + 1, "closed": bool(g.user["session_closed"]),
-                    "equity": g.user["cash"] + held + extra_equity(db(), g.user["id"], stage)}
+                    "equity": g.user["cash"] + held + extra_equity(db(), g.user["id"], stage),
+                    "tutor": tutor.enabled(), "coach": bool(g.user["tutor_coach"])}
         return {"side": side, "tape": tape, "spark": spark, "change_of": change, "candles": candles, "sma_points": sma_points}
 
     @app.template_filter("money")
@@ -472,6 +475,8 @@ def create_app(config=None):
                 "WHERE t.user_id = ? AND t.order_id = ?", (user_id, order_id)).fetchone()[0]
             if gain is not None:
                 note = f" Realized {'gain' if gain >= 0 else 'loss'} on the lots sold: {money(abs(gain))}."
+        if g.user["tutor_coach"]:
+            session["coach_trade"] = {"side": side, "symbol": symbol, "units": units / 1000, "price_usd": price / 100}
         flash(f"{side.capitalize()} filled for {quantity(units)} {symbol} at {money(price)} per unit.{note}", "success")
         return redirect(url_for("portfolio"), code=303)
 

@@ -71,7 +71,10 @@ def enabled():
     return configuration() is not None
 
 
-def explain(task, context):
+JSON_RULE = " Reply with only the JSON object requested, no prose and no code fences."
+
+
+def explain(task, context, as_json=False):
     config = configuration()
     if config is None:
         raise TutorUnavailable
@@ -81,18 +84,18 @@ def explain(task, context):
         payload = {
             "model": model,
             "messages": [
-                {"role": "system", "content": INSTRUCTIONS},
+                {"role": "system", "content": INSTRUCTIONS + (JSON_RULE if as_json else "")},
                 {"role": "user", "content": prompt},
             ],
-            "max_tokens": 450,
+            "max_tokens": 1100 if as_json else 450,
             "stream": False,
         }
     else:
         payload = {
             "model": model,
-            "instructions": INSTRUCTIONS,
+            "instructions": INSTRUCTIONS + (JSON_RULE if as_json else ""),
             "input": prompt,
-            "max_output_tokens": 450,
+            "max_output_tokens": 1100 if as_json else 450,
             "store": False,
         }
     headers = {"Content-Type": "application/json"}

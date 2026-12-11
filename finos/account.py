@@ -50,6 +50,10 @@ def settings():
             with connection:
                 connection.execute("UPDATE users SET tutor_key = ?, tutor_base_url = ?, tutor_model = ? WHERE id = ?", (key, base, model, user["id"]))
             flash("AI tutor key saved to your account.", "success")
+        elif action == "coach":
+            with connection:
+                connection.execute("UPDATE users SET tutor_coach = ? WHERE id = ?", (1 if request.form.get("coach") else 0, user["id"]))
+            flash("Coaching after trades is " + ("on." if request.form.get("coach") else "off."), "success")
         elif action == "ai_remove":
             with connection:
                 connection.execute("UPDATE users SET tutor_key = '', tutor_base_url = '', tutor_model = '' WHERE id = ?", (user["id"],))
