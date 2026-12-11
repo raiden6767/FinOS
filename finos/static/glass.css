@@ -2,9 +2,9 @@
    without touching page layout. Palette: obsidian navy, ice-blue light, mint gains. */
 
 :root {
-  --background: #060a12;
-  --surface: #0c1420;
-  --raised: #131d2e;
+  --background: #000;
+  --surface: #0a0d12;
+  --raised: #11161e;
   --tint: #ffffff0f;
   --line: #ffffff17;
   --line-strong: #ffffff2e;
@@ -15,7 +15,7 @@
   --accent-hot: #e0eeff;
   --accent-soft: #bcd7ff1f;
   --glass: linear-gradient(150deg, #ffffff14 0%, #ffffff06 45%, #ffffff0c 100%);
-  --glass-solid: #0b121d;
+  --glass-solid: #07090d;
   --edge: linear-gradient(150deg, #ffffff52 0%, #ffffff12 30%, #ffffff08 62%, #ffffff30 100%);
   --lift: 0 34px 70px -34px #000d, 0 2px 8px #0007;
   --shadow: var(--lift);
@@ -64,7 +64,7 @@ html body::before, html body::after { display: none; }
 .panel, .terminal, .metrics { transition: transform 500ms var(--ease), box-shadow 500ms var(--ease); }
 .terminal-heading { border-bottom-color: var(--line); }
 .terminal-heading, .terminal thead th { background: transparent; }
-thead th { background: #0b121df2; }
+thead th { background: #05070af2; }
 tbody tr { transition: background 250ms var(--ease); }
 tbody tr:hover { background: #ffffff0b; }
 td, th { border-color: var(--line); }
@@ -192,3 +192,117 @@ main form:not([class], [method="dialog"]) { display: grid; gap: .85rem; }
 main form:not([class]) button { justify-self: start; }
 main form:not([class]) small { margin-top: -.5rem; }
 .glossary-list { padding-top: 1.1rem; }
+
+/* =====================================================================================
+   Liquid layer. Refraction (Chromium, via the lens filters glass.js injects) on the small,
+   floating pieces of chrome; rim light and flow on everything else. Blur is the fallback.
+   ===================================================================================== */
+:root { --spring-soft: cubic-bezier(.3, 1.4, .5, 1); --rim: #ffffff59; }
+
+/* Richer light behind the glass so there is something to bend. */
+.aurora i:nth-child(1) { opacity: .15; }
+.aurora i:nth-child(2) { opacity: .1; }
+.aurora i:nth-child(3) { opacity: .11; }
+.aurora i:nth-child(4) { left: 46vmax; top: 30vmax; width: 40vmax; background: radial-gradient(circle, #5fd0ff 0%, #5fd0ff00 64%); opacity: .1; animation-duration: 90s; animation-direction: reverse; }
+
+/* Rim light: a bright arc under the pointer, plus the edge hairline already drawn by ::before. */
+:is(.panel, .terminal, .metrics, .session-card, .account, .tape)::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none; z-index: 3;
+  background: radial-gradient(240px circle at var(--mx, -99px) var(--my, -99px), #fffffff2, #8fbaff55 45%, transparent 70%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  opacity: 0; transition: opacity 500ms var(--ease);
+}
+:is(.panel, .terminal, .metrics, .session-card, .account, .tape):hover::after { opacity: 1; }
+.workspace .bar { position: sticky; isolation: isolate; }
+/* the sidebar's own rim light drifts slowly all the time */
+.workspace .bar::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none; z-index: 3;
+  background: conic-gradient(from var(--beam), transparent 0 62%, #ffffff8c 78%, #9cc4ff59 88%, transparent 96%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  animation: beam 18s linear infinite;
+}
+
+/* Gloss sweep: one slow pass of light across a surface when you enter it. */
+:is(.panel, .terminal, .metrics)::before { overflow: hidden; }
+.panel, .terminal, .metrics { background-size: auto, auto; }
+
+/* ---------- Refracting chrome ---------- */
+.lens .workspace .bar { -webkit-backdrop-filter: url(#lens-m) blur(30px) saturate(1.8); backdrop-filter: url(#lens-m) blur(30px) saturate(1.8); }
+.lens .tape { -webkit-backdrop-filter: url(#lens-s) blur(14px) saturate(1.7); backdrop-filter: url(#lens-s) blur(14px) saturate(1.7); }
+.lens .help-open { -webkit-backdrop-filter: url(#lens-s) blur(6px) saturate(1.8); backdrop-filter: url(#lens-s) blur(6px) saturate(1.8); }
+.lens .side-search, .lens .notice { -webkit-backdrop-filter: url(#lens-s) blur(8px) saturate(1.6); backdrop-filter: url(#lens-s) blur(8px) saturate(1.6); }
+.lens .palette-card, .lens .help-panel { -webkit-backdrop-filter: url(#lens-m) blur(28px) saturate(1.8); backdrop-filter: url(#lens-m) blur(28px) saturate(1.8); }
+
+/* Nav droplet: a highlight with a lit rim that stretches as it travels (no nested backdrop-filter: the sidebar is already a backdrop root). */
+.nav-hover { z-index: 2; background: radial-gradient(120% 140% at 50% -30%, #ffffff40, #ffffff0a 60%), linear-gradient(180deg, #ffffff22, #ffffff0a 55%, #ffffff18); outline: 1px solid #ffffff2e; outline-offset: -1px; transform-origin: 50% 50%;
+  box-shadow: inset 0 1px 0 #ffffff66, inset 0 -1px 0 #00000040, inset 0 0 14px #ffffff12, 0 10px 26px -12px #000a;
+  transition: transform 520ms var(--spring-soft), height 380ms var(--ease), opacity 250ms; }
+.workspace .bar nav a[aria-current] { background: linear-gradient(180deg, #ffffff26, #ffffff0a); }
+
+/* ---------- Dialogs: glass condenses out of blur ---------- */
+.palette-card, .help-panel {
+  background: radial-gradient(520px circle at 50% -20%, #ffffff1c, transparent 60%), linear-gradient(160deg, #ffffff1a, #ffffff08 50%, #ffffff10), #0b121dcc;
+  -webkit-backdrop-filter: blur(34px) saturate(1.8); backdrop-filter: blur(34px) saturate(1.8);
+  border: 1px solid #ffffff2e; box-shadow: inset 0 1px 0 #ffffff40, inset 0 0 0 1px #ffffff0d, 0 40px 90px -30px #000;
+}
+.help-panel { border-radius: 1.6rem 0 0 1.6rem; }
+.help-panel header { background: transparent; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+dialog::backdrop { background: radial-gradient(circle at 50% 30%, #0a1a3a66, #03060ccc); transition: opacity 400ms var(--ease), background 400ms, backdrop-filter 400ms, display 400ms allow-discrete, overlay 400ms allow-discrete; opacity: 0; }
+dialog[open]::backdrop { opacity: 1; }
+@starting-style { dialog[open]::backdrop { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  .palette-card { filter: blur(14px); scale: .92; translate: 0 -1rem;
+    transition: opacity 200ms var(--ease), translate 520ms var(--spring-soft), scale 520ms var(--spring-soft), filter 360ms var(--ease), display 300ms allow-discrete, overlay 300ms allow-discrete; }
+  .palette-card[open] { filter: none; scale: 1; translate: 0 0; }
+  @starting-style { .palette-card[open] { filter: blur(14px); scale: .92; translate: 0 -1rem; } }
+  .help-panel { filter: blur(12px); translate: 3rem 0; scale: .97; transform-origin: right center;
+    transition: opacity 220ms var(--ease), translate 560ms var(--spring-soft), scale 560ms var(--spring-soft), filter 380ms var(--ease), overlay 300ms allow-discrete, display 300ms allow-discrete; }
+  .help-panel[open] { filter: none; translate: 0 0; scale: 1; }
+  @starting-style { .help-panel[open] { filter: blur(12px); translate: 3rem 0; scale: .97; } }
+}
+
+/* ---------- Controls: glossy, springy, light follows the pointer ---------- */
+button, .button {
+  background: radial-gradient(70px circle at var(--mx, 50%) var(--my, -90%), #fffffff0, #ffffff00 72%), linear-gradient(180deg, #f1f7ff, #c9defb);
+  box-shadow: inset 0 1px 0 #fff, inset 0 -2px 4px #6f9ee066, 0 10px 26px -12px #8bb6ffcc; }
+button:hover, .button:hover { background: radial-gradient(90px circle at var(--mx, 50%) var(--my, -90%), #fff, #ffffff00 72%), linear-gradient(180deg, #fff, #d3e5ff); }
+button:active, .button:active { transform: translateY(1px) scale(.95, .93); transition-duration: 120ms; box-shadow: inset 0 2px 5px #3a6bb066, 0 4px 12px -8px #8bb6ff; }
+button.secondary, .button.secondary, button.quiet, .chips a, .chips button, .side-search {
+  background: radial-gradient(90px circle at var(--mx, 50%) var(--my, -90%), #ffffff2e, transparent 72%), linear-gradient(180deg, #ffffff14, #ffffff06);
+  box-shadow: inset 0 1px 0 #ffffff33, inset 0 -1px 0 #00000033; }
+button.secondary:hover, .button.secondary:hover, .chips a:hover, .side-search:hover { background: radial-gradient(110px circle at var(--mx, 50%) var(--my, -90%), #ffffff40, transparent 72%), linear-gradient(180deg, #ffffff1f, #ffffff0a); }
+.chips a[aria-current] { background: linear-gradient(180deg, #f1f7ff, #c9defb); box-shadow: inset 0 1px 0 #fff, inset 0 -2px 4px #6f9ee066, 0 8px 20px -10px #8bb6ff; }
+.help-open { background: linear-gradient(180deg, #ffffff24, #ffffff0a); }
+.help-open:active { transform: scale(.95); }
+
+/* ---------- Toasts arrive like a drop landing ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .notice { animation: drop 800ms var(--spring-soft) both; }
+  @keyframes drop { from { opacity: 0; transform: translateY(-18px) scale(.9, 1.06); filter: blur(10px); } 55% { transform: translateY(2px) scale(1.01, .98); } }
+
+  /* ---------- Page change: the new page ripples out from the link you pressed ---------- */
+  :root { --vt-at: 50% 24%; }
+  ::view-transition-old(root) { animation: vt-out 620ms var(--ease) both; }
+  ::view-transition-new(root) { animation: vt-ripple 620ms cubic-bezier(.16, 1, .3, 1) both; }
+  @keyframes vt-ripple { from { clip-path: circle(0 at var(--vt-at)); filter: blur(14px) saturate(1.6) brightness(1.25); } 60% { filter: blur(2px) saturate(1.2); } to { clip-path: circle(150vmax at var(--vt-at)); filter: none; } }
+  @keyframes vt-out { to { filter: blur(8px) brightness(.7); transform: scale(.985); } }
+  ::view-transition-image-pair(root) { isolation: auto; }
+
+  /* Panels glide a gloss highlight across as they are revealed */
+  .panel.rv-in, .terminal.rv-in { background-size: auto, auto; }
+}
+
+/* Panels slide light under the cursor instead of lifting (hover never moves the target). */
+.panel:hover, .terminal:hover, .metrics:hover { box-shadow: inset 0 1px 0 #ffffff33, inset 0 -1px 0 #0000004d, 0 40px 80px -34px #000e, 0 0 60px -30px #6fa4ffaa; }
+
+/* ---------- Fallbacks ---------- */
+@media (prefers-reduced-transparency: reduce) {
+  .workspace .bar, .tape, .help-open, .side-search, .notice, .palette-card, .help-panel, .nav-hover, .panel, .terminal, .metrics, .session-card, .account, .auth {
+    -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: #0a0d12; }
+  .aurora i { opacity: .12; }
+}
+@media (max-width: 960px) { .lens .workspace .bar { -webkit-backdrop-filter: blur(26px) saturate(1.7); backdrop-filter: blur(26px) saturate(1.7); } }
+:root[data-motion="paused"] .workspace .bar::after { animation: none; }
+@media (prefers-reduced-motion: reduce) { .workspace .bar::after { animation: none; } }
+
+.lens-defs { position: absolute; width: 0; height: 0; overflow: hidden; }

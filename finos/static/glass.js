@@ -2,7 +2,22 @@
 (() => {
   const root = document.documentElement;
   const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches || root.dataset.motion === "paused";
-  const GLASS = ".panel, .terminal, .metrics, .session-card, .account, .auth, .tape, .landing-preview, .landing-stats, .bar";
+  const GLASS = ".panel, .terminal, .metrics, .session-card, .account, .auth, .tape, .landing-preview, .landing-stats, .bar, button, .button, .chips a, .side-search, .help-open, .notice";
+
+  // Refraction: a rounded-box lens map (R/G = push direction, strongest at the rim) drives feDisplacementMap,
+  // run once per colour channel with slightly different strength for a prismatic edge.
+  // Only Chromium renders url() filters inside backdrop-filter; everything else keeps the blur fallback.
+  if (navigator.userAgentData?.brands?.some(b => b.brand === "Chromium") && CSS.supports("backdrop-filter", "url(#a)")) {
+    const map = document.querySelector('script[src*="glass.js"]').src.replace(/glass\.js.*/, "lens.png"); // lens map baked by hand: CSP blocks data: URLs
+    const lens = (id, k, blur) => `<filter id="${id}" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feImage href="${map}" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="m"/>
+      ${[["r", 1, "1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0"], ["g", .9, "0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0"], ["b", .8, "0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0"]]
+        .map(([n, f, m]) => `<feDisplacementMap in="SourceGraphic" in2="m" scale="${-k * f}" xChannelSelector="R" yChannelSelector="G" result="d${n}"/><feColorMatrix in="d${n}" type="matrix" values="${m}" result="c${n}"/>`).join("")}
+      <feBlend in="cr" in2="cg" mode="screen" result="rg"/><feBlend in="rg" in2="cb" mode="screen" result="rgb"/>
+      <feGaussianBlur in="rgb" stdDeviation="${blur}"/></filter>`;
+    document.body.insertAdjacentHTML("afterbegin", `<svg class="lens-defs" width="0" height="0" aria-hidden="true" focusable="false"><defs>${lens("lens-s", 26, .4)}${lens("lens-m", 54, .6)}</defs></svg>`);
+    root.classList.add("lens");
+  }
 
   // Pointer light: surfaces glow where the cursor is; a soft ambient glow trails it across the page.
   const aurora = document.querySelector(".aurora");
@@ -14,8 +29,7 @@
   };
   addEventListener("pointermove", e => {
     if (e.pointerType === "touch") return;
-    const el = e.target.closest?.(GLASS);
-    if (el) {
+    for (let el = e.target.closest?.(GLASS); el; el = el.parentElement?.closest(GLASS)) {
       const r = el.getBoundingClientRect();
       el.style.setProperty("--mx", e.clientX - r.left + "px");
       el.style.setProperty("--my", e.clientY - r.top + "px");
@@ -27,10 +41,17 @@
   const nav = document.querySelector(".workspace .bar nav");
   if (nav) {
     const pill = nav.appendChild(Object.assign(document.createElement("span"), { className: "nav-hover" }));
+    let last = 0;
     const moveTo = a => {
-      const n = nav.getBoundingClientRect(), r = a.getBoundingClientRect();
+      const n = nav.getBoundingClientRect(), r = a.getBoundingClientRect(), y = r.top - n.top + nav.scrollTop;
+      if (pill.classList.contains("on") && !still() && Math.abs(y - last) > 4) {
+        // the droplet stretches along its travel and settles back with a little overshoot
+        const k = Math.min(.2, Math.abs(y - last) / 900 + .05);
+        pill.animate([{ scale: "1 1" }, { scale: `${1 - k * .7} ${1 + k}`, offset: .35 }, { scale: `${1 + k * .25} ${1 - k * .2}`, offset: .72 }, { scale: "1 1" }], { duration: 620, easing: "cubic-bezier(.3,.7,.3,1)" });
+      }
+      last = y;
       pill.style.height = r.height + "px";
-      pill.style.transform = `translateY(${r.top - n.top + nav.scrollTop}px)`;
+      pill.style.transform = `translateY(${y}px)`;
       pill.classList.add("on");
     };
     nav.addEventListener("pointerover", e => { const a = e.target.closest("a"); if (a) moveTo(a); });
@@ -40,6 +61,15 @@
     const cur = nav.querySelector("[aria-current]");
     if (cur) nav.scrollTop = cur.offsetTop - nav.clientHeight / 2 + cur.offsetHeight / 2;
   }
+
+  // Page change ripples out from where you clicked (read by the view-transition in glass.css).
+  addEventListener("pointerdown", e => {
+    if (e.target.closest?.("a[href]")) sessionStorage.setItem("lg-origin", `${e.clientX}px ${e.clientY}px`);
+  }, { passive: true, capture: true });
+  addEventListener("pagereveal", () => {
+    const o = sessionStorage.getItem("lg-origin"); sessionStorage.removeItem("lg-origin");
+    if (o) root.style.setProperty("--vt-at", o);
+  });
 
   // Headline resolves word by word.
   document.querySelectorAll(".landing-copy h1, .section-heading h1, .auth-layout h1").forEach(h => {

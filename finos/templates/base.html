@@ -19,7 +19,7 @@
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='icon-192.png') }}">
 </head>
 <body class="{% if g.user %}workspace{% endif %}{% if request.blueprint and request.blueprint.startswith('learn') %} learning{% endif %} {% block page_class %}{% endblock %}"{% if g.user %} data-auth="1"{% endif %}>
-  <div class="aurora" aria-hidden="true"><i></i><i></i><i></i><span class="grain"></span><span class="glow"></span></div>
+  <div class="aurora" aria-hidden="true"><i></i><i></i><i></i><i></i><span class="grain"></span><span class="glow"></span></div>
   {% macro csrf() %}<input type="hidden" name="csrf" value="{{ session.csrf }}">{% endmacro %}
   
   <a class="skip" href="#content">Skip to content</a>
