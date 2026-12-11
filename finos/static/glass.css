@@ -190,7 +190,7 @@ html body.landing .bar nav a:hover, html body.account-entry .bar nav a:hover { b
 /* Forms with no class had no spacing between fields. */
 main form:not([class], [method="dialog"]) { display: grid; gap: .85rem; }
 main form:not([class]) button { justify-self: start; }
-main form:not([class]) small { margin-top: -.5rem; }
+main form:not([class]) > small { margin-top: -.5rem; }
 .glossary-list { padding-top: 1.1rem; }
 
 /* =====================================================================================
