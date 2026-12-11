@@ -11,5 +11,6 @@ Consult these for UI component inspiration/patterns (reference only; adapt, don'
 - https://ui.watermelon.sh
 - https://untitledui.com/react/components
 - https://jitter.video/templates/ui-elements
+- https://liquidglass.onemorethink.dev/docs
 
 Design skills installed in `.claude/skills/`: impeccable, ui-ux-pro-max.
