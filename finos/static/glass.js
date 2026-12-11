@@ -62,17 +62,6 @@
     if (cur) nav.scrollTop = cur.offsetTop - nav.clientHeight / 2 + cur.offsetHeight / 2;
   }
 
-  // Page change ripples out from where you clicked (read by the view-transition in glass.css).
-  addEventListener("pointerdown", e => {
-    if (e.target.closest?.("a[href]")) sessionStorage.setItem("lg-origin", `${e.clientX}px ${e.clientY}px`);
-  }, { passive: true, capture: true });
-  addEventListener("pagereveal", e => {
-    const o = sessionStorage.getItem("lg-origin"); sessionStorage.removeItem("lg-origin");
-    if (o) root.style.setProperty("--vt-at", o);
-    // The page's own fade-ins would be captured into the transition as an empty page; let the ripple do the reveal.
-    if (e.viewTransition) { root.classList.add("vt"); e.viewTransition.finished.finally(() => root.classList.remove("vt")); }
-  });
-
   // Headline resolves word by word.
   document.querySelectorAll(".landing-copy h1, .section-heading h1, .auth-layout h1").forEach(h => {
     let i = 0;
