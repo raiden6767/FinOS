@@ -2,9 +2,9 @@
    without touching page layout. Palette: obsidian navy, ice-blue light, mint gains. */
 
 :root {
-  --background: #060a12;
-  --surface: #0c1420;
-  --raised: #131d2e;
+  --background: #000;
+  --surface: #0a0d12;
+  --raised: #11161e;
   --tint: #ffffff0f;
   --line: #ffffff17;
   --line-strong: #ffffff2e;
@@ -15,7 +15,7 @@
   --accent-hot: #e0eeff;
   --accent-soft: #bcd7ff1f;
   --glass: linear-gradient(150deg, #ffffff14 0%, #ffffff06 45%, #ffffff0c 100%);
-  --glass-solid: #0b121d;
+  --glass-solid: #07090d;
   --edge: linear-gradient(150deg, #ffffff52 0%, #ffffff12 30%, #ffffff08 62%, #ffffff30 100%);
   --lift: 0 34px 70px -34px #000d, 0 2px 8px #0007;
   --shadow: var(--lift);
@@ -64,7 +64,7 @@ html body::before, html body::after { display: none; }
 .panel, .terminal, .metrics { transition: transform 500ms var(--ease), box-shadow 500ms var(--ease); }
 .terminal-heading { border-bottom-color: var(--line); }
 .terminal-heading, .terminal thead th { background: transparent; }
-thead th { background: #0b121df2; }
+thead th { background: #05070af2; }
 tbody tr { transition: background 250ms var(--ease); }
 tbody tr:hover { background: #ffffff0b; }
 td, th { border-color: var(--line); }
@@ -150,21 +150,21 @@ html body.landing .bar nav a:hover, html body.account-entry .bar nav a:hover { b
   main > :nth-child(2) { animation-delay: 70ms; } main > :nth-child(3) { animation-delay: 140ms; } main > :nth-child(4) { animation-delay: 210ms; }
   main > :nth-child(5) { animation-delay: 280ms; } main > :nth-child(6) { animation-delay: 350ms; } main > :nth-child(n+7) { animation-delay: 420ms; }
   .workspace .header { animation: slide-in 800ms var(--ease) both; }
-  @keyframes rise { from { opacity: 0; transform: translateY(22px) scale(.985); filter: blur(10px); } }
-  @keyframes slide-in { from { opacity: 0; transform: translateX(-24px); filter: blur(8px); } }
+  @keyframes rise { from { transform: translateY(16px) scale(.99); filter: blur(8px); } }
+  @keyframes slide-in { from { transform: translateX(-18px); filter: blur(6px); } }
   /* Headline words resolve one after another */
   .w { display: inline-block; animation: word 900ms var(--ease) both; animation-delay: calc(120ms + var(--i) * 55ms); }
-  @keyframes word { from { opacity: 0; transform: translateY(.5em); filter: blur(12px); } }
+  @keyframes word { from { opacity: .35; transform: translateY(.4em); filter: blur(8px); } }
   /* Below-the-fold blocks reveal on scroll */
   .js .rv { opacity: 0; transform: translateY(28px) scale(.985); filter: blur(8px); transition: opacity 800ms var(--ease), transform 800ms var(--ease), filter 800ms var(--ease); }
   .js .rv.rv-in { opacity: 1; transform: none; filter: none; }
   /* Page change: old page blurs away, new one resolves in. Sidebar and aurora persist. */
-  ::view-transition-old(root) { animation: vt-out 240ms var(--ease) both; }
-  ::view-transition-new(root) { animation: vt-in 520ms var(--ease) 60ms both; }
+  /* The page change never dips below full opacity: the old page stays, the new one lands over it. */
+  ::view-transition-old(root) { animation: none; }
+  ::view-transition-new(root) { animation: vt-in 320ms var(--ease) both; }
   ::view-transition-group(sidebar), ::view-transition-group(aurora) { animation-duration: 0s; }
   ::view-transition-old(aurora) { display: none; }
-  @keyframes vt-out { to { opacity: 0; filter: blur(8px); transform: scale(.992); } }
-  @keyframes vt-in { from { opacity: 0; filter: blur(10px); transform: translateY(14px); } }
+  @keyframes vt-in { from { filter: blur(6px) brightness(1.15); } }
   .tape-track { animation-duration: 160s; }
   .live-dot { animation: pulse 2.4s ease-in-out infinite; }
 }
@@ -190,5 +190,179 @@ html body.landing .bar nav a:hover, html body.account-entry .bar nav a:hover { b
 /* Forms with no class had no spacing between fields. */
 main form:not([class], [method="dialog"]) { display: grid; gap: .85rem; }
 main form:not([class]) button { justify-self: start; }
-main form:not([class]) small { margin-top: -.5rem; }
+main form:not([class]) > small { margin-top: -.5rem; }
 .glossary-list { padding-top: 1.1rem; }
+
+/* =====================================================================================
+   Liquid layer. Refraction (Chromium, via the lens filters glass.js injects) on the small,
+   floating pieces of chrome; rim light and flow on everything else. Blur is the fallback.
+   ===================================================================================== */
+:root { --spring-soft: cubic-bezier(.3, 1.4, .5, 1); --rim: #ffffff59; }
+
+/* Richer light behind the glass so there is something to bend. */
+.aurora i:nth-child(1) { opacity: .15; }
+.aurora i:nth-child(2) { opacity: .1; }
+.aurora i:nth-child(3) { opacity: .11; }
+.aurora i:nth-child(4) { left: 46vmax; top: 30vmax; width: 40vmax; background: radial-gradient(circle, #5fd0ff 0%, #5fd0ff00 64%); opacity: .1; animation-duration: 90s; animation-direction: reverse; }
+
+/* Rim light: a bright arc under the pointer, plus the edge hairline already drawn by ::before. */
+:is(.panel, .terminal, .metrics, .session-card, .account, .tape)::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none; z-index: 3;
+  background: radial-gradient(240px circle at var(--mx, -99px) var(--my, -99px), #fffffff2, #8fbaff55 45%, transparent 70%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  opacity: 0; transition: opacity 500ms var(--ease);
+}
+:is(.panel, .terminal, .metrics, .session-card, .account, .tape):hover::after { opacity: 1; }
+.workspace .bar { position: sticky; isolation: isolate; }
+/* the sidebar's own rim light drifts slowly all the time */
+.workspace .bar::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none; z-index: 3;
+  background: conic-gradient(from var(--beam), transparent 0 62%, #ffffff8c 78%, #9cc4ff59 88%, transparent 96%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  animation: beam 18s linear infinite;
+}
+
+/* Gloss sweep: one slow pass of light across a surface when you enter it. */
+:is(.panel, .terminal, .metrics)::before { overflow: hidden; }
+.panel, .terminal, .metrics { background-size: auto, auto; }
+
+/* ---------- Refracting chrome ---------- */
+.lens .workspace .bar { -webkit-backdrop-filter: url(#lens-m) blur(30px) saturate(1.8); backdrop-filter: url(#lens-m) blur(30px) saturate(1.8); }
+.lens .tape { -webkit-backdrop-filter: url(#lens-s) blur(14px) saturate(1.7); backdrop-filter: url(#lens-s) blur(14px) saturate(1.7); }
+.lens .help-open { -webkit-backdrop-filter: url(#lens-s) blur(6px) saturate(1.8); backdrop-filter: url(#lens-s) blur(6px) saturate(1.8); }
+.lens .side-search, .lens .notice { -webkit-backdrop-filter: url(#lens-s) blur(8px) saturate(1.6); backdrop-filter: url(#lens-s) blur(8px) saturate(1.6); }
+.lens .palette-card, .lens .help-panel { -webkit-backdrop-filter: url(#lens-m) blur(28px) saturate(1.8); backdrop-filter: url(#lens-m) blur(28px) saturate(1.8); }
+
+/* Nav droplet: a highlight with a lit rim that stretches as it travels (no nested backdrop-filter: the sidebar is already a backdrop root). */
+.nav-hover { z-index: 2; background: radial-gradient(120% 140% at 50% -30%, #ffffff40, #ffffff0a 60%), linear-gradient(180deg, #ffffff22, #ffffff0a 55%, #ffffff18); outline: 1px solid #ffffff2e; outline-offset: -1px; transform-origin: 50% 50%;
+  box-shadow: inset 0 1px 0 #ffffff66, inset 0 -1px 0 #00000040, inset 0 0 14px #ffffff12, 0 10px 26px -12px #000a;
+  transition: transform 520ms var(--spring-soft), height 380ms var(--ease), opacity 250ms; }
+.workspace .bar nav a[aria-current] { background: linear-gradient(180deg, #ffffff26, #ffffff0a); }
+
+/* ---------- Dialogs: glass condenses out of blur ---------- */
+.palette-card, .help-panel {
+  background: radial-gradient(520px circle at 50% -20%, #ffffff1c, transparent 60%), linear-gradient(160deg, #ffffff1a, #ffffff08 50%, #ffffff10), #0b121dcc;
+  -webkit-backdrop-filter: blur(34px) saturate(1.8); backdrop-filter: blur(34px) saturate(1.8);
+  border: 1px solid #ffffff2e; box-shadow: inset 0 1px 0 #ffffff40, inset 0 0 0 1px #ffffff0d, 0 40px 90px -30px #000;
+}
+.help-panel { border-radius: 1.6rem 0 0 1.6rem; }
+.help-panel header { background: transparent; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+dialog::backdrop { background: radial-gradient(circle at 50% 30%, #0a1a3a66, #03060ccc); transition: opacity 400ms var(--ease), background 400ms, backdrop-filter 400ms, display 400ms allow-discrete, overlay 400ms allow-discrete; opacity: 0; }
+dialog[open]::backdrop { opacity: 1; }
+@starting-style { dialog[open]::backdrop { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  .palette-card { filter: blur(14px); scale: .92; translate: 0 -1rem;
+    transition: opacity 200ms var(--ease), translate 520ms var(--spring-soft), scale 520ms var(--spring-soft), filter 360ms var(--ease), display 300ms allow-discrete, overlay 300ms allow-discrete; }
+  .palette-card[open] { filter: none; scale: 1; translate: 0 0; }
+  @starting-style { .palette-card[open] { filter: blur(14px); scale: .92; translate: 0 -1rem; } }
+  .help-panel { filter: blur(12px); translate: 3rem 0; scale: .97; transform-origin: right center;
+    transition: opacity 220ms var(--ease), translate 560ms var(--spring-soft), scale 560ms var(--spring-soft), filter 380ms var(--ease), overlay 300ms allow-discrete, display 300ms allow-discrete; }
+  .help-panel[open] { filter: none; translate: 0 0; scale: 1; }
+  @starting-style { .help-panel[open] { filter: blur(12px); translate: 3rem 0; scale: .97; } }
+}
+
+/* ---------- Controls: glossy, springy, light follows the pointer ---------- */
+button, .button {
+  background: radial-gradient(70px circle at var(--mx, 50%) var(--my, -90%), #fffffff0, #ffffff00 72%), linear-gradient(180deg, #f1f7ff, #c9defb);
+  box-shadow: inset 0 1px 0 #fff, inset 0 -2px 4px #6f9ee066, 0 10px 26px -12px #8bb6ffcc; }
+button:hover, .button:hover { background: radial-gradient(90px circle at var(--mx, 50%) var(--my, -90%), #fff, #ffffff00 72%), linear-gradient(180deg, #fff, #d3e5ff); }
+button:active, .button:active { transform: translateY(1px) scale(.95, .93); transition-duration: 120ms; box-shadow: inset 0 2px 5px #3a6bb066, 0 4px 12px -8px #8bb6ff; }
+button.secondary, .button.secondary, button.quiet, .chips a, .chips button, .side-search {
+  background: radial-gradient(90px circle at var(--mx, 50%) var(--my, -90%), #ffffff2e, transparent 72%), linear-gradient(180deg, #ffffff14, #ffffff06);
+  box-shadow: inset 0 1px 0 #ffffff33, inset 0 -1px 0 #00000033; }
+button.secondary:hover, .button.secondary:hover, .chips a:hover, .side-search:hover { background: radial-gradient(110px circle at var(--mx, 50%) var(--my, -90%), #ffffff40, transparent 72%), linear-gradient(180deg, #ffffff1f, #ffffff0a); }
+.chips a[aria-current] { background: linear-gradient(180deg, #f1f7ff, #c9defb); box-shadow: inset 0 1px 0 #fff, inset 0 -2px 4px #6f9ee066, 0 8px 20px -10px #8bb6ff; }
+.help-open { background: linear-gradient(180deg, #ffffff24, #ffffff0a); }
+.help-open:active { transform: scale(.95); }
+
+/* ---------- Toasts arrive like a drop landing ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .notice { animation: drop 800ms var(--spring-soft) both; }
+  @keyframes drop { from { opacity: 0; transform: translateY(-18px) scale(.9, 1.06); filter: blur(10px); } 55% { transform: translateY(2px) scale(1.01, .98); } }
+
+  /* Panels glide a gloss highlight across as they are revealed */
+  .panel.rv-in, .terminal.rv-in { background-size: auto, auto; }
+}
+
+/* Panels slide light under the cursor instead of lifting (hover never moves the target). */
+.panel:hover, .terminal:hover, .metrics:hover { box-shadow: inset 0 1px 0 #ffffff33, inset 0 -1px 0 #0000004d, 0 40px 80px -34px #000e, 0 0 60px -30px #6fa4ffaa; }
+
+/* ---------- Fallbacks ---------- */
+@media (prefers-reduced-transparency: reduce) {
+  .workspace .bar, .tape, .help-open, .side-search, .notice, .palette-card, .help-panel, .nav-hover, .panel, .terminal, .metrics, .session-card, .account, .auth {
+    -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: #0a0d12; }
+  .aurora i { opacity: .12; }
+}
+@media (max-width: 960px) { .lens .workspace .bar { -webkit-backdrop-filter: blur(26px) saturate(1.7); backdrop-filter: blur(26px) saturate(1.7); } }
+:root[data-motion="paused"] .workspace .bar::after { animation: none; }
+@media (prefers-reduced-motion: reduce) { .workspace .bar::after { animation: none; } }
+
+.lens-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* =====================================================================================
+   Outer space: three parallax star layers, a twinkling layer and a tilted spiral galaxy.
+   Everything is gradients (no images), so the glass above has real points of light to bend.
+   ===================================================================================== */
+.aurora::before, .aurora::after { content: ""; position: absolute; inset: -6%; pointer-events: none; will-change: transform; }
+.aurora::before { background-image: radial-gradient(0.9px 0.9px at 231px 286px, #cfe0ff99, transparent),radial-gradient(0.9px 0.9px at 231px 260px, #ffffffb0, transparent),radial-gradient(0.8px 0.8px at 94px 262px, #ffffff80, transparent),radial-gradient(0.6px 0.6px at 406px 95px, #cfe0ff99, transparent),radial-gradient(0.8px 0.8px at 72px 46px, #ffffff80, transparent),radial-gradient(0.8px 0.8px at 324px 21px, #cfe0ff99, transparent),radial-gradient(0.9px 0.9px at 231px 334px, #ffffff80, transparent),radial-gradient(0.6px 0.6px at 80px 319px, #ffffff80, transparent),radial-gradient(0.6px 0.6px at 32px 30px, #ffffffb0, transparent),radial-gradient(0.9px 0.9px at 307px 15px, #cfe0ff99, transparent),radial-gradient(0.9px 0.9px at 225px 302px, #ffffff80, transparent),radial-gradient(0.7px 0.7px at 119px 327px, #ffffffb0, transparent),radial-gradient(0.8px 0.8px at 339px 43px, #cfe0ff99, transparent),radial-gradient(1.0px 1.0px at 208px 282px, #ffffffb0, transparent),radial-gradient(0.7px 0.7px at 362px 130px, #ffffffb0, transparent),radial-gradient(0.6px 0.6px at 262px 147px, #ffffff80, transparent),radial-gradient(0.8px 0.8px at 392px 55px, #cfe0ff99, transparent),radial-gradient(1.0px 1.0px at 197px 34px, #ffffff80, transparent),radial-gradient(0.7px 0.7px at 0px 109px, #ffffffb0, transparent),radial-gradient(1.0px 1.0px at 240px 192px, #cfe0ff99, transparent),radial-gradient(0.8px 0.8px at 214px 37px, #ffffffb0, transparent),radial-gradient(0.7px 0.7px at 398px 345px, #ffffffb0, transparent),radial-gradient(0.6px 0.6px at 159px 170px, #cfe0ff99, transparent),radial-gradient(0.7px 0.7px at 388px 60px, #ffffff80, transparent),radial-gradient(0.6px 0.6px at 51px 5px, #cfe0ff99, transparent),radial-gradient(0.8px 0.8px at 90px 349px, #cfe0ff99, transparent),radial-gradient(1.0px 1.0px at 260px 97px, #ffffffb0, transparent),radial-gradient(0.8px 0.8px at 214px 329px, #cfe0ff99, transparent),radial-gradient(0.6px 0.6px at 215px 108px, #ffffff80, transparent),radial-gradient(0.7px 0.7px at 155px 10px, #cfe0ff99, transparent),radial-gradient(0.8px 0.8px at 308px 328px, #ffffffb0, transparent),radial-gradient(0.8px 0.8px at 74px 109px, #ffffffb0, transparent),radial-gradient(0.7px 0.7px at 395px 312px, #cfe0ff99, transparent),radial-gradient(0.6px 0.6px at 197px 37px, #ffffffb0, transparent),radial-gradient(0.7px 0.7px at 298px 325px, #ffffff80, transparent),radial-gradient(0.8px 0.8px at 188px 190px, #ffffffb0, transparent),radial-gradient(0.9px 0.9px at 300px 247px, #ffffffb0, transparent),radial-gradient(0.9px 0.9px at 197px 93px, #cfe0ff99, transparent),radial-gradient(0.7px 0.7px at 116px 312px, #ffffffb0, transparent),radial-gradient(0.9px 0.9px at 81px 378px, #ffffff80, transparent),radial-gradient(1.0px 1.0px at 100px 351px, #cfe0ff99, transparent),radial-gradient(0.8px 0.8px at 309px 40px, #ffffffb0, transparent),radial-gradient(0.8px 0.8px at 55px 19px, #cfe0ff99, transparent),radial-gradient(0.9px 0.9px at 122px 378px, #cfe0ff99, transparent),radial-gradient(0.8px 0.8px at 215px 305px, #ffffff80, transparent),radial-gradient(1.0px 1.0px at 89px 368px, #ffffffb0, transparent), radial-gradient(1.2px 1.2px at 233px 490px, #ffe9d2, transparent),radial-gradient(1.1px 1.1px at 75px 286px, #fff, transparent),radial-gradient(1.1px 1.1px at 16px 70px, #dbe8ff, transparent),radial-gradient(1.0px 1.0px at 255px 61px, #dbe8ff, transparent),radial-gradient(1.2px 1.2px at 377px 543px, #fff, transparent),radial-gradient(1.1px 1.1px at 94px 370px, #dbe8ff, transparent),radial-gradient(1.2px 1.2px at 338px 534px, #fff, transparent),radial-gradient(1.4px 1.4px at 604px 35px, #dbe8ff, transparent),radial-gradient(1.4px 1.4px at 366px 319px, #fff, transparent),radial-gradient(1.2px 1.2px at 612px 76px, #ffe9d2, transparent),radial-gradient(1.1px 1.1px at 318px 326px, #fff, transparent),radial-gradient(1.2px 1.2px at 77px 463px, #ffe9d2, transparent),radial-gradient(1.3px 1.3px at 45px 132px, #dbe8ff, transparent),radial-gradient(1.3px 1.3px at 360px 86px, #fff, transparent),radial-gradient(1.3px 1.3px at 427px 30px, #ffe9d2, transparent),radial-gradient(1.2px 1.2px at 14px 391px, #fff, transparent),radial-gradient(1.0px 1.0px at 73px 82px, #fff, transparent),radial-gradient(1.3px 1.3px at 263px 426px, #dbe8ff, transparent),radial-gradient(1.2px 1.2px at 594px 468px, #ffe9d2, transparent),radial-gradient(1.3px 1.3px at 85px 531px, #fff, transparent),radial-gradient(1.2px 1.2px at 317px 89px, #fff, transparent),radial-gradient(1.3px 1.3px at 115px 509px, #ffe9d2, transparent),radial-gradient(1.4px 1.4px at 497px 261px, #dbe8ff, transparent),radial-gradient(1.3px 1.3px at 308px 146px, #fff, transparent),radial-gradient(1.3px 1.3px at 530px 173px, #dbe8ff, transparent),radial-gradient(1.4px 1.4px at 452px 510px, #dbe8ff, transparent), radial-gradient(1.7px 1.7px at 414px 681px, #ffe2c0, transparent),radial-gradient(2.1px 2.1px at 441px 823px, #fff, transparent),radial-gradient(1.8px 1.8px at 901px 219px, #ffe2c0, transparent),radial-gradient(1.6px 1.6px at 942px 324px, #fff, transparent),radial-gradient(2.1px 2.1px at 508px 359px, #fff, transparent),radial-gradient(2.2px 2.2px at 728px 65px, #bcd7ff, transparent),radial-gradient(1.6px 1.6px at 841px 173px, #bcd7ff, transparent),radial-gradient(1.6px 1.6px at 281px 947px, #bcd7ff, transparent),radial-gradient(1.9px 1.9px at 391px 640px, #ffe2c0, transparent);
+  background-size: 410px 410px, 613px 613px, 947px 947px; animation: stars 420s linear infinite alternate; animation-delay: calc(var(--t) * -1); }
+.aurora::after { background-image: radial-gradient(2.3px 2.3px at 322px 733px, #fff3df, transparent),radial-gradient(1.7px 1.7px at 463px 328px, #fff, transparent),radial-gradient(1.6px 1.6px at 284px 622px, #fff3df, transparent),radial-gradient(1.9px 1.9px at 287px 584px, #fff3df, transparent),radial-gradient(2.1px 2.1px at 577px 19px, #9cc4ff, transparent),radial-gradient(1.6px 1.6px at 465px 194px, #9cc4ff, transparent),radial-gradient(2.2px 2.2px at 243px 144px, #fff3df, transparent),radial-gradient(1.7px 1.7px at 118px 457px, #fff3df, transparent),radial-gradient(2.2px 2.2px at 670px 655px, #fff, transparent),radial-gradient(1.8px 1.8px at 700px 202px, #9cc4ff, transparent),radial-gradient(2.2px 2.2px at 262px 182px, #9cc4ff, transparent),radial-gradient(1.6px 1.6px at 547px 731px, #fff, transparent),radial-gradient(2.0px 2.0px at 278px 354px, #fff3df, transparent),radial-gradient(2.4px 2.4px at 512px 629px, #fff, transparent); background-size: 733px 733px; animation: twinkle 6s ease-in-out infinite alternate, stars 300s linear infinite alternate-reverse; }
+@keyframes stars { to { transform: translate3d(-48px, -30px, 0); } }
+@keyframes twinkle { from { opacity: .25; } 60% { opacity: 1; } to { opacity: .55; } }
+
+/* Galaxy: flattened disc (i) holding a bright core (::before) and spinning arms (::after) */
+.aurora i:nth-child(4) { left: auto; right: -14vmax; top: 4vmax; width: 74vmax; aspect-ratio: 1; border-radius: 50%; filter: none; opacity: .7; animation: none;
+  background: none; transform: rotate(-24deg) scaleY(.46); }
+.aurora i:nth-child(4)::before { content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: radial-gradient(circle, #fff6e4 0, #ffd8a0 3%, #ff9fb8 9%, #8f7bff55 22%, #3a52f022 40%, transparent 62%); }
+.aurora i:nth-child(4)::after { content: ""; position: absolute; inset: 0; border-radius: 50%; animation: spin 360s linear infinite;
+  background: repeating-conic-gradient(from 0deg at 50% 50%, #9cc4ff00 0deg, #9cc4ff80 14deg, #c9a6ff66 26deg, #9cc4ff00 48deg, #9cc4ff00 90deg);
+  -webkit-mask: radial-gradient(circle, #000 4%, #0008 30%, transparent 64%); mask: radial-gradient(circle, #000 4%, #0008 30%, transparent 64%); }
+@keyframes spin { to { rotate: 360deg; } }
+/* a little nebula colour so the dark isn't flat */
+.aurora i:nth-child(1) { background: radial-gradient(circle, #6a3cff 0%, #6a3cff00 66%); }
+.aurora i:nth-child(3) { background: radial-gradient(circle, #ff5c9a 0%, #ff5c9a00 64%); opacity: .08; }
+@media (prefers-reduced-motion: reduce) { .aurora::before, .aurora::after, .aurora i:nth-child(4)::after { animation: none; } }
+:root[data-motion="paused"] .aurora::before, :root[data-motion="paused"] .aurora::after, :root[data-motion="paused"] .aurora i:nth-child(4)::after { animation: none !important; }
+
+/* Lensed glass on the public pages */
+.lens .landing-stats, .lens .auth-layout .auth { -webkit-backdrop-filter: url(#lens-m) blur(18px) saturate(1.8); backdrop-filter: url(#lens-m) blur(18px) saturate(1.8); }
+.lens .landing-steps li, .lens :is(.landing, .account-entry) .header .bar nav a, .lens .landing .help-open {
+  -webkit-backdrop-filter: url(#lens-s) blur(8px) saturate(1.7); backdrop-filter: url(#lens-s) blur(8px) saturate(1.7); }
+.lens .landing-copy .button { box-shadow: inset 0 1px 0 #fff, inset 0 -2px 4px #6f9ee066, 0 14px 40px -12px #7ba8ffcc; }
+
+/* How-to steps become three glass tiles instead of ruled lines */
+.landing-steps { display: grid; gap: .9rem; }
+.landing-steps li { padding: 1rem 1.2rem 1rem 3.2rem; border: 0; border-radius: 1.2rem;
+  background: radial-gradient(360px circle at var(--mx, 50%) var(--my, -80%), #ffffff1c, transparent 60%), var(--glass);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: inset 0 1px 0 #ffffff2e, inset 0 -1px 0 #0000004d, inset 0 0 0 1px #ffffff12, var(--lift); }
+.landing-steps li::before { left: 1.2rem; top: 1.05rem; color: var(--accent); }
+.lens .landing-steps li { -webkit-backdrop-filter: url(#lens-s) blur(14px) saturate(1.7); backdrop-filter: url(#lens-s) blur(14px) saturate(1.7); }
+
+/* Sign-in card: the traveling beam stays; add the same rim light as app panels, and a sheen on inputs */
+.auth-layout .auth input:not([type="radio"], [type="checkbox"]) { background: linear-gradient(180deg, #ffffff12, #ffffff06); border-color: #ffffff33; border-radius: .9rem; }
+.auth-layout .auth input:focus { background: #ffffff18; }
+@media (prefers-reduced-transparency: reduce) { .landing-steps li, .landing-stats { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: #0a0d12; } }
+
+.landing-guide p { color: var(--muted); }
+
+@keyframes landing-entrance { from { transform: translateY(8px); filter: blur(5px); } }
+
+/* =====================================================================================
+   Safari / Firefox (no refraction): keep the same glass, but fake the lens with light.
+   Brighter, more saturated blur plus a bevel (bright top-left lip, shaded bottom-right).
+   ===================================================================================== */
+html:not(.lens) :is(.workspace .bar, .tape, .help-open, .side-search, .notice, .palette-card, .help-panel, .landing-stats, .auth-layout .auth, .landing-steps li, .session-card, .account) {
+  -webkit-backdrop-filter: blur(24px) saturate(1.9) brightness(1.1) contrast(1.05); backdrop-filter: blur(24px) saturate(1.9) brightness(1.1) contrast(1.05);
+  box-shadow: inset 0 1px 0 #ffffff66, inset 0 -1px 0 #00000066,
+    inset 0 14px 22px -16px #ffffff4d, inset 0 -16px 24px -18px #00000099,
+    inset 14px 0 22px -20px #ffffff29, inset -14px 0 22px -20px #ffffff1a, var(--lift);
+}
+html:not(.lens) .nav-hover { box-shadow: inset 0 1px 0 #ffffff80, inset 0 -1px 0 #0006, inset 0 10px 14px -8px #ffffff55, 0 10px 26px -12px #000a; }
+
+/* No backdrop blur at all (old browsers): solid, still-translucent surfaces so text stays readable. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .workspace .bar, .tape, .help-open, .side-search, .notice, .palette-card, .help-panel, .landing-stats, .auth-layout .auth, .landing-steps li,
+  .panel, .terminal, .metrics, .session-card, .account, .tour { background: #0b0f15f2; }
+}
