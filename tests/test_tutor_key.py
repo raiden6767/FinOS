@@ -1,0 +1,58 @@
+from finos import tutor
+from tests.test_finos import FinOSTest
+
+
+class TutorKeyTest(FinOSTest):
+    def save(self, **fields):
+        return self.post("/settings", action="ai", password="secure-dummy-pass", **fields)
+
+    def test_key_is_per_account_and_never_shown(self):
+        self.register()
+        self.save(tutor_key="sk-secret-1234", tutor_base_url="", tutor_model="")
+        self.assertEqual(self.rows("SELECT tutor_key FROM users"), [("sk-secret-1234",)])
+        page = self.client.get("/settings").get_data(as_text=True)
+        self.assertIn("ending in 1234", page)
+        self.assertNotIn("sk-secret-1234", page)
+        self.assertIn("Ask", self.client.get("/learn/tutor").get_data(as_text=True))
+
+    def test_other_account_does_not_see_it_and_remove_works(self):
+        self.register()
+        self.save(tutor_key="sk-secret-1234", tutor_base_url="", tutor_model="")
+        self.post("/logout")
+        self.register("second")
+        self.assertEqual(self.rows("SELECT tutor_key FROM users WHERE username = 'second'"), [("",)])
+        self.assertIn("Configure a model provider", self.post("/learn/tutor", question="What is a stock?").get_data(as_text=True))
+
+    def test_bad_base_url_is_refused(self):
+        self.register()
+        self.save(tutor_key="k", tutor_base_url="http://example.com/v1", tutor_model="m")
+        self.assertEqual(self.rows("SELECT tutor_key FROM users"), [("",)])
+        self.assertIsNone(tutor.build("http://example.com/v1", "m", "k"))
+
+    def test_chat_and_coach_hint(self):
+        from unittest import mock
+        self.register()
+        self.save(tutor_key="k", tutor_base_url="", tutor_model="")
+        self.post("/settings", action="coach", coach="1", password="secure-dummy-pass")
+        with mock.patch.object(tutor, "explain", return_value="Diversify.") as ask:
+            self.post("/markets/AAPL", side="buy", units="1", **self.order("AAPL"))
+            self.assertEqual(self.post("/tutor/hint").get_json(), {"answer": "Diversify."})
+            self.assertEqual(self.post("/tutor/hint").get_json(), {"answer": ""})      # one hint per trade
+            reply = self.post("/tutor/chat", message="What is risk?", history="[]", page="/portfolio").get_json()
+            self.assertEqual(reply, {"answer": "Diversify.", "steps": []})
+            self.assertIn("conversation_so_far", ask.call_args[0][1])
+        self.assertEqual(self.post("/tutor/chat", message="x" * 700).status_code, 400)
+        page = self.client.get("/portfolio").get_data(as_text=True)
+        self.assertIn("data-coach-open", page)
+
+    def test_how_to_question_returns_only_real_steps(self):
+        from unittest import mock
+        self.register()
+        self.save(tutor_key="k", tutor_base_url="", tutor_model="")
+        reply = '```json\n{"answer":"Here is how.","steps":[{"target":1,"title":"Cash","text":"Your buying power."},{"target":99,"title":"x","text":"y"}]}\n```'
+        with mock.patch.object(tutor, "explain", return_value=reply):
+            data = self.post("/tutor/chat", message="How do I buy?", history="[]", page="/markets/AAPL",
+                             targets='[{"i":0,"text":"Order ticket"},{"i":1,"text":"Cash"}]').get_json()
+            self.assertEqual(data, {"answer": "Here is how.", "steps": [{"target": 1, "title": "Cash", "text": "Your buying power."}]})
+        with mock.patch.object(tutor, "explain", return_value="Plain text, not JSON."):
+            self.assertEqual(self.post("/tutor/chat", message="Hi").get_json(), {"answer": "Plain text, not JSON.", "steps": []})

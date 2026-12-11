@@ -87,6 +87,18 @@
     <p class="tour-step" role="status" data-tour-text></p>
     <div class="lp-cta"><button type="button" data-tour-next>Next</button><button type="button" class="secondary" data-tour-skip>Skip tour</button></div>
   </section>{% endif %}
+  {% if side and side.tutor %}
+  <button class="help-open coach-open" type="button" aria-controls="coach" aria-haspopup="dialog" aria-label="Ask the AI tutor" data-coach-open><span aria-hidden="true">✦</span><span class="help-text">Tutor</span></button>
+  <dialog id="coach" class="help-panel coach" aria-label="AI tutor" data-csrf="{{ session.csrf }}" data-chat="{{ url_for('coach.chat') }}" data-hint="{{ url_for('coach.hint') }}" data-auto="{{ 1 if side.coach else 0 }}">
+    <header><h2>AI tutor</h2><form method="dialog"><button type="submit" class="secondary">Close</button></form></header>
+    <ol class="coach-log" aria-live="polite"><li class="tutor">Ask me about this page, a trade, or any concept. Prices here are synthetic, and I only teach; I don't give investment advice.</li></ol>
+    <form class="coach-form"><input name="message" maxlength="600" required autocomplete="off" aria-label="Your question" placeholder="Ask the tutor…"><button type="submit">Send</button></form>
+  </dialog>
+  <aside class="coach-step" hidden role="dialog" aria-label="Page guide" tabindex="-1"><p class="coach-count"></p><h3></h3><p class="coach-text"></p>
+    <div class="lp-cta"><button type="button" class="secondary" data-guide-back>Back</button><button type="button" data-guide-next>Next</button><button type="button" class="secondary" data-guide-end>End</button></div></aside>
+  <aside class="coach-hint" hidden role="status"><strong>Tutor</strong><p></p><button type="button" class="secondary" data-coach-hint-close>Dismiss</button></aside>
+  <script defer src="{{ url_for('static', filename='coach.js') }}"></script>
+  {% endif %}
   {% if help_page %}
   <button class="help-open" type="button" aria-controls="help-panel" aria-haspopup="dialog" aria-label="Help for this page" data-help-open><span aria-hidden="true">?</span><span class="help-text">Help</span></button>
   <dialog id="help-panel" class="help-panel" aria-label="Help for {{ help_page[0] }}">

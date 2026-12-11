@@ -6,6 +6,7 @@ import secrets
 from flask import Blueprint, flash, g, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from . import tutor
 from .db import get_db
 
 account = Blueprint("account", __name__)
@@ -41,6 +42,22 @@ def settings():
             with connection:
                 connection.execute("UPDATE users SET password_hash = ? WHERE id = ?", (generate_password_hash(new), user["id"]))
             flash("Password changed.", "success")
+        elif action == "ai":
+            key, base, model = (request.form.get(k, "").strip()[:300] for k in ("tutor_key", "tutor_base_url", "tutor_model"))
+            if not (key or base) or tutor.build(base, model, key) is None:
+                flash("Enter an API key, or a valid HTTPS base URL with a model name.", "error")
+                return redirect(url_for("account.settings"), code=303)
+            with connection:
+                connection.execute("UPDATE users SET tutor_key = ?, tutor_base_url = ?, tutor_model = ? WHERE id = ?", (key, base, model, user["id"]))
+            flash("AI tutor key saved to your account.", "success")
+        elif action == "coach":
+            with connection:
+                connection.execute("UPDATE users SET tutor_coach = ? WHERE id = ?", (1 if request.form.get("coach") else 0, user["id"]))
+            flash("Coaching after trades is " + ("on." if request.form.get("coach") else "off."), "success")
+        elif action == "ai_remove":
+            with connection:
+                connection.execute("UPDATE users SET tutor_key = '', tutor_base_url = '', tutor_model = '' WHERE id = ?", (user["id"],))
+            flash("AI tutor key removed.", "success")
         elif action == "recovery":
             with connection:
                 code = new_recovery_code(connection, user["id"])
@@ -50,13 +67,15 @@ def settings():
                 flash("Type DELETE to confirm.", "error")
                 return redirect(url_for("account.settings"), code=303)
             with connection:
-                connection.execute("UPDATE users SET username = ?, archived = 1, recovery_hash = NULL WHERE id = ?",
+                connection.execute("UPDATE users SET username = ?, archived = 1, recovery_hash = NULL, tutor_key = '' WHERE id = ?",
                                    (f"~{user['id']}~{user['username']}", user["id"]))
             session.clear()
             flash("Your account was closed and removed from the leaderboard.", "success")
             return redirect(url_for("home"), code=303)
         return redirect(url_for("account.settings"), code=303)
-    return render_template("settings.html", has_code=bool(user["recovery_hash"]))
+    own = bool(user["tutor_key"] or user["tutor_base_url"])
+    return render_template("settings.html", has_code=bool(user["recovery_hash"]), ai_own=own, ai_hint=user["tutor_key"][-4:] if user["tutor_key"] else "",
+                           ai_base=user["tutor_base_url"], ai_model=user["tutor_model"])
 
 
 @account.get("/settings/export.json")

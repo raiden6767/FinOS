@@ -1,0 +1,1 @@
+ALTER TABLE users ADD COLUMN tutor_coach INTEGER NOT NULL DEFAULT 0 CHECK (tutor_coach IN (0, 1));
