@@ -286,7 +286,6 @@ button.secondary:hover, .button.secondary:hover, .chips a:hover, .side-search:ho
   ::view-transition-new(root) { animation: vt-ripple 620ms cubic-bezier(.16, 1, .3, 1) both; }
   @keyframes vt-ripple { from { clip-path: circle(0 at var(--vt-at)); filter: blur(14px) saturate(1.6) brightness(1.25); } 60% { filter: blur(2px) saturate(1.2); } to { clip-path: circle(150vmax at var(--vt-at)); filter: none; } }
   @keyframes vt-out { to { filter: blur(8px) brightness(.7); transform: scale(.985); } }
-  ::view-transition-image-pair(root) { isolation: auto; }
 
   /* Panels glide a gloss highlight across as they are revealed */
   .panel.rv-in, .terminal.rv-in { background-size: auto, auto; }
@@ -306,3 +305,56 @@ button.secondary:hover, .button.secondary:hover, .chips a:hover, .side-search:ho
 @media (prefers-reduced-motion: reduce) { .workspace .bar::after { animation: none; } }
 
 .lens-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* ---------- Page change: no competing fade-ins while the ripple reveals the page ---------- */
+:root:active-view-transition :is(main > *, .header, .landing-copy, .landing-preview, .auth, .notice, .w) { animation: none !important; }
+:root:active-view-transition .rv { opacity: 1; transform: none; filter: none; }
+
+
+/* =====================================================================================
+   Outer space: three parallax star layers, a twinkling layer and a tilted spiral galaxy.
+   Everything is gradients (no images), so the glass above has real points of light to bend.
+   ===================================================================================== */
+.aurora::before, .aurora::after { content: ""; position: absolute; inset: -6%; pointer-events: none; will-change: transform; }
+.aurora::before { background-image: radial-gradient(0.9px 0.9px at 231px 286px, #cfe0ff99, transparent),radial-gradient(0.9px 0.9px at 231px 260px, #ffffffb0, transparent),radial-gradient(0.8px 0.8px at 94px 262px, #ffffff80, transparent),radial-gradient(0.6px 0.6px at 406px 95px, #cfe0ff99, transparent),radial-gradient(0.8px 0.8px at 72px 46px, #ffffff80, transparent),radial-gradient(0.8px 0.8px at 324px 21px, #cfe0ff99, transparent),radial-gradient(0.9px 0.9px at 231px 334px, #ffffff80, transparent),radial-gradient(0.6px 0.6px at 80px 319px, #ffffff80, transparent),radial-gradient(0.6px 0.6px at 32px 30px, #ffffffb0, transparent),radial-gradient(0.9px 0.9px at 307px 15px, #cfe0ff99, transparent),radial-gradient(0.9px 0.9px at 225px 302px, #ffffff80, transparent),radial-gradient(0.7px 0.7px at 119px 327px, #ffffffb0, transparent),radial-gradient(0.8px 0.8px at 339px 43px, #cfe0ff99, transparent),radial-gradient(1.0px 1.0px at 208px 282px, #ffffffb0, transparent),radial-gradient(0.7px 0.7px at 362px 130px, #ffffffb0, transparent),radial-gradient(0.6px 0.6px at 262px 147px, #ffffff80, transparent),radial-gradient(0.8px 0.8px at 392px 55px, #cfe0ff99, transparent),radial-gradient(1.0px 1.0px at 197px 34px, #ffffff80, transparent),radial-gradient(0.7px 0.7px at 0px 109px, #ffffffb0, transparent),radial-gradient(1.0px 1.0px at 240px 192px, #cfe0ff99, transparent),radial-gradient(0.8px 0.8px at 214px 37px, #ffffffb0, transparent),radial-gradient(0.7px 0.7px at 398px 345px, #ffffffb0, transparent),radial-gradient(0.6px 0.6px at 159px 170px, #cfe0ff99, transparent),radial-gradient(0.7px 0.7px at 388px 60px, #ffffff80, transparent),radial-gradient(0.6px 0.6px at 51px 5px, #cfe0ff99, transparent),radial-gradient(0.8px 0.8px at 90px 349px, #cfe0ff99, transparent),radial-gradient(1.0px 1.0px at 260px 97px, #ffffffb0, transparent),radial-gradient(0.8px 0.8px at 214px 329px, #cfe0ff99, transparent),radial-gradient(0.6px 0.6px at 215px 108px, #ffffff80, transparent),radial-gradient(0.7px 0.7px at 155px 10px, #cfe0ff99, transparent),radial-gradient(0.8px 0.8px at 308px 328px, #ffffffb0, transparent),radial-gradient(0.8px 0.8px at 74px 109px, #ffffffb0, transparent),radial-gradient(0.7px 0.7px at 395px 312px, #cfe0ff99, transparent),radial-gradient(0.6px 0.6px at 197px 37px, #ffffffb0, transparent),radial-gradient(0.7px 0.7px at 298px 325px, #ffffff80, transparent),radial-gradient(0.8px 0.8px at 188px 190px, #ffffffb0, transparent),radial-gradient(0.9px 0.9px at 300px 247px, #ffffffb0, transparent),radial-gradient(0.9px 0.9px at 197px 93px, #cfe0ff99, transparent),radial-gradient(0.7px 0.7px at 116px 312px, #ffffffb0, transparent),radial-gradient(0.9px 0.9px at 81px 378px, #ffffff80, transparent),radial-gradient(1.0px 1.0px at 100px 351px, #cfe0ff99, transparent),radial-gradient(0.8px 0.8px at 309px 40px, #ffffffb0, transparent),radial-gradient(0.8px 0.8px at 55px 19px, #cfe0ff99, transparent),radial-gradient(0.9px 0.9px at 122px 378px, #cfe0ff99, transparent),radial-gradient(0.8px 0.8px at 215px 305px, #ffffff80, transparent),radial-gradient(1.0px 1.0px at 89px 368px, #ffffffb0, transparent), radial-gradient(1.2px 1.2px at 233px 490px, #ffe9d2, transparent),radial-gradient(1.1px 1.1px at 75px 286px, #fff, transparent),radial-gradient(1.1px 1.1px at 16px 70px, #dbe8ff, transparent),radial-gradient(1.0px 1.0px at 255px 61px, #dbe8ff, transparent),radial-gradient(1.2px 1.2px at 377px 543px, #fff, transparent),radial-gradient(1.1px 1.1px at 94px 370px, #dbe8ff, transparent),radial-gradient(1.2px 1.2px at 338px 534px, #fff, transparent),radial-gradient(1.4px 1.4px at 604px 35px, #dbe8ff, transparent),radial-gradient(1.4px 1.4px at 366px 319px, #fff, transparent),radial-gradient(1.2px 1.2px at 612px 76px, #ffe9d2, transparent),radial-gradient(1.1px 1.1px at 318px 326px, #fff, transparent),radial-gradient(1.2px 1.2px at 77px 463px, #ffe9d2, transparent),radial-gradient(1.3px 1.3px at 45px 132px, #dbe8ff, transparent),radial-gradient(1.3px 1.3px at 360px 86px, #fff, transparent),radial-gradient(1.3px 1.3px at 427px 30px, #ffe9d2, transparent),radial-gradient(1.2px 1.2px at 14px 391px, #fff, transparent),radial-gradient(1.0px 1.0px at 73px 82px, #fff, transparent),radial-gradient(1.3px 1.3px at 263px 426px, #dbe8ff, transparent),radial-gradient(1.2px 1.2px at 594px 468px, #ffe9d2, transparent),radial-gradient(1.3px 1.3px at 85px 531px, #fff, transparent),radial-gradient(1.2px 1.2px at 317px 89px, #fff, transparent),radial-gradient(1.3px 1.3px at 115px 509px, #ffe9d2, transparent),radial-gradient(1.4px 1.4px at 497px 261px, #dbe8ff, transparent),radial-gradient(1.3px 1.3px at 308px 146px, #fff, transparent),radial-gradient(1.3px 1.3px at 530px 173px, #dbe8ff, transparent),radial-gradient(1.4px 1.4px at 452px 510px, #dbe8ff, transparent), radial-gradient(1.7px 1.7px at 414px 681px, #ffe2c0, transparent),radial-gradient(2.1px 2.1px at 441px 823px, #fff, transparent),radial-gradient(1.8px 1.8px at 901px 219px, #ffe2c0, transparent),radial-gradient(1.6px 1.6px at 942px 324px, #fff, transparent),radial-gradient(2.1px 2.1px at 508px 359px, #fff, transparent),radial-gradient(2.2px 2.2px at 728px 65px, #bcd7ff, transparent),radial-gradient(1.6px 1.6px at 841px 173px, #bcd7ff, transparent),radial-gradient(1.6px 1.6px at 281px 947px, #bcd7ff, transparent),radial-gradient(1.9px 1.9px at 391px 640px, #ffe2c0, transparent);
+  background-size: 410px 410px, 613px 613px, 947px 947px; animation: stars 420s linear infinite alternate; animation-delay: calc(var(--t) * -1); }
+.aurora::after { background-image: radial-gradient(2.3px 2.3px at 322px 733px, #fff3df, transparent),radial-gradient(1.7px 1.7px at 463px 328px, #fff, transparent),radial-gradient(1.6px 1.6px at 284px 622px, #fff3df, transparent),radial-gradient(1.9px 1.9px at 287px 584px, #fff3df, transparent),radial-gradient(2.1px 2.1px at 577px 19px, #9cc4ff, transparent),radial-gradient(1.6px 1.6px at 465px 194px, #9cc4ff, transparent),radial-gradient(2.2px 2.2px at 243px 144px, #fff3df, transparent),radial-gradient(1.7px 1.7px at 118px 457px, #fff3df, transparent),radial-gradient(2.2px 2.2px at 670px 655px, #fff, transparent),radial-gradient(1.8px 1.8px at 700px 202px, #9cc4ff, transparent),radial-gradient(2.2px 2.2px at 262px 182px, #9cc4ff, transparent),radial-gradient(1.6px 1.6px at 547px 731px, #fff, transparent),radial-gradient(2.0px 2.0px at 278px 354px, #fff3df, transparent),radial-gradient(2.4px 2.4px at 512px 629px, #fff, transparent); background-size: 733px 733px; animation: twinkle 6s ease-in-out infinite alternate, stars 300s linear infinite alternate-reverse; }
+@keyframes stars { to { transform: translate3d(-48px, -30px, 0); } }
+@keyframes twinkle { from { opacity: .25; } 60% { opacity: 1; } to { opacity: .55; } }
+
+/* Galaxy: flattened disc (i) holding a bright core (::before) and spinning arms (::after) */
+.aurora i:nth-child(4) { left: auto; right: -14vmax; top: 4vmax; width: 74vmax; aspect-ratio: 1; border-radius: 50%; filter: none; opacity: .7; animation: none;
+  background: none; transform: rotate(-24deg) scaleY(.46); }
+.aurora i:nth-child(4)::before { content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: radial-gradient(circle, #fff6e4 0, #ffd8a0 3%, #ff9fb8 9%, #8f7bff55 22%, #3a52f022 40%, transparent 62%); }
+.aurora i:nth-child(4)::after { content: ""; position: absolute; inset: 0; border-radius: 50%; animation: spin 360s linear infinite;
+  background: repeating-conic-gradient(from 0deg at 50% 50%, #9cc4ff00 0deg, #9cc4ff80 14deg, #c9a6ff66 26deg, #9cc4ff00 48deg, #9cc4ff00 90deg);
+  -webkit-mask: radial-gradient(circle, #000 4%, #0008 30%, transparent 64%); mask: radial-gradient(circle, #000 4%, #0008 30%, transparent 64%); }
+@keyframes spin { to { rotate: 360deg; } }
+/* a little nebula colour so the dark isn't flat */
+.aurora i:nth-child(1) { background: radial-gradient(circle, #6a3cff 0%, #6a3cff00 66%); }
+.aurora i:nth-child(3) { background: radial-gradient(circle, #ff5c9a 0%, #ff5c9a00 64%); opacity: .08; }
+@media (prefers-reduced-motion: reduce) { .aurora::before, .aurora::after, .aurora i:nth-child(4)::after { animation: none; } }
+:root[data-motion="paused"] .aurora::before, :root[data-motion="paused"] .aurora::after, :root[data-motion="paused"] .aurora i:nth-child(4)::after { animation: none !important; }
+
+/* Lensed glass on the public pages */
+.lens .landing-stats, .lens .auth-layout .auth { -webkit-backdrop-filter: url(#lens-m) blur(18px) saturate(1.8); backdrop-filter: url(#lens-m) blur(18px) saturate(1.8); }
+.lens .landing-steps li, .lens :is(.landing, .account-entry) .header .bar nav a, .lens .landing .help-open {
+  -webkit-backdrop-filter: url(#lens-s) blur(8px) saturate(1.7); backdrop-filter: url(#lens-s) blur(8px) saturate(1.7); }
+.lens .landing-copy .button { box-shadow: inset 0 1px 0 #fff, inset 0 -2px 4px #6f9ee066, 0 14px 40px -12px #7ba8ffcc; }
+
+/* How-to steps become three glass tiles instead of ruled lines */
+.landing-steps { display: grid; gap: .9rem; }
+.landing-steps li { padding: 1rem 1.2rem 1rem 3.2rem; border: 0; border-radius: 1.2rem;
+  background: radial-gradient(360px circle at var(--mx, 50%) var(--my, -80%), #ffffff1c, transparent 60%), var(--glass);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: inset 0 1px 0 #ffffff2e, inset 0 -1px 0 #0000004d, inset 0 0 0 1px #ffffff12, var(--lift); }
+.landing-steps li::before { left: 1.2rem; top: 1.05rem; color: var(--accent); }
+.lens .landing-steps li { -webkit-backdrop-filter: url(#lens-s) blur(14px) saturate(1.7); backdrop-filter: url(#lens-s) blur(14px) saturate(1.7); }
+
+/* Sign-in card: the traveling beam stays; add the same rim light as app panels, and a sheen on inputs */
+.auth-layout .auth input:not([type="radio"], [type="checkbox"]) { background: linear-gradient(180deg, #ffffff12, #ffffff06); border-color: #ffffff33; border-radius: .9rem; }
+.auth-layout .auth input:focus { background: #ffffff18; }
+@media (prefers-reduced-transparency: reduce) { .landing-steps li, .landing-stats { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: #0a0d12; } }
+
+.landing-guide p { color: var(--muted); }

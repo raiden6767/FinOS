@@ -66,9 +66,11 @@
   addEventListener("pointerdown", e => {
     if (e.target.closest?.("a[href]")) sessionStorage.setItem("lg-origin", `${e.clientX}px ${e.clientY}px`);
   }, { passive: true, capture: true });
-  addEventListener("pagereveal", () => {
+  addEventListener("pagereveal", e => {
     const o = sessionStorage.getItem("lg-origin"); sessionStorage.removeItem("lg-origin");
     if (o) root.style.setProperty("--vt-at", o);
+    // The page's own fade-ins would be captured into the transition as an empty page; let the ripple do the reveal.
+    if (e.viewTransition) { root.classList.add("vt"); e.viewTransition.finished.finally(() => root.classList.remove("vt")); }
   });
 
   // Headline resolves word by word.
