@@ -366,3 +366,7 @@ html:not(.lens) .nav-hover { box-shadow: inset 0 1px 0 #ffffff80, inset 0 -1px 0
   .workspace .bar, .tape, .help-open, .side-search, .notice, .palette-card, .help-panel, .landing-stats, .auth-layout .auth, .landing-steps li,
   .panel, .terminal, .metrics, .session-card, .account, .tour { background: #0b0f15f2; }
 }
+
+/* Layout rules from the liquid-glass kit: 8px minimum between separate glass controls, one 40px control height. */
+.chips, .watch-actions { gap: .5rem; }
+button, .button { min-height: 2.5rem; }
