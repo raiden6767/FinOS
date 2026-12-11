@@ -113,6 +113,8 @@ Open a simulated spot receipt to see **Trade autopsy**, covering accepted orders
 
 ### Optional AI tutor
 
+Each learner can also paste their own key under **Settings → AI tutor**. It is stored on that account only and never displayed again (the database holds it as plain text, so protect the database file). Environment variables below remain the server-wide fallback.
+
 Open **Learn → AI tutor** to ask a question with optional lesson context. On a portfolio challenge result or synthetic spot receipt, choose **Explain with AI**. FinOS calculates the figures locally and sends the relevant data to the configured model server only when requested.
 
 **OpenAI:** Set `FINOS_OPENAI_API_KEY` in the environment that starts Flask. The default model is `gpt-4.1-mini`. Set `FINOS_OPENAI_MODEL` to use another model that supports the Responses API.

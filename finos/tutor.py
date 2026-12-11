@@ -2,6 +2,8 @@
 
 import json
 import os
+
+from flask import g, has_request_context
 from urllib.error import URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -34,12 +36,20 @@ class NoRedirects(HTTPRedirectHandler):
 
 
 def configuration():
-    base_url = os.environ.get("FINOS_TUTOR_BASE_URL", "").strip()
-    model = os.environ.get("FINOS_TUTOR_MODEL", "").strip()
-    key = os.environ.get("FINOS_TUTOR_API_KEY", "").strip()
+    # The signed-in learner's own key wins; the server's environment is the fallback.
+    user = g.get("user") if has_request_context() else None
+    if user is not None and "tutor_key" in user.keys() and (user["tutor_key"] or user["tutor_base_url"]):
+        return build(user["tutor_base_url"], user["tutor_model"], user["tutor_key"])
+    return build(os.environ.get("FINOS_TUTOR_BASE_URL", ""), os.environ.get("FINOS_TUTOR_MODEL", ""),
+                 os.environ.get("FINOS_TUTOR_API_KEY", ""), os.environ.get("FINOS_OPENAI_API_KEY", ""),
+                 os.environ.get("FINOS_OPENAI_MODEL", ""))
+
+
+def build(base_url, model, key, openai_key="", openai_model=""):
+    base_url, model, key = base_url.strip(), model.strip(), key.strip()
     if not base_url:
-        key = key or os.environ.get("FINOS_OPENAI_API_KEY", "").strip()
-        model = model or os.environ.get("FINOS_OPENAI_MODEL", "").strip() or DEFAULT_MODEL
+        key = key or openai_key.strip()
+        model = model or openai_model.strip() or DEFAULT_MODEL
         return (ENDPOINT, model, key, False) if key else None
 
     try:

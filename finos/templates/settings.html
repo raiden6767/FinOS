@@ -13,6 +13,17 @@
     <form method="post" class="stack">{{ csrf() }}<input type="hidden" name="action" value="recovery">
       <label>Current password <input type="password" name="password" autocomplete="current-password" required maxlength="128"></label>
       <button class="secondary" type="submit">Make a new recovery code</button></form></section>
+  <section class="terminal spotlight" aria-label="AI tutor"><h2>AI tutor</h2>
+    <p class="muted">{{ 'Using your own key' ~ (' ending in ' ~ ai_hint if ai_hint else '') ~ '.' if ai_own else 'Add your own API key to turn the tutor on. It is saved to your account only and never shown again.' }} Leave the base URL empty for OpenAI.</p>
+    <form method="post" class="stack">{{ csrf() }}<input type="hidden" name="action" value="ai">
+      <label>API key <input type="password" name="tutor_key" autocomplete="off" maxlength="300" placeholder="sk-…"></label>
+      <label>Base URL (optional) <input name="tutor_base_url" value="{{ ai_base }}" autocomplete="off" maxlength="300" placeholder="https://openrouter.ai/api/v1"></label>
+      <label>Model (optional) <input name="tutor_model" value="{{ ai_model }}" autocomplete="off" maxlength="300" placeholder="gpt-4.1-mini"></label>
+      <label>Current password <input type="password" name="password" autocomplete="current-password" required maxlength="128"></label>
+      <button type="submit">Save key</button></form>
+    {% if ai_own %}<form method="post" class="stack">{{ csrf() }}<input type="hidden" name="action" value="ai_remove">
+      <label>Current password <input type="password" name="password" autocomplete="current-password" required maxlength="128"></label>
+      <button class="secondary" type="submit">Remove my key</button></form>{% endif %}</section>
   <section class="terminal spotlight" aria-label="Your data"><h2>Your data</h2>
     <p class="muted">Download your trades, positions, shorts, options, alerts, journal and lesson progress as JSON. Trades are also available as <a href="{{ url_for('export_trades') }}" download>CSV</a>.</p>
     <p><a class="button secondary" href="{{ url_for('account.export_all') }}" download>Download all my data</a></p></section>
