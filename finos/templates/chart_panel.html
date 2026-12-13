@@ -11,6 +11,16 @@
       <option value="">None</option>
       {% for value, label in indicator_overlays.items() %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
     </select></label>{% endif %}
+    {% if g.user and not equity_chart and not percentile_chart %}
+    <label>Tool<select data-draw-kind><option value="trend">Trend line</option><option value="support">Support</option><option value="resistance">Resistance</option></select></label>
+    <button type="button" class="secondary" data-line aria-pressed="false">
+      <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+        <circle cx="4" cy="16" r="2.3"/><circle cx="16" cy="4" r="2.3"/><path d="M6 14l8-8"/>
+      </svg><span>Draw trend line</span>
+    </button>
+    <button type="button" class="secondary" data-erase disabled>Clear lines</button>
+    {% endif %}
+    {% if g.user %}<button type="button" class="secondary" data-full>Full screen</button>{% endif %}
   </div>
   <canvas class="market-chart" data-series="{{ bars | tojson | forceescape }}" role="img"
           tabindex="0" aria-label="{{ chart_label }}" aria-describedby="chart-instructions"></canvas>

@@ -45,7 +45,7 @@ The **Market event simulator** applies a fictional rate hike or earnings miss to
 
 The tutor can explain a lesson, review a portfolio challenge result, or interpret a synthetic spot receipt. The app calculates results locally before asking a model to explain them. Receipt explanations use the recorded amounts and settlement status. The receipt does not provide the model with the order trigger or price history.
 
-The tutor is optional. A request reaches the configured model server only when the learner submits a question or selects **Explain with AI**.
+The tutor is optional. Settings supports a personal API key or local server. An account key is stored in plain text in the local SQLite file. Protect backups and avoid using real credentials in demos. A personal model takes priority over the server defaults. Requests can occur through chat, explicit reviews and the optional automatic coaching feature.
 
 | Configuration | Values |
 | --- | --- |
@@ -106,6 +106,8 @@ The default SQLite schema currently has 44 registered migrations. When changing 
 Passwords are hashed, forms use CSRF tokens, sign-in attempts are throttled, and receipts, replay workspaces and reports check ownership. SQLite files and backups contain account data and should be kept private. The process generates a session key by default. A persistent random `FINOS_SECRET_KEY` keeps sessions valid across restarts. Set `FINOS_HTTPS=1` only when using HTTPS for browser access.
 
 ## 6. Verification and classroom demonstration
+
+See [Personal practice](PERSONAL_PRACTICE.md) for the updated demo, diagrams and viva questions.
 
 From the repository root:
 

@@ -1,0 +1,116 @@
+{% extends 'base.html' %}
+{% from '_comparison.html' import comparison %}
+{% block title %}{{ pages[page] }} · FinOS{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="/static/academy.css">
+<link rel="stylesheet" href="/static/studio.css">
+<script defer src="/static/studio.js"></script>
+{% macro token() %}{{ csrf() }}<input type="hidden" name="revision" value="{{ revision }}">{% endmacro %}
+{% macro field(name,label,value,lo,hi) %}<label>{{ label }}<input type="number" name="{{ name }}" value="{{ value }}" min="{{ lo }}" max="{{ hi }}" required></label>{% endmacro %}
+{% macro ai(text,shared) %}
+{% if available %}<form method="post">{{ csrf() }}<p>Sends {{ shared }}, level, goal and focus topic to the configured model.</p><button name="action" value="ai">{{ text }}</button></form>
+{% else %}<a href="/settings">Connect an optional tutor for {{ text|lower }}</a>{% endif %}
+{% endmacro %}
+<div class="section-heading"><div><a href="/learn/academy/campaign">Campaign</a><h1>{{ pages[page] }}</h1></div>
+{% if page=='review' %}<button data-print>Print or save PDF</button>{% endif %}</div>
+<nav class="chips academy-links" aria-label="Workshop">{% for k,v in pages.items() %}<a class="tag" href="/learn/workshop/{{ k }}" {% if k==page %}aria-current="page"{% endif %}>{{ v }}</a>{% endfor %}</nav>
+<div class="academy">
+{% if answer %}<section class="terminal"><p class="mentor-answer" role="status">{{ answer }}</p></section>{% endif %}
+{% if page=='plan' %}
+<section class="terminal"><h2>{{ day }} · {{ state.get('minutes',20) }} minutes</h2>
+{% set minutes=state.get('minutes',20) %}{% set goal=state.get('goal','Investing') %}
+<p>1. Spend {{ minutes//2 }} min on <a href="/learn/{{ focus[0] }}">{{ focus[1] }}</a>. Your quiz record and practice mistakes guide this recommendation.</p>
+<p>2. Spend {{ minutes-minutes//2-2 }} min on {% if goal=='Investing' %}<a href="company">cash-flow valuation</a>{% elif goal=='Active trading' %}<a href="chart">chart analysis</a>{% else %}<a href="/learn/academy/mind">risk decisions</a>{% endif %}.</p>
+<p>3. Finish with a two-minute <a href="/learn/academy/daily">daily challenge</a>.</p>
+{{ ai('Generate a scenario','your daily time budget, date and focus counts') }}
+{% if available %}<form method="post">{{ csrf() }}<button class="secondary" name="action" value="roadmap">Personalize today’s plan with the same data</button></form>{% endif %}</section>
+<section class="terminal"><h2>Skill tree</h2>
+{% for label,key,target,next in [('Candles','candles',3,'chart'),('Indian market','india',1,'india'),('Psychology','mind',3,'review'),('Replay','history',1,'career'),('Strategy','builder',1,'company')] %}
+{% set n=state.get('achievements',{}).get(key,[])|length %}
+<div class="mission"><a href="/learn/academy/{{ key }}">{{ label }}</a><span>{{ n }} / {{ target }} milestones</span><progress max="{{ target }}" value="{{ n }}" aria-label="{{ label }}"></progress>{% if n>=target %}<a href="{{ next }}">{{ pages[next] }}</a>{% else %}<span>Path locked</span>{% endif %}</div>
+{% if n>=target %}{% set exercise=checks[key] %}
+<details><summary>{{ 'Mastered' if state.get('skills',{}).get(key) else 'Unlocked challenge' }} · {{ label }}</summary>
+<p>{{ exercise[0] }}</p><form method="post">{{ token() }}<input type="hidden" name="action" value="check"><input type="hidden" name="key" value="{{ key }}">
+{% for choice in exercise[1:3]|sort %}<button name="answer" value="{{ choice }}">{{ choice }}</button>{% endfor %}</form></details>{% endif %}
+{% endfor %}<p>Complete milestones to unlock guided paths. Independent practice stays available.</p></section>
+<section class="terminal"><h2>Set up your learning profile</h2>
+{% if state.style %}<p>Your answers suggest a {{ state.style|lower }} style. {{ {'Patient':'Set a review date to avoid waiting indefinitely.','Momentum':'Write down an exit before chasing a move.','Defensive':'Check whether your cash allocation fits your time horizon.'}[state.style] }} This reflection is not a validated personality test.</p>{% endif %}
+<form method="post" class="stack">{{ token() }}
+{% for key,label,values in [('level','Tutor difficulty',levels),('goal','Learning goal',goals)] %}
+<label>{{ label }}<select name="{{ key }}">{% for v in values %}<option {% if state.get(key)==v %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>{% endfor %}
+{{ field('minutes','Minutes per day',minutes,5,90) }}
+{% for key,label,choices in [('entry','When a stock rallies',['Research earnings','Watch the breakout','Limit exposure']),('drawdown','During a decline',['Review my thesis','Wait for a reversal','Reduce risk']),('horizon','My priority',['Long-term growth','Short-term moves','Capital preservation'])] %}
+<label>{{ label }}<select name="{{ key }}">{% for v in choices %}<option value="{{ loop.index0 }}" {% if state.get("profile",{}).get(key)==loop.index0 %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>{% endfor %}<button>Save and assess</button></form></section>
+{% elif page=='career' %}
+<section class="terminal"><h2>Career · {{ ['Trainee','Analyst','Portfolio manager'][state.get('tier',0)] }}</h2>
+<p>Trade at least twice in 15 sessions and keep peak-to-trough drawdown within 5%. Pass at your current level to unlock larger starting balances of $25,000 and $100,000.</p>
+<div class="chips">{% for k in 'ABC' %}<a class="tag" href="?slot={{ k }}" {% if k==slot %}aria-current="page"{% endif %}>Portfolio {{ k }}</a>{% endfor %}</div>
+<p>Historical daily closes scaled to $100 at the first chart point. Simulated fills use the displayed close before revealing the next session. No fees.</p>
+{% if run %}
+<h3>Session {{ run.step }} / 15 · {{ run.equity[-1]|money }}</h3>
+<p>{{ run.cash|money }} cash · {{ run.shares }} shares at {{ price|money }} · Change {{ (run.equity[-1]-capital)|money }}</p>
+{% set equity_chart=true %}{% set chart_label='Blind price path' %}{% include 'chart_panel.html' %}
+{% if chart %}{{ comparison(chart,'Portfolio and hidden stock returns') }}{% endif %}
+{% if reveal %}<p>{{ 'Passed' if run.passed else 'Retry' }} · {{ run.symbol }} · First decision {{ reveal }} · <a href="https://github.com/plotly/datasets/blob/master/stockdata.csv">Data source</a></p>{% endif %}
+<details><summary>Orders · {{ run.orders|length }}</summary>{% for step,n,v in run.orders %}<p>{{ step }} · {{ n }} shares at {{ v|money }}</p>{% endfor %}</details>{% endif %}
+<form method="post">{{ token() }}{% if not run or reveal %}<button name="action" value="start">Start {{ capital_levels[state.get('tier',0)]|money }} run in {{ slot }}</button>{% else %}
+{{ field('shares','Shares',1,1,100000) }}{% for act in ['buy','sell','wait'] %}<button name="action" value="{{ act }}">{{ act|title }}</button>{% endfor %}{% endif %}</form></section>
+{% elif page=='chart' %}
+<section class="terminal"><h2>AAPL · {{ bars[-1].date }}</h2>
+<form method="get">{{ field('bars','Sessions from April 2016',bars|length,35,74) }}<button>Update window</button></form>
+{% set chart_label='AAPL historical technical analysis' %}{% include 'chart_panel.html' %}
+<p>Mark repeated lows as potential support and repeated highs as resistance. Compare what happens as you add sessions.</p>
+<details open><summary>RSI · {{ '%.1f'|format(readings.rsi) }}</summary><p>RSI compares smoothed gains and losses over 14 periods. Readings above 70 or below 30 can persist during a trend.</p></details>
+<details><summary>MACD · {{ '%.2f'|format(readings.macd/100) }}</summary><p>The 12-session EMA minus the 26-session EMA is {{ 'above' if readings.macd>readings.signal else 'at or below' }} its nine-period signal of {{ '%.2f'|format(readings.signal/100) }}. This describes momentum, not a guaranteed reversal.</p></details>
+<details><summary>Bollinger bands</summary><p>Select Bands above. Two standard deviations around the 10-bar mean give {{ readings.band_low|round|int|money }} to {{ readings.band_high|round|int|money }}. Wider bands mean greater recent dispersion.</p></details>
+<details><summary>Fibonacci retracements</summary><p>Subtract each fraction of the full high-low range from the highest price. Test whether price actually paused at these reference levels.</p>{% for ratio,v in fib %}<p>{{ ratio }}% · {{ v|money }}</p>{% endfor %}</details>
+{{ ai('Explain this chart','the last ten bars and indicators') }}</section>
+{% elif page=='company' %}
+<section class="terminal"><h2>Read a fictional company</h2>
+<p>Annual figures per share in USD. Change the market price and cash growth to test the valuation.</p>
+<form method="get">{{ field('price','Share price',price,1,10000) }}{{ field('growth','Annual growth (%)',growth,0,15) }}<button>Revalue</button></form>
+<details open><summary>Income statement · earnings multiple {{ '%.1f'|format(price/10) }}×</summary><p>$60 sales less $45 operating costs and $5 interest and taxes leaves $10 earnings. Net margin is 16.7%. P/E divides price by earnings.</p></details>
+<details><summary>Balance sheet · price to book {{ '%.2f'|format(price/40) }}×</summary><p>$80 assets less $40 liabilities leaves $40 book equity. Annual earnings divided by book equity give a simplified 25% ROE.</p></details>
+<details open><summary>Cash flow · five-year present value {{ '%.2f'|format(fair) }} USD</summary><p>$13 cash from operations less $5 capital spending leaves $8 free cash flow. Grow this at {{ growth }}% each year and discount each payment at 10%. This excludes all cash flows after year five, so it is only part of the business value.</p></details>
+<a href="/learn/company-comparison">Compare companies</a></section>
+{% elif page=='india' %}
+<section class="terminal"><h2>Indian equity costs · ₹{{ '%.2f'|format(net) }} net P&amp;L</h2>
+<p>Illustrative cash-equity schedule. Excludes DP charges and income tax. Delivery brokerage is zero. Intraday uses 0.03% capped at ₹20 per order.</p>
+<form method="get" class="rule">{{ field('buy','Buy ₹',buy,1,100000) }}{{ field('sell','Sell ₹',sell,1,100000) }}{{ field('qty','Shares',qty,1,10000) }}
+<label>Product<select name="mode"><option>Delivery</option><option value="intraday" {% if intra %}selected{% endif %}>Intraday</option></select></label><button>Calculate</button></form>
+{% for name,v in fees.items() %}<p>{{ name }} · ₹{{ '%.2f'|format(v) }}</p>{% endfor %}</section>
+<section class="terminal"><h2>Nifty 50 · simulated options</h2><p>Spot 24,000 · 6% annual rate · zero dividend yield. Per unit, European Black–Scholes pricing. Theta per day. Vega and rho per percentage point.</p>
+<form method="get">{{ field('days','Days to expiry',days,1,365) }}{{ field('vol','Volatility (%)',vol,1,150) }}<button>Reprice</button></form>
+<div class="table-wrap"><table><thead><tr>{% for t in ['Strike','Type','₹','Delta','Gamma','Theta','Vega','Rho'] %}<th>{{ t }}</th>{% endfor %}</tr></thead><tbody>
+{% for strike,call,put in chain %}{% for kind,q in [('Call',call),('Put',put)] %}<tr><th>{{ strike }}</th><td>{{ kind }}</td>{% for v in q %}<td>{{ ('%.6f' if loop.index==3 else '%.3f')|format(v) }}</td>{% endfor %}</tr>{% endfor %}{% endfor %}</tbody></table></div></section>
+<section class="terminal"><h2>Session simulator · {{ status }}</h2><p>October 2024 · IST · regular session 09:15–15:30. Weekends and Gandhi Jayanti are closed. Test the 10%, 15% and 20% index circuit thresholds. Orders in self-paced practice remain independent.</p>
+<form method="get">{{ field('day','October day',calendar_day.day,1,31) }}{{ field('minute','Minutes from midnight (%02d:%02d)'|format(minute//60,minute%60),minute,0,1439) }}{{ field('move','Absolute index move (%)',move,0,25) }}<button>Check trading status</button></form></section>
+{% elif page=='review' %}
+<section class="terminal"><h2>Spot activity · UTC</h2><form method="get"><input aria-label="Report month" type="month" name="month" value="{{ month }}"><button>View month</button></form>
+<div class="activity">{% for d in 'MTWTFSS' %}<strong>{{ d }}</strong>{% endfor %}{% for week in weeks %}{% for d in week %}{% set stamp=month ~ '-' ~ '%02d'|format(d) %}<span class="{{ 'active' if counts.get(stamp) }}" title="{{ stamp }} · {{ counts.get(stamp,0) }} fills">{{ d or '' }}{% if counts.get(stamp) %}<small>{{ counts[stamp] }} fills</small>{% endif %}</span>{% endfor %}{% endfor %}</div>
+{% for label,period in [(month,monthly),('Last seven days',weekly)] %}<h3>{{ label }}</h3><p>{{ period.fills }} fills · {{ period.pnl|money }} realized · {{ period.wins }} positive days of {{ period.days }} sale days · Risk score {{ period.score if period.score!=none else '—' }}</p>{% endfor %}
+<p>Score equals mean daily realized P&amp;L divided by its population standard deviation across sale days. Requires two or more days with varying results.</p>
+{{ ai('Explain my week','the seven-day summary') }}</section>
+<section class="terminal"><h2>Trading habits</h2>
+{% if counts %}<form method="post">{{ token() }}<label>Trading day<select name="stamp">{% for stamp in counts|sort(reverse=true) %}<option value="{{ stamp }}">{{ stamp }} · {{ moods.get(stamp,'Unrated') }}</option>{% endfor %}</select></label><label>Mood<select name="mood">{% for mood in mood_options %}<option>{{ mood }}</option>{% endfor %}</select></label><button>Save mood</button></form>{% else %}<a href="/markets">Place a trade to track moods</a>{% endif %}
+{% for avg,mood,n in habits %}<p>{{ mood }} · {{ avg|money }} average realized across {{ n }} sale days</p>{% endfor %}
+{% if habits|length>1 %}<p>Highest average · {{ habits[0][1] }}. Lowest · {{ habits[-1][1] }}. These associations do not establish cause.</p>{% endif %}</section>
+{% elif page=='quotes' %}
+<section class="terminal"><h2>Public spot quote</h2><p>Request a USD spot snapshot from Coinbase. Only the selected symbol is requested. This does not change simulated fills.</p>
+<form method="post">{{ csrf() }}<select aria-label="Cryptocurrency" name="symbol"><option>BTC</option><option>ETH</option><option>SOL</option></select><button>Fetch quote</button></form></section>
+{% else %}
+<section class="terminal"><h2>Database · {{ 'Quick check passed' if healthy else 'Check failed' }}</h2>
+<form method="post">{{ csrf() }}<button name="action" value="verify">Verify ledger and database</button></form>
+{% if g.user.is_admin %}<p>Snapshots contain every local account and saved credential. Restore replaces the entire database. Close other sessions first.</p>
+<form method="post" class="stack">{{ csrf() }}<label>Current password<input type="password" name="password" required></label><button name="action" value="backup">Create verified backup</button>
+{% if files %}<label>Snapshot<select name="file">{% for name in files %}<option>{{ name }}</option>{% endfor %}</select></label><label>Type RESTORE to replace all accounts<input name="confirm"></label><button name="action" value="restore">Save safety copy and restore</button>{% endif %}</form>
+{% else %}<p>Database backup and restore require the local admin role. See the README for the set-admin command.</p>{% endif %}</section>
+<section class="terminal"><h2>How an order travels</h2>
+<div class="flow" role="group" aria-label="Inspect an order stage">
+{% for part in ['Browser','Flask','Execution','SQLite','Feedback'] %}<button class="secondary" data-stage="{{ loop.index0 }}">{{ part }}</button>{% if not loop.last %}<span aria-hidden="true">→</span>{% endif %}{% endfor %}
+</div>
+{% for title,body in [('Browser','The ticket sends quantity, symbol and a CSRF token to Flask.'),('Flask','The route validates the account, session and available funds.'),('Execution engine','Price, fees and allocation determine the fill. FIFO matches sales to the oldest purchases.'),('SQLite','A transaction writes positions, cash entries and the receipt.'),('Feedback','FinOS reads the recorded amounts. An optional model can explain the result.')] %}
+<details data-flow><summary>{{ loop.index }} · {{ title }}</summary><p>{{ body }}</p></details>{% endfor %}</section>
+{% endif %}
+</div>
+{% endblock %}

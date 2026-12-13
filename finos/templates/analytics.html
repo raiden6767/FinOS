@@ -10,7 +10,7 @@
   </section>
   <section class="terminal spotlight" aria-label="Key stats"><h2>Key stats</h2>
     <div class="sector"><span>Account value</span><strong class="number">{{ equity | money }}</strong></div>
-    <div class="sector"><span>Total P&amp;L</span><span class="chip {{ 'gain' if pnl > 0 else 'loss' if pnl < 0 else '' }}">{{ pnl | money }}</span></div>
+    <div class="sector"><span>Total P&amp;L</span><span class="chip {{ 'gain' if pnl > 0 else 'loss' if pnl < 0 else '' }}"><span data-pnl="{{ pnl }}">{{ pnl | money }}</span></span></div>
     <div class="sector"><span>Max drawdown</span><strong class="number">{{ '%.2f%%' | format(drawdown * 100) }}</strong></div>
     <div class="sector"><span>Sharpe (per period)</span><strong class="number">{{ '%.2f' | format(sharpe) }}</strong></div>
     <div class="sector"><span>Closed trades</span><strong class="number">{{ trades }}</strong></div>
@@ -19,7 +19,7 @@
     {% if worst and worst.pnl < 0 %}<div class="sector"><span>Worst trade</span><span class="chip loss">{{ worst.symbol }} {{ worst.pnl | money }}</span></div>{% endif %}
   </section>
   <section class="terminal spotlight" aria-label="Allocation"><h2>Allocation</h2>
-    {% for name, value, share in allocation %}<div class="alloc"><span>{{ name }}</span>
+    {% for name, value, share in allocation %}<div class="alloc" data-amount="{{ value|money }}" tabindex="0" role="button"><span>{{ name }}</span>
       <svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="6" rx="3" class="track"/><rect width="{{ '%.1f' | format(share) }}" height="6" rx="3" class="fill"/></svg>
       <span class="number">{{ '%.1f%%' | format(share) }}</span></div>{% endfor %}
   </section>

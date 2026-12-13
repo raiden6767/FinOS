@@ -14,7 +14,61 @@ if (chart) {
   const format = cents => currency.format(cents / 100);
   let frame = 0;
   let selected = null;
+  const draw = chart.querySelector("[data-line]");
+  const lines = [];
+  let drawing = false, start = null;
   let plot;
+  if (draw) {
+    if (chart.closest("#forecast")) mode.value = "candles";
+    const kind = chart.querySelector("[data-draw-kind]");
+    const erase = chart.querySelector("[data-erase]");
+    const label = draw.querySelector("span");
+    const reset = () => {
+      draw.setAttribute("aria-pressed", "false");
+      erase.disabled = !lines.length;
+      drawing = false;
+      start = null;
+      label.textContent = "Draw " + kind.selectedOptions[0].textContent.toLowerCase();
+      scheduleRender();
+    };
+    draw.onclick = () => {
+      if (drawing) return reset();
+      drawing = true;
+      draw.setAttribute("aria-pressed", "true");
+      canvas.focus({ preventScroll: true });
+      readout.textContent = kind.value === "trend" ? "Pick two points or use arrow keys and Enter at each close. Escape cancels." : "Pick one level or use arrow keys and Enter. Escape cancels.";
+      label.textContent = "Cancel drawing";
+    };
+    kind.onchange = reset;
+    erase.onclick = () => { lines.length = 0; reset(); };
+    const pick = point => {
+      if (kind.value !== "trend") {
+        lines.push([[0,point[1]],[data.length-1,point[1]],kind.value]);
+        reset();
+      } else if (!start) {
+        start = point;
+        label.textContent = "Pick end · Cancel";
+        scheduleRender();
+      } else {
+        lines.push([start, point]);
+        reset();
+      }
+    };
+    canvas.addEventListener("click", event => {
+      if (!drawing || !plot) return;
+      const rect = canvas.getBoundingClientRect();
+      pick(plot.point(event.clientX - rect.left, event.clientY - rect.top));
+    });
+    canvas.addEventListener("keydown", event => {
+      if (!drawing) return;
+      if (event.key === "Escape") reset();
+      if (event.key === "Enter" && bars) {
+        event.preventDefault();
+        const i = selected ?? bars.length - 1;
+        pick([data.length - bars.length + i, bars[i].close]);
+      }
+    });
+  }
   let bars;
 
   function overlayFields() {
@@ -48,7 +102,11 @@ if (chart) {
     const step = (right - left) / bars.length;
     const x = index => left + (index + .5) * step;
     const y = price => top + (high + padding - price) * (bottom - top) / (high - low + 2 * padding);
-    plot = { left, step };
+    const offset = data.length - bars.length;
+    plot = { left, step, point: (px, py) => [
+      offset + (px-left)/step - .5,
+      high + padding - (py-top)*(high-low+2*padding)/(bottom-top)
+    ] };
 
     context.textBaseline = "middle";
     context.fillStyle = color("--muted");
@@ -145,6 +203,22 @@ if (chart) {
       if (points.length === 1) context.fillRect(points[0][0] - 2, points[0][1] - 2, 4, 4);
       context.setLineDash([]);
     });
+    context.save();
+    context.beginPath();
+    context.rect(left, top, right-left, bottom-top);
+    context.clip();
+    context.strokeStyle = context.fillStyle = color("--accent");
+    context.lineWidth = 2;
+    for (const [a,b,type] of lines) {
+      context.strokeStyle = color(type === "support" ? "--green" : type === "resistance" ? "--sell-ink" : "--accent");
+      context.setLineDash(type ? [6,4] : []);
+      context.beginPath();
+      context.moveTo(x(a[0]-offset), y(a[1]));
+      context.lineTo(x(b[0]-offset), y(b[1]));
+      context.stroke();
+    }
+    if (start) context.fillRect(x(start[0]-offset)-3, y(start[1])-3, 6, 6);
+    context.restore();
     if (selected !== null) {
       const cursor = x(selected);
       context.beginPath();

@@ -7,6 +7,7 @@ from flask import Blueprint, g, jsonify, request, session
 
 from . import tutor
 from .db import get_db
+from .academy import load as academy_state, weakness
 
 coach = Blueprint("coach", __name__)
 SENT = {}      # user id -> recent request times; ponytail: per-process limiter, use shared storage if run multi-worker
@@ -22,9 +23,11 @@ def throttled(user_id):
 
 def snapshot():
     user = g.user
+    practice, _ = academy_state()
+    topic = weakness(practice)
     held = [{"symbol": r["symbol"], "units": r["units"] / 1000}
             for r in get_db().execute("SELECT symbol, units FROM positions WHERE user_id = ? AND units > 0", (user["id"],))]
-    return {"cash_usd": user["cash"] / 100, "trading_day": user["day"] + 1, "session_stage": user["stage"] + 1,
+    return {"teaching_level": practice.get("level","Beginner"), "learning_goal": practice.get("goal","Investing"), "study_focus": topic, "correct_and_missed": practice.get("scores", {}).get(topic, [0, 0]), "cash_usd": user["cash"] / 100, "trading_day": user["day"] + 1, "session_stage": user["stage"] + 1,
             "holdings": held[:15], "note": "All prices are synthetic practice data."}
 
 
@@ -57,7 +60,7 @@ def chat():
         items = []
     context = {"learner_message": message, "conversation_so_far": history, "page": request.form.get("page", "")[:80],
                "items_on_page": items, "account": snapshot()}
-    reply = ask("Continue the tutoring conversation. Reply as JSON: "
+    reply = ask("Match vocabulary and detail to the account teaching level and learning goal. Continue the tutoring conversation. Reply as JSON: "
                 '{"answer":"short plain-text reply","steps":[{"target":<i from items_on_page>,"title":"3-6 words","text":"1-2 sentences"}]}. '
                 "Give steps (2 to 6, in order) only when the learner asks how to do something on this page or wants a walkthrough; "
                 "otherwise steps is []. Each step must point at an item that is really needed for the task.", context, True)

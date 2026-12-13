@@ -445,3 +445,67 @@ input:user-invalid, select:user-invalid, textarea:user-invalid { border-color: #
 .terminal.spotlight > :is(.lede, dl, .payoffs) { margin-inline: 0; padding-inline: 1.25rem; }
 .terminal.learn-progress > p { margin-inline: 0; }
 .learn-exercises a { align-content: start; }
+
+/* Keep the black glass readable when the moving light crosses a price or a form. */
+@media screen {
+  .workspace main :is(.panel, .terminal, .metrics) {
+    background-image: linear-gradient(155deg, #ffffff13, #ffffff03 37%, #ffffff08),
+                      linear-gradient(#03050961, #03050987);
+  }
+  .workspace main :is(.terminal, .panel) h2 {letter-spacing:-.025em}
+  .workspace main :is(output, td.number, .stat-value) { font-variant-numeric: tabular-nums; }
+  .workspace main :is(input,select,textarea):focus-visible {
+    outline:2px solid var(--accent); outline-offset:3px;
+  }
+  .workspace .market-views {
+    width:fit-content; max-width:calc(100% - 2rem); margin:1rem 1rem .35rem;
+    padding:.22rem; gap:.12rem; border-radius:2rem; border:1px solid #ffffff24;
+    background:#0006; box-shadow:inset 0 2px 5px #0008;
+  }
+  .workspace .market-views a {
+    display:grid; place-items:center; min-height:2.55rem; border-radius:2rem; color:var(--muted);
+    font-weight:600; text-decoration:none; border:1px solid transparent;
+  }
+  .workspace .market-views a[aria-current], .workspace .market-views a:hover {
+    background:linear-gradient(160deg,#ffffff29,#ffffff09); color:var(--ink);
+    border-color:#ffffff26; box-shadow:inset 0 1px 0 #ffffff38,0 3px 8px #0005;
+  }
+  .workspace .market-chart {
+    background:linear-gradient(180deg,#0005,#0009); border-block:1px solid #ffffff12;
+    touch-action:pan-y;
+  }
+  .workspace .chart-toolbar {align-items:center;gap:.55rem;padding-block:.85rem}
+  .workspace .chart-toolbar :is(button,select) {min-height:2.6rem;font-size:.85rem}
+  .workspace .chart-toolbar button {display:inline-flex;align-items:center;gap:.45rem}
+  .workspace .chart-toolbar button[aria-pressed=true] {background:#cfe4ff;color:#0e1c2b}
+  .workspace .chart-toolbar:has([aria-pressed=true]) + canvas {cursor:crosshair}
+  .workspace .table-wrap tbody tr:focus-within {background:#bcd7ff15}
+  .workspace .learn-exercises a:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+}
+@media (prefers-reduced-transparency:reduce) {
+  .workspace main :is(.terminal,.metrics,.panel) {background:#0a0d12}
+}
+@media(max-width:600px) {
+  .workspace .chart-toolbar {padding-inline:.45rem}
+  .workspace .chart-toolbar :is(button,select) {min-height:44px}
+  .workspace .chart-toolbar label {flex:1 1 100%;justify-content:space-between}
+  .workspace .chart-toolbar select {width:64%}
+  .workspace .chart-toolbar button {padding-inline:.65rem}
+}
+
+/* Keep prices sharp throughout entry. The glass behind them still refracts. */
+@media (prefers-reduced-motion:no-preference) {
+  :root:not([data-motion=paused]) .workspace main > * {
+    animation:workspace-in 280ms var(--ease) both;
+  }
+  :root:not([data-motion=paused]) .workspace main .rv {
+    filter:none; opacity:1; transform:none;
+    transition:box-shadow 220ms var(--ease);
+  }
+  .workspace main .w {animation-duration:350ms;animation-delay:0ms}
+  @keyframes workspace-in {from {transform:translateY(5px);opacity:.82}}
+}
+@media print {
+  .workspace .aurora,.workspace .coach-step,.workspace .coach-hint {display:none!important}
+  .workspace main .rv {opacity:1!important;transform:none!important;filter:none!important}
+}

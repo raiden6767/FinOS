@@ -10,8 +10,8 @@
     <div class="table-wrap" role="region" tabindex="0" aria-label="Synthetic bid and ask levels">
       <table><thead><tr><th scope="col" class="number">Bid units</th><th scope="col" class="number">Bid</th><th scope="col" class="number">Ask</th><th scope="col" class="number">Ask units</th></tr></thead>
         <tbody>{% for bid in bids %}{% set ask = asks[loop.index0] %}
-          <tr><td class="number">{{ bid.units | quantity }}</td><td class="number">{{ bid.price | money }}</td>
-            <td class="number">{{ ask.price | money }}</td><td class="number">{{ ask.units | quantity }}</td></tr>
+          <tr><td class="number" data-depth="{{ bid.units }}">{{ bid.units | quantity }}</td><td class="number">{{ bid.price | money }}</td>
+            <td class="number">{{ ask.price | money }}</td><td class="number" data-depth="{{ ask.units }}">{{ ask.units | quantity }}</td></tr>
         {% endfor %}</tbody>
       </table>
     </div>

@@ -1,0 +1,128 @@
+{% extends 'base.html' %}
+{% set pages = {'campaign':'Trading campaign','daily':'Daily challenge','candles':'Candle academy','mind':'Trading psychology','india':'Indian markets','history':'Event replay','builder':'Strategy builder','mentor':'My mentor'} %}
+{% block title %}{{ pages[page] }} · FinOS{% endblock %}
+{% block content %}
+{% if page=="india" %}<a href="/learn/workshop/india">NSE options, costs and trading hours</a>{% endif %}
+<link rel="stylesheet" href="/static/academy.css">
+<script defer src="/static/academy.js"></script>
+{% macro token() %}{{ csrf() }}<input type="hidden" name="revision" value="{{ revision }}">{% endmacro %}
+{% macro amount(v) %}{{ currency }}{{ "{:,.2f}".format(v/100) }}{% endmacro %}
+{% from "_comparison.html" import comparison %}
+{% macro candles(seq) %}
+<svg class="pattern" viewBox="0 0 270 150" role="img" aria-label="Three candles. Open, high, low, close values {{ seq }}">
+{% for o,h,l,c in seq %}
+<g class="{{ 'rise' if c>=o else 'fall' }}" transform="translate({{ 42+loop.index0*93 }} 0)">
+<path d="M0 {{ (122-h)*4 }} V{{ (122-l)*4 }}" stroke="currentColor" stroke-width="2"/>
+<rect x="-16" y="{{ (122-[o,c]|max)*4 }}" width="32" height="{{ [2, (o-c)|abs*4]|max }}" rx="1" fill="currentColor"/>
+</g>{% endfor %}</svg>
+{% endmacro %}
+<div class="section-heading"><div><a href="/learn/">Learn</a><h1>{{ pages[page] }}</h1></div>
+<a class="button secondary" href="/learn/academy/daily">{{ streak }} day streak</a></div>
+<nav class="chips academy-links" aria-label="Campaign tools">
+{% for k,v in pages.items() %}<a class="tag" href="/learn/academy/{{ k }}" {% if k==page %}aria-current="page"{% endif %}>{{ v }}</a>{% endfor %}
+</nav>
+<div class="academy">
+{% if page=='campaign' %}
+<section class="terminal">
+<h2>{{ ['Starting out','Foundation','Practitioner','Analyst','Strategist','Professional'][level] }} · {{ level }} / 5</h2>
+<p>Work through the missions in order or practice any skill. Your progress stays with this account.</p>
+{% for name,goal,key,target,n in missions %}
+<a class="mission" href="/learn/academy/{{ key }}"><strong>{{ name }}</strong><span>{{ goal }}</span>
+<progress aria-label="{{ name }}" value="{{ [target,n]|min }}" max="{{ target }}"></progress><span>{{ 'Complete' if n>=target else (n|string ~ ' / ' ~ target) }}</span></a>
+{% endfor %}
+</section>
+<section class="terminal"><h2>Today's practice</h2><p>{{ state.get('days',0) }} daily challenges completed. A new question appears at midnight UTC.</p>
+<a class="button" href="/learn/academy/daily">{{ 'Review today' if state.last==day else 'Start challenge' }}</a>
+<a class="button secondary" href="/learn/academy/mentor">Study {{ focus[1] }}</a></section>
+{% elif page in ['daily','mind','candles'] %}
+{% if feedback %}<section class="terminal">
+<h2>{{ 'Correct' if feedback[4] else 'Review' }} · {{ feedback[0] }}</h2>
+{% if page=='candles' %}{{ candles(patterns[feedback[5]][2]) }}{% endif %}
+<p>Your answer · {{ feedback[1] }}</p><p><strong>{{ feedback[2] }}</strong> · {{ feedback[3] }}</p></section>{% endif %}
+<section class="terminal">
+{% if page=='daily' and state.last==day %}<h2>Completed · {{ day }}</h2><p>Come back after midnight UTC. Your streak counts unique consecutive days.</p>
+{% else %}
+<h2>{{ title }}</h2>
+{% if page=='candles' %}{{ candles(pattern) }}
+<p>Mint closes at or above the open. Pink closes lower. Wicks show extremes.</p>
+<details><summary>Read exact prices</summary>{% for o,h,l,c in pattern %}<p>Open {{ o }} · High {{ h }} · Low {{ l }} · Close {{ c }}</p>{% endfor %}</details>
+{% elif page=='mind' %}<p>Each scenario starts with a new ₹10,000 portfolio. Choose before seeing tomorrow’s price.</p>
+{% else %}<p>{{ day }} · UTC. Retry until correct to extend your streak.</p>{% endif %}
+<p><strong>{{ prompt }}</strong></p>
+<form method="post">{{ token() }}<input type="hidden" name="day" value="{{ day }}">
+{% for choice in choices %}<button class="secondary" name="choice" value="{{ choice }}">{{ choice }}</button>{% endfor %}</form>
+{% endif %}
+</section>
+{% if page=='candles' %}<section class="terminal"><h2>Pattern library</h2>
+{% for name,context,seq,why in patterns %}<details><summary>{{ name }}</summary>{{ candles(seq) }}<p>{{ context }} · {{ why }}</p></details>{% endfor %}</section>{% endif %}
+{% elif page=='mentor' %}
+<section class="terminal"><h2>{{ focus[1] }}</h2>
+<p>Missed practice questions and unfinished lesson quizzes set your focus. Risk management is the starting topic.</p>
+<p>{{ focus[6] }}</p><a class="button" href="/learn/{{ focus[0] }}">Open lesson</a>
+{% if example %}<details><summary>{{ example[1] }}</summary><p>{{ example[2] }} · {{ example[4] }}</p></details>
+{% else %}<details><summary>{{ focus[8][0][0] }}</summary><p>{{ focus[8][0][3] }}</p></details>{% endif %}
+{% if available %}<form method="post">{{ token() }}<p>Send this topic and its correct and missed counts to your configured tutor.</p><button>Get a tailored exercise</button></form>
+{% else %}<p>Offline review is active. <a href="/settings">Connect a local model or hosted tutor</a> for a custom exercise.</p>{% endif %}
+{% if answer %}<p class="mentor-answer">{{ answer }}</p>{% endif %}</section>
+<section class="terminal"><h2>Practice memory</h2>
+{% for slug,counts in state.get('scores',{}).items() %}<p><a href="/learn/{{ slug }}">{{ slug|replace('-',' ')|title }}</a> · {{ counts[0] }} correct · {{ counts[1] }} missed</p>
+{% else %}<p>Try a daily challenge, candle or psychology exercise to start your record.</p>{% endfor %}</section>
+{% else %}
+{% if page!='india' %}
+<div class="chips">{% for y,info in events.items() %}<a class="tag" href="?event={{ y }}" {% if event==y %}aria-current="page"{% endif %}>{{ y }} · {{ info[0] }}</a>{% endfor %}</div>
+<p>AAPL · Historical USD prices as quoted at the time, rounded to cents. <a href="https://github.com/plotly/datasets/blob/master/finance-charts-apple.csv">Plotly dataset</a></p>
+{% endif %}
+{% if page=='builder' %}
+<section class="terminal"><h2>Build a rule</h2>
+<form method="post" id="rules">{{ token() }}
+{% for side in ['entry','exit'] %}
+<fieldset class="rule"><legend>{{ 'Buy when' if side=='entry' else 'Sell when' }}</legend>
+{% for field,choices in [('indicator',indicators),('operator',operators)] %}
+{% set name=side ~ '_' ~ field %}
+<label>{{ field|title }}<select name="{{ name }}">{% for k,v in choices.items() %}<option value="{{ k }}" {% if values[name]==k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+{% endfor %}
+<label>Threshold<input name="{{ side }}_threshold" type="number" required value="{{ values[side ~ '_threshold'] }}"></label>
+</fieldset>{% endfor %}
+<div class="rule"><label>Cash allocation (%)<input name="allocation" type="number" min="1" max="100" value="{{ values.allocation }}" required></label>
+<label>Closing stop (%) · 0 disables<input name="stop" type="number" min="0" max="99" value="{{ values.stop }}" required></label></div>
+<output id="summary"></output><button>Save and backtest</button></form>
+<p>Signals use closing data. Exits take priority. Trades use the next open with modeled fees, spread and slippage. Each period starts with $100,000.</p></section>
+<section class="terminal"><h2>{{ 'Saved' if state.rules else 'Example' }} rule · {{ report.count }} sessions</h2>
+<p>First 70% for training and final 30% for evaluation. Repeated tuning on the same holdout weakens the test.</p>
+{% for name,run in [('Training',report.training),('Holdout',report.holdout)] %}
+<h3>{{ name }} · {{ run.equity[0].date }} to {{ run.equity[-1].date }}</h3>
+{{ comparison(run.chart,name ~ ' cumulative returns by trading session') }}
+<p>Maximum drawdown {{ '%.2f%%'|format(run.drawdown*100) }} · Strategy {{ '%.2f'|format((run.total_return-run.benchmark)|abs*100) }} percentage points {{ 'above' if run.total_return>=run.benchmark else 'below' }} the benchmark.</p>
+<details><summary>{{ run.trades|length }} fills · {{ run.costs|money }} costs</summary>
+{% for t in run.trades %}<p>{{ t.date }} · {{ t.side }} {{ t.quantity }} at {{ t.price|money }} · fee {{ t.fee|money }}</p>{% else %}<p>No executions. Try a different threshold.</p>{% endfor %}</details>
+{% endfor %}</section>
+{% else %}
+<section class="terminal"><h2>{{ label }} · {{ amount(equity) }}</h2>
+<p>Available {{ amount(book.cash) }} · Return {{ '%+.2f%%'|format((equity/10000000-1)*100) }}</p>
+{% if page=='india' %}
+<p>Simulated NSE and BSE quotes in a separate ₹100,000 wallet. Index levels are synthetic benchmarks.</p>
+{% if chart %}{{ comparison(chart,'Simulated index returns since the first session') }}{% endif %}
+{% for name,index in indices.items() %}<p><strong>{{ name }}</strong> · {{ index[0] }} points · {{ '%+.2f%%'|format(index[1]*100) }}</p>{% endfor %}
+{% else %}
+<p>Buy and hold since the starting close · {{ '%+.2f%%'|format(benchmark*100) }}</p>
+{% if revealed %}<p>{{ 'On August 24 a global sell-off coincided with a sharp gap down in Apple. Compare the open with the prior close.' if event=='2015' else 'On June 24 markets reacted to the UK vote to leave the EU. Compare your exposure with holding through the gap.' }}</p>{% endif %}
+{% set chart_label='AAPL history through ' ~ label %}{% include 'chart_panel.html' %}
+{% endif %}
+<div class="table-wrap"><table><thead><tr><th>Stock</th><th>Price</th><th>Shares</th><th>Value</th></tr></thead><tbody>
+{% for symbol,price in prices.items() %}<tr><th>{{ symbol }}</th><td>{{ amount(price) }}</td><td>{{ book.positions.get(symbol,0) }}</td><td>{{ amount(book.positions.get(symbol,0)*price) }}</td></tr>{% endfor %}
+</tbody></table></div>
+{% if not end %}
+<p>{{ 'Orders fill at the displayed price before advancing.' if page=='india' else 'Orders fill at the next unseen open and advance to that close.' }} Whole shares only. No fees, dividends or taxes.</p>
+<form method="post">{{ token() }}
+<div class="rule"><label>Stock<select name="symbol">{% for symbol in prices %}<option>{{ symbol }}</option>{% endfor %}</select></label>
+<label>Shares<input type="number" name="qty" min="1" max="999999" value="1" required></label></div>
+<button name="action" value="buy">Buy</button> <button class="secondary" name="action" value="sell">Sell</button>
+<button class="secondary" name="action" value="wait" formnovalidate>Advance only</button></form>
+{% else %}<p>Replay complete. Final change {{ amount(equity-10000000) }}.</p>{% endif %}
+<details><summary>Restart this wallet</summary><form method="post">{{ token() }}<button name="action" value="reset">Erase this run and start again</button></form></details>
+</section>
+<section class="terminal"><h2>Trade log</h2>{% for stamp,symbol,n,price in book.fills|reverse %}<p>{{ stamp }} · {{ 'Buy' if n>0 else 'Sell' }} {{ n|abs }} {{ symbol }} at {{ amount(price) }}</p>{% else %}Your fills will appear here.{% endfor %}</section>
+{% endif %}
+{% endif %}
+</div>
+{% endblock %}

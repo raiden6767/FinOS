@@ -1,0 +1,68 @@
+{% extends 'base.html' %}
+{% block title %}Personal practice · FinOS{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="/static/studio.css"><script defer src="/static/studio.js"></script>
+<div class="section-heading"><div><h1>Personal practice</h1>
+<p>{{ passed }} of {{ count }} lessons passed · <a href="/learn/progress">My progress</a></p></div></div>
+{% if session.demo %}<details class="terminal spotlight practice-set"><summary>Five-minute tour · separate demo account</summary>
+<p>1 min · Inspect the AAPL sale in <a href="#log">Trade review</a>. 2 min · Guess the next candle. 3 min · Adjust the crash exposure.
+4 min · Answer the exam. 5 min · Open your progress and save a PDF. Try the <a href="/learn/workshop/career">blind portfolios</a> and <a href="/learn/workshop/system">architecture walkthrough</a>. Signing out ends access to this demo.</p></details>{% endif %}
+<div class="practice-pair" data-drag="studio">
+<section class="terminal spotlight practice-set" data-id="focus" draggable="true">
+<small>Next lesson</small><h2>{{ focus[1] }}</h2>
+<p>{{ focus[6] }}</p><a class="button" href="/learn/{{ focus[0] }}">Study · {{ focus[3] }} min</a>
+<div class="course-meter"><label for="completed">{{ passed }} / {{ count }} passed</label><progress id="completed" value="{{ passed }}" max="{{ count }}"></progress></div>
+<p><a href="/learn/">All lessons</a> · <a href="/learn/review">Spaced review</a></p>
+</section>
+<section class="terminal spotlight practice-set" data-id="shock" draggable="true">
+<small>Stress test</small><h2>When markets fall</h2>
+<label>Historical shock<select id="shock"><option value="22.6">Dow · Black Monday 1987 · −22.6%</option><option value="12">S&amp;P 500 · 16 Mar 2020 · −12%</option><option value="9">S&amp;P 500 · 15 Oct 2008 · −9%</option></select></label>
+<label>Index allocation <strong id="allocation"></strong><input id="exposure" type="range" min="0" max="100" value="70"></label>
+<div class="shock-total"><span>After the drop</span><strong aria-hidden="true" id="net"></strong></div>
+<progress id="balance" max="10000" aria-label="Remaining dollars"></progress><output id="impact" aria-live="polite"></output>
+<p>Rounded one-day moves on $10,000. Uninvested cash stays flat. <a href="/learn/market-events">Try news events</a></p>
+</section>
+</div>
+<section class="terminal spotlight practice-set" id="forecast">
+<small>Chart reading</small><h2>{{ symbol }} · Guess the next candle</h2>
+{% set next_bar = bars[-1] %}{% set bars = bars[:-1] %}{% set chart_label = symbol ~ ' practice candles' %}
+{% include 'chart_panel.html' %}
+<p>Will the next synthetic close be above or below its open? A pattern alone cannot guarantee the next move.</p>
+<div id="guess" data-open="{{ next_bar.open }}" data-close="{{ next_bar.close }}">
+<button>Up</button> <button>Down</button> <button>Flat</button> <output aria-live="polite"></output></div>
+<p><a href="/learn/studio#forecast">Another chart</a> · <a href="/labs/calculators">Size a position</a> · <a href="/labs/">Backtest a rule</a></p>
+</section>
+<div class="practice-pair">
+<section class="terminal spotlight practice-set"><small>Flashcards</small><h2>Recall before revealing</h2>
+{% for card in cards %}<details><summary>{{ card[0] }} · {{ card[1] }}</summary>
+<p><strong>{{ card[2] }}</strong> · {{ card[4] }} <a href="/learn/{{ card[5] }}">Study</a></p></details>{% endfor %}
+</section>
+<section class="terminal spotlight practice-set" id="exam"><small>Skill check</small><h2>Practical exam</h2>
+{% if results %}
+<h3>{{ results|selectattr('1')|list|length }} / 5 correct</h3>
+{% for card, ok in results %}<p><strong>{{ 'Correct' if ok else 'Review' }} · {{ card[0] }}</strong> {{ card[4] }} <a href="/learn/{{ card[5] }}">{{ card[2] }}</a></p>{% endfor %}
+<a class="button" href="/learn/studio#exam">New exam</a>
+{% else %}
+<p>Score four out of five to demonstrate this skill.</p>
+<form action="#exam" method="post" class="stack">{{ csrf() }}<input type="hidden" name="attempt" value="{{ session.exam[0] }}">
+{% for prompt, choices in questions %}<label>{{ prompt }}<select required name="{{ loop.index0 }}"><option value="">Choose…</option>{% for choice in choices %}<option>{{ choice }}</option>{% endfor %}</select></label>{% endfor %}
+<div><button>Grade my answers</button></div></form>
+{% endif %}</section>
+</div>
+<section class="terminal spotlight practice-set" id="log"><small>Automatic spot journal</small>
+<h2>Trade review</h2>
+{% for slug, message in warnings %}<p>{{ message }} <a href="/learn/{{ slug }}">Review lesson</a></p>{% endfor %}
+{% for h in holdings %}<p><strong>{{ h.symbol }}</strong> · {{ h.value|money }} at session prices less {{ h.cost|money }} remaining cost = {{ h.pnl|money }} unrealized.</p>{% endfor %}
+{% for t in trades %}<details><summary>{{ t.executed_at }} · {{ t.side|upper }} {{ t.symbol }} · {{ t.total|money }}{% if t.pnl != none %} · Realized {{ t.pnl|money }}{% endif %}</summary>
+<p>{% if t.pnl != none %}Gross proceeds less {{ t.fee|money }} selling fee and {{ t.basis|money }} cost of the oldest shares, including purchase fees, gives {{ t.pnl|money }}.{% else %}Purchase plus {{ t.fee|money }} fee sets a cost of {{ (t.total+t.fee)|money }}. Profit is realized on sale.{% endif %}
+<a href="{{ url_for('fill_receipt',fill_id=t.id) }}">Inspect fill</a> · <a href="/journal/new?fill={{ t.id }}">Add reflection</a></p></details>
+{% else %}<p><a href="/markets">Place your first paper trade</a> to start your journal.</p>{% endfor %}
+</section>
+<section class="terminal spotlight practice-set" id="practice-coach"><h2>Personal tutor</h2>
+<a href="/learn/tutor">Ask a question</a> · <a href="/settings">Model settings</a>
+{% if available %}<p>Reviews send spot holdings and up to ten recent fills to your configured provider. Quiz generation sends only your focus topic.</p>
+<form action="#practice-coach" method="post">{{ csrf() }}<button name="coach" value="portfolio">Review portfolio</button>
+<button name="coach" value="strategy">Check my strategy</button> <button name="coach" value="quiz">Generate quiz</button></form>{% endif %}
+{% if answer %}<p class="coach-answer">{{ answer }}</p>{% endif %}
+</section>
+{% endblock %}

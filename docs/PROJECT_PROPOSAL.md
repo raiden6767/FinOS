@@ -31,7 +31,7 @@ The project addresses this question: **Can a local paper-trading application hel
 
 ## Proposed scope
 
-The classroom workflow begins with three learning tracks covering investment foundations, trading and execution, and derivatives and research. It includes 15 lessons with quizzes, glossary flashcards, practice scenarios and a portfolio challenge. The simulated market supports 107 instruments and four market sessions. A reviewer can place a trade, inspect the recorded fee and settlement state, and compare the cash and holdings before and after execution.
+The classroom workflow begins with three learning tracks covering investment foundations, trading and execution, and derivatives and research. It includes 22 lessons with quizzes, glossary flashcards, practice scenarios and a portfolio challenge. The simulated market supports 107 instruments and four market sessions. A reviewer can place a trade, inspect the recorded fee and settlement state, and compare the cash and holdings before and after execution.
 
 Historical replay, backtesting and financial calculators provide optional extensions for demonstrating analytical concepts. An optional tutor can respond to lesson questions and explain simulated results using a configured hosted or local model. The core demonstration uses the built-in explanations and has no API-key requirement.
 

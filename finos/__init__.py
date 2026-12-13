@@ -87,6 +87,8 @@ def create_app(config=None):
     app.teardown_appcontext(close_db)
     with app.app_context():
         migrate(db())
+        if db().execute("PRAGMA quick_check").fetchone()[0] != "ok":
+            raise RuntimeError("FinOS database integrity check failed. Restore a verified backup.")
     register_cli(app)
     register_history_cli(app)
     register_dividend_cli(app)
@@ -229,6 +231,33 @@ def create_app(config=None):
         featured = ASSETS["AAPL"]
         return render_template("home.html", assets=ASSETS.values(), featured=featured,
                                bars=daily_bars(featured, 0), session_count=len(MARKET_STAGES), lesson_count=len(LESSONS))
+
+    @app.post("/demo")
+    def demo():
+        if g.user:
+            return redirect(url_for("learn.studio"))
+        connection = db()
+        with connection:
+            uid = connection.execute(
+                "INSERT INTO users(username,password_hash,cash) VALUES(?,?,?)",
+                ("Demo_" + secrets.token_hex(6), generate_password_hash(secrets.token_hex(32)), STARTING_CASH),
+            ).lastrowid
+            post_cash(connection, uid, STARTING_CASH)
+            mark_equity(connection, uid, "opening")
+            for symbol, side, units in [("AAPL", "buy", 8000), ("VOO", "buy", 3000), ("AAPL", "sell", 4000)]:
+                if side == "sell":
+                    connection.execute("UPDATE users SET stage=1 WHERE id=?", (uid,))
+                    release_due(connection, uid, 1)
+                    mark_equity(connection, uid, "advance")
+                account = spot_wallet(connection, uid)
+                asset = ASSETS[symbol]
+                execute_fill(connection, account, uid, secrets.token_hex(16), asset, side, units,
+                             asset.price(account["stage"]), app.config["SPOT_FEE_BPS"],
+                             app.config["SPOT_SCHEDULED_SETTLEMENT"], immediate_order_type="market")
+                mark_equity(connection, uid, "fill")
+        session.clear()
+        session.update(user_id=uid, demo=True)
+        return redirect(url_for("learn.studio"), 303)
 
     @app.route("/register", methods=["GET", "POST"])
     def register():
@@ -784,6 +813,7 @@ def create_app(config=None):
             mark_equity(connection, new_id, "opening")
             connection.execute("UPDATE lesson_progress SET user_id = ? WHERE user_id = ?", (new_id, old["id"]))
             connection.execute("UPDATE skill_progress SET user_id = ? WHERE user_id = ?", (new_id, old["id"]))
+            connection.execute("UPDATE academy_state SET user_id = ? WHERE user_id = ?", (new_id, old["id"]))
             connection.execute("UPDATE review_cards SET user_id = ? WHERE user_id = ?", (new_id, old["id"]))
             connection.execute("UPDATE classroom_submissions SET user_id = ? WHERE user_id = ?", (new_id, old["id"]))
         session.clear()

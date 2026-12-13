@@ -39,7 +39,10 @@ document.addEventListener("DOMContentLoaded", () => {
   let symbols = [];
   const last = {};
 
+  let pending = false;
   async function poll() {
+    if (pending) return;
+    pending = true;
     try {
       const response = await fetch("/api/quotes", { headers: { Accept: "application/json" } });
       if (!response.ok) return;
@@ -68,18 +71,22 @@ document.addEventListener("DOMContentLoaded", () => {
         svg.querySelector("polyline").setAttribute("points", points.map((v, i) =>
           `${(i * 200 / 59).toFixed(1)},${(38 - (v - lo) * 34 / span).toFixed(1)}`).join(" "));
       });
-    } catch (_) { /* offline: keep static prices */ }
+    } catch (_) { /* offline: keep static prices */ } finally { pending = false; }
   }
   if (document.body.dataset.auth) {
     poll();
-    setInterval(() => { if (!document.hidden) poll(); }, 2500);
+    setInterval(() => { if (!document.hidden) poll(); }, document.body.classList.contains("learning") ? 15000 : 2500);
   }
 
   // Command palette
   if (!document.body.dataset.auth) return;
   const pages = [["Overview", "/overview"], ["Markets", "/markets"], ["Portfolio", "/portfolio"], ["IPO calendar", "/ipo"],
     ["Alerts", "/alerts"], ["Options", "/options"], ["Short selling", "/shorts"], ["Analytics", "/analytics"], ["Leaderboard", "/leaderboard"], ["Funding", "/funding"],
-    ["Replay", "/replay"], ["Labs", "/labs"], ["Learn", "/learn/"]];
+    ["Replay", "/replay"], ["Labs", "/labs"], ["Learn", "/learn/"], ["Study plan", "/learn/workshop/plan"],
+    ["Technical analysis", "/learn/workshop/chart"], ["Indian options and costs", "/learn/workshop/india"],
+    ["Blind portfolios", "/learn/workshop/career"], ["Performance calendar", "/learn/workshop/review"],
+    ["Trading campaign", "/learn/academy/campaign"], ["Strategy builder", "/learn/academy/builder"],
+    ["Database health", "/learn/workshop/system"], ["Settings", "/settings"]];
   const box = document.createElement("dialog");
   box.className = "palette-card";
   box.setAttribute("aria-label", "Command palette");

@@ -1,8 +1,10 @@
 {% extends 'base.html' %}
 {% block title %}Markets · FinOS{% endblock %}
 {% block content %}
+<a href="/learn/workshop/quotes">Optional public quotes</a>
 <div class="section-heading market-heading">
   <div><h1>Markets</h1><p>{{ stage }} session · simulated prices</p></div>
+  <a class="button secondary" href="/learn/academy/india">India · INR</a>
   <a class="button secondary" href="{{ url_for('catalog') }}">Imported catalog</a>
 </div>
 {% if first_run %}<section class="terminal spotlight" aria-label="Getting started"><h2>Getting started</h2>

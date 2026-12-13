@@ -1,8 +1,10 @@
 {% extends 'base.html' %}
 {% block title %}Learn · FinOS{% endblock %}
 {% block content %}
+<p><a href="/learn/workshop/plan">Personal study plan and workshops</a></p>
 <div class="section-heading learn-heading">
   <div><h1>Learn</h1><p>Build investing and trading skills one decision at a time.</p></div>
+  <a class="button" href="/learn/academy/campaign">Trading campaign</a>
   <a class="button secondary" href="{{ url_for('learn.skill_progress') }}">Learning progress</a>
 </div>
 
@@ -40,6 +42,7 @@
       ('learn.classroom.market_events', 'Market event simulator', 'See how a fictional event affects different holdings.'),
       ('learn.classroom.decision_replay', 'Decision replay', 'Compare holding and selling on the same price path.'),
       ('learn.classroom.assignment', 'Classroom assignment', 'Save and export your decision and reflection.'),
+      ('learn.studio', 'Personal practice', 'Read candles, test a market shock and review your trades.'),
       ('learn.practice_index', 'Practice scenarios', 'Work through short trading decisions and get feedback.')
     ] %}
     <li><a href="{{ url_for(endpoint) }}"><strong>{{ title }}</strong><span>{{ description }}</span></a></li>

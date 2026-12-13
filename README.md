@@ -2,15 +2,17 @@
 
 [Project guide](docs/PROJECT_GUIDE.md) · [University project proposal](docs/PROJECT_PROPOSAL.md)
 
+[Workshop guide and audit](docs/WORKSHOPS.md) · [Project report](docs/submission/FinOS_Project_Report.pdf)
+
 Classroom submission files are available as [proposal PDF](docs/submission/FinOS_Project_Proposal.pdf), [editable Word proposal](docs/submission/FinOS_Project_Proposal.docx), and [PowerPoint presentation](docs/submission/FinOS_Presentation.pptx).
 
 FinOS is a paper-trading terminal. Each account opens with **$10,000 in virtual USD**. Trade 107 synthetic instruments across stocks, ETFs, mutual funds, bonds, forex, crypto and commodity futures, plus fictional IPOs.
 
-Beyond market, limit and stop orders, the terminal has bracket/OCO/trailing orders with time-in-force, short selling with margin and auto-cover, long options (Black-Scholes, cash-settled), price alerts, a chart wall, market overview, analytics (equity curve, drawdown, Sharpe), a leaderboard, and virtual funding. Prices follow a four-session synthetic scenario. Eligible market orders can use simulated live ticks and slippage. Other pricing rules depend on the order and instrument.
+Beyond market, limit and stop orders, the terminal has bracket/OCO/trailing orders with time-in-force, short selling with margin and auto-cover, long options (Black-Scholes, cash-settled), price alerts, a chart wall, market overview, analytics (equity curve, drawdown, Sharpe), a private account snapshot, and virtual funding. Prices follow a four-session synthetic scenario. Eligible market orders can use simulated live ticks and slippage. Other pricing rules depend on the order and instrument.
 
 ## Run locally
 
-**Windows:** Install Python 3.10 or newer and double-click `run.cmd`. It creates a local virtual environment and installs Flask on first use. Open http://127.0.0.1:5000 and keep the command window open. From PowerShell, run `.\run.cmd --check` to run the test suite instead of starting the server.
+**Windows:** Install Python 3.10 or newer and double-click `run.cmd`. It saves an incompatible environment under a backup name, prepares the dependencies and opens your browser. Keep the window open. If port 5000 is busy, use the alternate address printed by the launcher. From PowerShell, run `.\run.cmd --check` to run the test suite instead of starting the server.
 
 If the Windows launcher reports an error, leave the window open and read the lines above the pause prompt. If you are using an earlier copy that closes immediately, open PowerShell in the extracted FinOS folder and run `.\run.cmd` there to keep its output visible.
 
@@ -91,7 +93,7 @@ For USD cash dividends, run `python -m flask --app finos import-dividends --help
 ## Live fills, start over, CI, Docker
 
 - **Live fills:** market orders for non-fund instruments fill at the live tick (the same small deterministic wobble `/api/quotes` shows) instead of the flat session price. Set `FINOS_LIVE_FILLS=0` to fill at the session price. Tests use the session price unless a test turns it on.
-- **Start over:** Portfolio > Start over archives the account (history stays in the database, hidden from the leaderboard) and opens a fresh $10,000 account with the same login. Lesson and practice progress are kept.
+- **Start over:** Portfolio > Start over archives the account (history stays in the database) and opens a fresh $10,000 account with the same login. Lesson and practice progress are kept.
 - **Slippage:** with live fills on, a market order moves the price against you by 1 basis point per $2,000 of order value (capped at 1%).
 - **Accounts:** registration shows a one-time recovery code. Forgot password uses it; Settings changes the password, makes a new code, downloads your data as JSON and deletes the account (archives it).
 - **Goals, glossary, certificate:** `/goals/` shows 13 badges computed from your activity; `/learn/glossary` lists every term; `/learn/certificate` unlocks after all lessons are passed.
@@ -100,6 +102,8 @@ For USD cash dividends, run `python -m flask --app finos import-dividends --help
 - **Docker:** `docker build -t finos .` then `docker run -p 8000:8000 -v finos-data:/data finos`. It runs one gunicorn worker because the database is SQLite.
 
 ## Learn
+
+Choose **Learn → Hands-on exercises → Personal practice** for the private spot journal, flashcards, chart exercise, stress test and five-question exam. For a populated example, choose **Explore a fresh demo account** on the sign-in page. Demo records remain in the local database after sign-out. See the [demo, diagrams and viva notes](docs/PERSONAL_PRACTICE.md).
 
 **Learn** organizes 22 lessons into Investment foundations, Trading and execution, and Derivatives and research. Each lesson ends with a quiz. FinOS saves your best score and marks 70% or higher as passing.
 
@@ -378,3 +382,7 @@ new event IDs beyond earlier workspace cutoffs.
 FinOS renders its pages with Flask and Jinja. The workspace uses CSS transitions and native browser controls. Its pricing charts and indicative quotes use JavaScript, and financial amounts appear at their calculated values from the first render. Users can pause visual motion in the workspace. The interface also follows the system’s reduced-motion preference.
 
 The repository retains the earlier React island source under `frontend/src`. To rebuild that bundle independently, run `cd frontend && npm ci && npm run build`.
+
+## Trading campaign
+
+Open **Learn → Trading campaign**. Complete five missions, revisit mistakes with My mentor and answer a new daily question at midnight UTC. See [the campaign guide](docs/CAMPAIGN.md) for data sources, exercise rules and simulation limits. The free local exercises work without configuring an AI provider.

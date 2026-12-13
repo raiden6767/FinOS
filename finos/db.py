@@ -57,6 +57,7 @@ MIGRATIONS = (
     (45, ROOT / "migrations" / "045_market_day.sql"),
     (46, ROOT / "migrations" / "046_tutor_key.sql"),
     (47, ROOT / "migrations" / "047_tutor_coach.sql"),
+    (48, ROOT / "migrations" / "048_academy.sql"),
 )
 
 

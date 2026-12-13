@@ -1,0 +1,41 @@
+.practice-pair {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr));gap:1rem}
+.practice-set {padding:1.25rem;min-width:0;margin-bottom:1rem}
+.practice-set details {padding:.8rem 0;border-top:1px solid var(--line)}
+.practice-set summary {cursor:pointer;line-height:1.55}
+.practice-set :is(select,progress,input) {width:100%;margin:.45rem 0;accent-color:var(--accent)}
+.practice-set output {display:block;margin-top:.6rem}
+.practice-set label {display:block;line-height:1.5}
+.coach-answer {white-space:pre-wrap;overflow-wrap:anywhere}
+@media(prefers-reduced-motion:no-preference){
+  :root:not([data-motion=paused]) #balance::-webkit-progress-value {transition:width .4s}
+}
+@media print {
+  body.workspace {display:block!important;background:white!important}
+  .workspace :is(.header,.tape,.practice,nav,button,.button,.help-open,.tour,dialog) {display:none!important}
+  body.workspace main {width:100%!important;margin:0!important;padding:0!important;animation:none!important}
+  body.workspace main * {color:black!important;background:white!important;box-shadow:none!important;overflow:visible!important}
+  tr,.certificate {break-inside:avoid}
+}
+.workspace .practice-set > h2 {margin:.35rem 0 1rem;padding:0;font-size:clamp(1.35rem,2.1vw,1.9rem);line-height:1.18}
+.workspace .practice-set > p {margin:.9rem 0;max-width:66ch;line-height:1.55}
+.practice-set small {font-size:.85rem;color:var(--accent);font-weight:600}
+.practice-set summary {padding:.2rem 0;font-weight:550}
+.practice-set :is(summary:hover,details[open] summary) {color:var(--accent)}
+.practice-set .shock-total,.course-meter {display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.shock-total strong {font-size:1.75rem;font-variant-numeric:tabular-nums;letter-spacing:-.035em}
+.practice-set progress {display:block;height:.55rem;border:0;border-radius:2rem;overflow:hidden}
+.practice-set progress::-webkit-progress-bar {background:#ffffff18}
+.practice-set progress::-webkit-progress-value {background:linear-gradient(#eaf7ff,#8dc3fc);border-radius:2rem}
+.practice-set #balance::-webkit-progress-bar {background:#ff86a74d}
+.practice-set #allocation {float:right;font-variant-numeric:tabular-nums}
+.practice-set #exposure {padding:0;min-height:2rem;cursor:pointer}
+.course-meter {margin-top:1.6rem}
+.course-meter progress {flex:1;min-width:6rem}
+.practice-set #impact {font-size:.9rem;font-variant-numeric:tabular-nums}
+.practice-set #guess {display:flex;flex-wrap:wrap;gap:.5rem}
+.practice-set #guess output {flex-basis:100%}
+@media(max-width:600px){
+  .workspace .practice-set {padding:1rem}
+  .practice-set summary {min-height:44px}
+  .practice-set :is(button,select) {max-width:100%}
+}

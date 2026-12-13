@@ -82,7 +82,9 @@ def settings():
 def export_all():
     connection, uid = get_db(), g.user["id"]
     rows = lambda sql: [dict(r) for r in connection.execute(sql, (uid,))]  # noqa: E731
+    academy = connection.execute("SELECT payload FROM academy_state WHERE user_id=?", (uid,)).fetchone()
     data = {"username": g.user["username"], "cash_cents": g.user["cash"], "stage": g.user["stage"],
+            "academy": json.loads(academy[0]) if academy else {},
             "positions": rows("SELECT symbol, units FROM positions WHERE user_id = ?"),
             "trades": rows("SELECT executed_at, side, symbol, units, price, total, fee FROM trades WHERE user_id = ? ORDER BY id"),
             "shorts": rows("SELECT symbol, units, entry_price, collateral FROM short_positions WHERE user_id = ?"),

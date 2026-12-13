@@ -1,6 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}Overview · FinOS{% endblock %}
 {% block content %}
+{% if session.demo %}<p><a href="/learn/studio">Resume demo tour</a></p>{% endif %}
 <div class="section-heading"><div><h1>Market overview</h1><p>{{ stage_name }} session · heatmap, movers, news and calendar</p></div>
   <a class="button secondary" href="{{ url_for('learn.index') }}">Learn · {{ lessons_passed }} of {{ lessons_total }} passed</a></div>
 <div class="overview-grid" data-drag="overview">

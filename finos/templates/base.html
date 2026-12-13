@@ -17,6 +17,7 @@
   <meta name="theme-color" content="#101221">
   <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='icon-192.png') }}">
+{% if g.user %}<link rel="stylesheet" href="/static/workshop.css"><script defer src="/static/workshop.js"></script>{% endif %}
 </head>
 <body class="{% if g.user %}workspace{% endif %}{% if request.blueprint and request.blueprint.startswith('learn') %} learning{% endif %} {% block page_class %}{% endblock %}"{% if g.user %} data-auth="1"{% endif %}>
   <div class="aurora" aria-hidden="true"><i></i><i></i><i></i><i></i><span class="grain"></span><span class="glow"></span></div>
@@ -119,10 +120,16 @@
       </div>
     </div>
     <aside class="practice"><span class="live-dot" aria-hidden="true"></span>
+      {% if request.endpoint == "learn.workshop.view" %}
+      {{ "Historical practice" if page in ("chart","career") else "Simulated NSE · INR" if page=="india" else "Personal workshop" }}
+      {% elif request.endpoint == "learn.academy.play" and page in ("history","builder","india","mind") %}
+      {{ "Historical prices" if page in ("history","builder") else "Simulated prices" }} <span>•</span> Separate exercise <span>•</span> Virtual {{ "USD" if page in ("history","builder") else "INR" }}
+      {% else %}
       {% if request.blueprint == 'replay' or request.endpoint == 'reports.replay_report' %}Historical replay <span>•</span> Modeled fills
       {% elif request.blueprint == 'labs' %}Historical backtesting <span>•</span> Modeled fills
       {% else %}Practice environment <span>•</span> Synthetic prices{% endif %}
       <span>•</span> Virtual USD
+      {% endif %}
       <button type="button" class="motion-toggle secondary" data-motion-toggle hidden>Pause motion</button>
     </aside>{% endif %}
     {% for category, message in get_flashed_messages(with_categories=true) %}

@@ -5,6 +5,8 @@ if errorlevel 1 goto folder_failed
 set "FINOS_PYTHON=.venv\Scripts\python.exe"
 
 if exist "%FINOS_PYTHON%" goto verify_environment
+if exist ".venv" goto bad_environment
+:create_environment
 echo Creating the FinOS Python environment...
 where py >nul 2>&1
 if errorlevel 1 goto use_python
@@ -33,7 +35,7 @@ if errorlevel 1 goto setup_failed
 if /i "%~1"=="--check" goto check_program
 echo Open the local address printed below.
 echo Keep this window open. Press Ctrl+C to stop the server.
-"%FINOS_PYTHON%" -m flask --app finos run --host 127.0.0.1
+"%FINOS_PYTHON%" launch.py
 set "FINOS_EXIT=%ERRORLEVEL%"
 if not "%FINOS_EXIT%"=="0" goto server_failed
 goto finish
@@ -53,7 +55,12 @@ echo FinOS needs Python 3.10 or later. Install it and enable the Python launcher
 goto failed
 
 :bad_environment
-echo The existing .venv is unavailable or uses an older Python. Rename it and run this file again.
+if defined FINOS_RETRIED goto setup_failed
+set "FINOS_RETRIED=1"
+set "FINOS_BACKUP=.venv-backup-%RANDOM%"
+echo Saving incompatible environment as %FINOS_BACKUP%
+ren ".venv" "%FINOS_BACKUP%"
+if not errorlevel 1 goto create_environment
 goto failed
 
 :setup_failed

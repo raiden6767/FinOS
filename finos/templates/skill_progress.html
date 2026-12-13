@@ -1,8 +1,11 @@
 {% extends 'base.html' %}
 {% block title %}Learning progress · FinOS{% endblock %}
 {% block content %}
+<link rel="stylesheet" href="/static/studio.css"><script defer src="/static/studio.js"></script>
+<button type="button" class="secondary" data-print>Print or save PDF</button>
 <div class="section-heading"><div>
   <h1>Learning progress</h1>
+  <p><a href="/learn/academy/campaign">Campaign milestones and daily streak</a> · <a href="/learn/academy/mentor">Review weak topics</a></p>
   <p>{{ passed }} of {{ lesson_count }} lesson quizzes passed. Your practice attempts and best outcomes are saved separately.</p>
 </div></div>
 <section class="terminal spotlight" aria-labelledby="skills-title">

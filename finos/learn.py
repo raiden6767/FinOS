@@ -1,9 +1,15 @@
 """Lessons with quizzes and per-user progress."""
 
-from flask import Blueprint, abort, g, redirect, render_template, request, url_for
+from flask import Blueprint, abort, g, redirect, render_template, request, url_for, session
 
 from . import tutor
+from .studio import CARDS, review
+from .content import ASSETS as MARKET
+from .market_series import daily_bars
+from secrets import SystemRandom, token_hex
 from .classroom import classroom
+from .academy import academy
+from .workshop import workshop
 from .spaced_review import remember_miss
 from .db import get_db
 from .learning_exercises import COMPANIES, LAB_CASH, LAB_LIMIT, LAB_QUOTES, company_metrics, lab_fill, record_skill
@@ -15,6 +21,8 @@ from .practice import SCENARIOS
 
 learn = Blueprint("learn", __name__, url_prefix="/learn")
 learn.register_blueprint(classroom)
+learn.register_blueprint(academy)
+learn.register_blueprint(workshop)
 
 
 @learn.before_request
@@ -113,6 +121,7 @@ def skill_progress():
         (f"practice/{slug}", item["title"], url_for("learn.practice_scenario", slug=slug))
         for slug, item in SCENARIOS.items()
     ] + [
+        ("studio-exam", "Personal practice exam", url_for("learn.studio") + "#exam"),
         ("trading-lab", "Predict and explain a trade", url_for("learn.trading_lab")),
         ("company-comparison", "Compare company financials", url_for("learn.company_comparison")),
         *[(f"downturn/{goal}", item["title"] + " in a downturn",
@@ -272,3 +281,59 @@ def certificate():
         return redirect(url_for("learn.index"))
     latest = max(r["updated_at"] for r in done.values())[:10]
     return render_template("certificate.html", date=latest, lessons_total=len(LESSONS))
+
+
+@learn.route("/studio", methods=["GET", "POST"])
+def studio():
+    uid = g.user["id"]
+    holdings, trades, warnings = review(get_db(), uid, g.user["stage"])
+    done = progress(uid)
+    weak = sorted((s for s in done if done[s]["best"] * 10 < done[s]["total"] * 7),
+                  key=lambda s: done[s]["best"] / done[s]["total"])
+    topics = weak + [slug for slug, _ in warnings] + [s for s in COURSE_ORDER if s not in done]
+    focus = topics[0] if topics else "portfolio-review"
+    rng = SystemRandom()
+    results = []
+    answer = None
+    if request.method == "POST":
+        if "coach" in request.form:
+            tasks = {
+                "portfolio": "Review concentration and explain each open gain or loss.",
+                "strategy": "Review repeated mistakes and suggest a testable rule for the next simulation.",
+                "quiz": "Generate three practice questions for this topic. Put worked answers at the end.",
+            }
+            task = request.form["coach"]
+            if task not in tasks:
+                abort(400)
+            context = {"topic": BY_SLUG[focus][1]}
+            if task != "quiz":
+                context.update(holdings_cents=holdings, recent_fills_cents=[
+                    {k: t[k] for k in ("symbol", "side", "fee", "total", "pnl")} for t in trades[:10]])
+            try:
+                answer = tutor.explain(tasks[task], context)
+            except tutor.TutorUnavailable:
+                answer = tutor.UNAVAILABLE_MESSAGE
+        else:
+            attempt = session.pop("exam", None)
+            if not attempt or request.form.get("attempt") != attempt[0]:
+                abort(400, "This practice set expired. Open Personal practice for a new set.")
+            for i, idx in enumerate(attempt[1]):
+                card = CARDS[idx]
+                given = request.form.get(str(i))
+                if given not in card[2:4]:
+                    abort(400)
+                results.append((card, given == card[2]))
+            record_skill(get_db(), uid, "studio-exam", sum(ok for _, ok in results) >= 4)
+    order = rng.sample(range(len(CARDS)), 5)
+    priority = [i for i, c in enumerate(CARDS) if c[5] == focus]
+    if priority and priority[0] not in order:
+        order[0] = priority[0]
+    session["exam"] = token_hex(8), order
+    questions = [(CARDS[i][1], rng.sample(CARDS[i][2:4], 2)) for i in order]
+    symbol = rng.choice(list(MARKET))
+    bars = daily_bars(MARKET[symbol], 0)
+    return render_template("studio.html", cards=CARDS, questions=questions, results=results,
+                           holdings=holdings, trades=trades, warnings=warnings, focus=BY_SLUG[focus],
+                           available=tutor.enabled(), answer=answer, symbol=symbol, bars=bars,
+                           passed=sum(r["best"]*10 >= r["total"]*7 for r in done.values()),
+                           count=len(LESSONS))
