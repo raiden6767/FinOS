@@ -1,6 +1,10 @@
 """Loopback-only launcher. Bind before asking the browser to connect."""
+import os
+import sys
 import threading
 import webbrowser
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # find ./finos even if Python skips the script folder (PYTHONSAFEPATH)
 
 from werkzeug.serving import make_server
 from finos import create_app
