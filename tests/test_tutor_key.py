@@ -65,6 +65,14 @@ class TutorKeyTest(FinOSTest):
         self.post("/settings", action="ai_remove")
         self.assertEqual(self.rows("SELECT tutor_key, tutor_base_url FROM users"), [("", "")])
 
+    def test_saved_key_not_sent_to_a_new_base_url(self):
+        self.register()
+        self.save(tutor_key="sk-secret-1234", tutor_base_url="https://api.example.com/v1", tutor_model="m")
+        self.save(tutor_key="", tutor_base_url="https://api.example.com/v1", tutor_model="m2")
+        self.assertEqual(self.rows("SELECT tutor_key FROM users"), [("sk-secret-1234",)])
+        self.save(tutor_key="", tutor_base_url="http://127.0.0.1:1234/v1", tutor_model="m")
+        self.assertEqual(self.rows("SELECT tutor_key FROM users"), [("",)])
+
     def test_local_server_gets_v1_and_failures_say_why(self):
         self.assertEqual(tutor.build("http://127.0.0.1:1234", "m", "")[0], "http://127.0.0.1:1234/v1/chat/completions")
         self.assertEqual(tutor.build("http://127.0.0.1:1234/v1", "m", "")[0], "http://127.0.0.1:1234/v1/chat/completions")
@@ -79,3 +87,15 @@ def test_tutor_prompt_is_finance_only_and_hardcoded():
     from finos import tutor
     assert "only discuss finance" in tutor.INSTRUCTIONS
     assert "I can only help with finance and using FinOS" in tutor.INSTRUCTIONS
+
+
+def test_session_survives_restart_and_is_permanent(tmp_path):
+    from finos import create_app
+    db = str(tmp_path / "f.sqlite3")
+    a = create_app({"TESTING": True, "DATABASE": db})
+    b = create_app({"TESTING": True, "DATABASE": db, "SECRET_KEY": None})
+    c = create_app({"TESTING": True, "DATABASE": db, "SECRET_KEY": None})
+    assert b.config["SECRET_KEY"] == c.config["SECRET_KEY"]
+    r = a.test_client().get("/login")
+    assert "Max-Age" in r.headers.get("Set-Cookie", "") or "Expires" in r.headers.get("Set-Cookie", "")
+
