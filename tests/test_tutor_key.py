@@ -4,7 +4,7 @@ from tests.test_finos import FinOSTest
 
 class TutorKeyTest(FinOSTest):
     def save(self, **fields):
-        return self.post("/settings", action="ai", password="secure-dummy-pass", **fields)
+        return self.post("/settings", action="ai", **fields)
 
     def test_key_is_per_account_and_never_shown(self):
         self.register()
@@ -33,7 +33,7 @@ class TutorKeyTest(FinOSTest):
         from unittest import mock
         self.register()
         self.save(tutor_key="k", tutor_base_url="", tutor_model="")
-        self.post("/settings", action="coach", coach="1", password="secure-dummy-pass")
+        self.save(tutor_key="", tutor_base_url="", tutor_model="", coach="1")
         with mock.patch.object(tutor, "explain", return_value="Diversify.") as ask:
             self.post("/markets/AAPL", side="buy", units="1", **self.order("AAPL"))
             self.assertEqual(self.post("/tutor/hint").get_json(), {"answer": "Diversify."})
@@ -56,3 +56,20 @@ class TutorKeyTest(FinOSTest):
             self.assertEqual(data, {"answer": "Here is how.", "steps": [{"target": 1, "title": "Cash", "text": "Your buying power."}]})
         with mock.patch.object(tutor, "explain", return_value="Plain text, not JSON."):
             self.assertEqual(self.post("/tutor/chat", message="Hi").get_json(), {"answer": "Plain text, not JSON.", "steps": []})
+
+    def test_no_password_needed_blank_key_keeps_saved_one(self):
+        self.register()
+        self.save(tutor_key="sk-secret-1234", tutor_base_url="", tutor_model="", coach="1")
+        self.save(tutor_key="", tutor_base_url="", tutor_model="")           # edit other fields: key stays
+        self.assertEqual(self.rows("SELECT tutor_key, tutor_coach FROM users"), [("sk-secret-1234", 0)])
+        self.post("/settings", action="ai_remove")
+        self.assertEqual(self.rows("SELECT tutor_key, tutor_base_url FROM users"), [("", "")])
+
+    def test_local_server_gets_v1_and_failures_say_why(self):
+        self.assertEqual(tutor.build("http://127.0.0.1:1234", "m", "")[0], "http://127.0.0.1:1234/v1/chat/completions")
+        self.assertEqual(tutor.build("http://127.0.0.1:1234/v1", "m", "")[0], "http://127.0.0.1:1234/v1/chat/completions")
+        with self.assertRaises(tutor.TutorUnavailable) as caught:
+            from unittest import mock
+            with mock.patch.object(tutor, "configuration", return_value=("http://127.0.0.1:9/v1/chat/completions", "m", "", True)):
+                tutor.explain("t", {})
+        self.assertIn("could not be reached", caught.exception.reason)

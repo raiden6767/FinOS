@@ -31,6 +31,23 @@ def settings():
     connection, user = get_db(), g.user
     if request.method == "POST":
         action = request.form.get("action")
+        if action in ("ai", "ai_remove"):
+            if action == "ai":
+                key, base, model = (request.form.get(k, "").strip()[:300] for k in ("tutor_key", "tutor_base_url", "tutor_model"))
+                key = key or user["tutor_key"]       # a blank key field keeps the saved one
+                coach_on = 1 if request.form.get("coach") else 0
+                if (key or base) and tutor.build(base, model, key) is None:
+                    flash("Enter a valid API key, or an HTTPS base URL (http only for localhost) with a model name.", "error")
+                    return redirect(url_for("account.settings"), code=303)
+                with connection:
+                    connection.execute("UPDATE users SET tutor_key = ?, tutor_base_url = ?, tutor_model = ?, tutor_coach = ? WHERE id = ?",
+                                       (key, base, model, coach_on, user["id"]))
+                flash("AI tutor settings saved.", "success")
+            else:
+                with connection:
+                    connection.execute("UPDATE users SET tutor_key = '', tutor_base_url = '', tutor_model = '', tutor_coach = 0 WHERE id = ?", (user["id"],))
+                flash("AI tutor key removed.", "success")
+            return redirect(url_for("account.settings"), code=303)
         if not check_password_hash(user["password_hash"], request.form.get("password", "")[:128]):
             flash("Your current password was not right.", "error")
             return redirect(url_for("account.settings"), code=303)
@@ -42,22 +59,6 @@ def settings():
             with connection:
                 connection.execute("UPDATE users SET password_hash = ? WHERE id = ?", (generate_password_hash(new), user["id"]))
             flash("Password changed.", "success")
-        elif action == "ai":
-            key, base, model = (request.form.get(k, "").strip()[:300] for k in ("tutor_key", "tutor_base_url", "tutor_model"))
-            if not (key or base) or tutor.build(base, model, key) is None:
-                flash("Enter an API key, or a valid HTTPS base URL with a model name.", "error")
-                return redirect(url_for("account.settings"), code=303)
-            with connection:
-                connection.execute("UPDATE users SET tutor_key = ?, tutor_base_url = ?, tutor_model = ? WHERE id = ?", (key, base, model, user["id"]))
-            flash("AI tutor key saved to your account.", "success")
-        elif action == "coach":
-            with connection:
-                connection.execute("UPDATE users SET tutor_coach = ? WHERE id = ?", (1 if request.form.get("coach") else 0, user["id"]))
-            flash("Coaching after trades is " + ("on." if request.form.get("coach") else "off."), "success")
-        elif action == "ai_remove":
-            with connection:
-                connection.execute("UPDATE users SET tutor_key = '', tutor_base_url = '', tutor_model = '' WHERE id = ?", (user["id"],))
-            flash("AI tutor key removed.", "success")
         elif action == "recovery":
             with connection:
                 code = new_recovery_code(connection, user["id"])
@@ -75,7 +76,7 @@ def settings():
         return redirect(url_for("account.settings"), code=303)
     own = bool(user["tutor_key"] or user["tutor_base_url"])
     return render_template("settings.html", has_code=bool(user["recovery_hash"]), ai_own=own, ai_hint=user["tutor_key"][-4:] if user["tutor_key"] else "",
-                           ai_base=user["tutor_base_url"], ai_model=user["tutor_model"])
+                           ai_base=user["tutor_base_url"], ai_model=user["tutor_model"], coach_on=bool(user["tutor_coach"]))
 
 
 @account.get("/settings/export.json")

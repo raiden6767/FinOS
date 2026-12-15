@@ -11,7 +11,7 @@
   const call = async (url, fields) => {
     const body = new URLSearchParams({ csrf: dock.dataset.csrf, ...fields });
     const r = await fetch(url, { method: "POST", body });
-    return r.json().catch(() => ({ error: "The tutor could not answer." }));
+    return r.json().catch(() => ({ error: r.status === 400 ? "This page expired. Reload it and ask again." : `The server returned an unexpected reply (HTTP ${r.status}).` }));
   };
   document.querySelector("[data-coach-open]").addEventListener("click", () => { dock.showModal(); input.focus(); });
   form.addEventListener("submit", async e => {
