@@ -1,6 +1,7 @@
 """Interactive AI tutor: page-aware chat and optional after-trade coaching."""
 
 import json
+import re
 import time
 
 from flask import Blueprint, current_app, g, jsonify, request, session
@@ -11,6 +12,8 @@ from .academy import load as academy_state, weakness
 
 coach = Blueprint("coach", __name__)
 SENT = {}      # user id -> recent request times; ponytail: per-process limiter, use shared storage if run multi-worker
+MINE = re.compile(r"\b(my|mine|me|i|i've|i'm|portfolio|holdings?|positions?|goals?|lessons?|progress|journal|alerts?|watchlist|orders?|trades?|shorts?|options?|ipo|backtests?)\b", re.I)
+LISTING = re.compile(r"\b(which|list|sectors?|best|worst|cheap|cheapest|safest|compare|stocks|etfs?|crypto|forex|bonds?|futures?|funds?|tech|energy|top|biggest|available|options)\b", re.I)
 LIMIT = 20     # requests per minute per account
 
 
@@ -85,6 +88,11 @@ def chat():
                "items_on_page": items, "account": safe_snapshot(),
                "app_guide": safe(knowledge.guide, page_endpoint(), message),
                "market": safe(knowledge.market, message, request.form.get("page", "")[:80])}
+    # Only attach the bulky blocks a question can use, so small local models keep room to answer.
+    if MINE.search(message):
+        context["my_activity"] = safe(knowledge.account)
+    if LISTING.search(message):
+        context["all_instruments_symbol_type_sector_price_change_pct"] = safe(knowledge.instruments)
     reply = ask("Match vocabulary and detail to the account teaching level and learning goal. Continue the tutoring conversation. Reply as JSON: "
                 '{"answer":"short plain-text reply","steps":[{"target":<i from items_on_page>,"title":"3-6 words","text":"1-2 sentences"}]}. '
                 "Give steps (2 to 6, in order) only when the learner asks how to do something on this page or wants a walkthrough; "
