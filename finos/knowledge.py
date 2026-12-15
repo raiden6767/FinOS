@@ -3,7 +3,11 @@
 Kept small on purpose: local models (Ollama defaults to a 4k context) choke on a full dump, so only the
 current page, pages matching the question, and the instruments the question names are included."""
 
+import math
 import re
+from collections import Counter
+from functools import lru_cache
+from pathlib import Path
 
 from flask import g
 
@@ -23,32 +27,63 @@ ABOUT = ("FinOS is a paper-trading terminal for learning how markets work withou
          "selling, options, IPOs, price alerts, backtests, Monte Carlo, a journal, goals and reports. "
          "Nothing in it is real money or real investment advice.")
 WORDS = re.compile(r"[a-z0-9']{3,}")
-STOP = {"the", "and", "how", "what", "does", "this", "that", "with", "for", "can", "you", "are", "was", "why", "from", "have", "has", "not", "get"}
+STOP = {"the", "and", "how", "what", "does", "this", "that", "with", "for", "can", "you", "are", "was", "why", "from", "have", "has", "not", "get", "app", "finos", "use", "using", "work", "works"}
+ROOT = Path(__file__).resolve().parent.parent
+DOCS = ("README.md", "docs/PROJECT_GUIDE.md")      # shipped docs; missing files are skipped
+CHUNK = 700
 
 
 def words(text):
-    return {w for w in WORDS.findall(text.lower()) if w not in STOP}
+    return {w.rstrip("s") if len(w) > 4 else w for w in WORDS.findall(text.lower()) if w not in STOP}
+
+
+def split_doc(name, text):
+    out, title, buf = [], name, []
+    for line in text.splitlines() + ["# end"]:
+        if line.startswith("#"):
+            body = " ".join(buf).strip()
+            while body:
+                out.append((f"{name} / {title}", body[:CHUNK]))
+                body = body[CHUNK:]
+            title, buf = line.lstrip("# ").strip(), []
+        else:
+            buf.append(line.strip())
+    return out
+
+
+@lru_cache(maxsize=1)
+def corpus():
+    """Every piece of in-app documentation as (source, text): page help, lessons, README and the project guide."""
+    chunks = [(f"Page help: {t}", " ".join([summary, *steps, *(f"{k}: {v}" for k, v in terms)])) for t, summary, steps, terms in HELP.values()]
+    chunks += [("Basics", f"{t}: {d}") for t, d in BASICS]
+    for lesson in LESSONS:
+        chunks.append((f"Lesson: {lesson[1]}", lesson[6] + " " + " ".join(f"{h}: {t}" for h, t in lesson[7])))
+    for name in DOCS:
+        try:
+            chunks += split_doc(name, (ROOT / name).read_text(encoding="utf-8"))
+        except OSError:
+            pass
+    sets = [words(src + " " + text) for src, text in chunks]
+    df = Counter(w for ws in sets for w in ws)
+    return chunks, sets, {w: math.log(1 + len(chunks) / n) for w, n in df.items()}
+
+
+def search(message, limit=5):
+    chunks, sets, idf = corpus()
+    want = words(message)
+    scored = sorted(((sum(idf[w] for w in want & ws), i) for i, ws in enumerate(sets)), reverse=True)
+    return [{"source": chunks[i][0], "text": chunks[i][1]} for score, i in scored[:limit] if score > 0]
 
 
 def guide(page_endpoint, message):
-    """The app's own documentation: this page in full, the best matches for the question, and an index of the rest."""
+    """The app's own documentation: the current page in full, the best matches for the question from everything
+    written about FinOS, and a one-line summary of every page so 'what can it do' questions have an answer."""
     here = PAGE.get(page_endpoint)
-    want = words(message)
-
-    def score(key):
-        title, summary, steps, terms = HELP[key]
-        return len(want & words(" ".join([title, summary, *steps, *(t + " " + d for t, d in terms)])))
-
-    ranked = [k for k in sorted(HELP, key=score, reverse=True) if k != here and score(k) > 0][:2]
-
-    def entry(key):
-        title, summary, steps, terms = HELP[key]
-        return {"page": title, "what_it_is": summary, "how_to": steps, "terms": {t: d for t, d in terms}}
-
-    lessons = [{"title": l[1], "level": l[2]} for l in LESSONS if want & words(l[1] + " " + l[6])][:3]
-    return {"about_finos": ABOUT, "basics": {t: d for t, d in BASICS},
-            "current_page": entry(here) if here else None, "other_relevant_pages": [entry(k) for k in ranked],
-            "all_pages": [HELP[k][0] for k in HELP], "matching_lessons": lessons}
+    title, summary, steps, terms = HELP[here] if here else ("", "", [], [])
+    return {"about_finos": ABOUT,
+            "current_page": {"page": title, "what_it_is": summary, "how_to": steps, "terms": {t: d for t, d in terms}} if here else None,
+            "best_matches_for_question": search(message),
+            "everything_the_app_can_do": {v[0]: v[1] for v in HELP.values()}}
 
 
 def mentioned(message, path):

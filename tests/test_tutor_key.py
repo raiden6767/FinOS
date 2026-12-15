@@ -111,9 +111,18 @@ class TutorContextTest(FinOSTest):
             self.post("/tutor/chat", message="Should I buy AAPL? How do limit orders work?", page="/markets/AAPL")
         self.assertIn("paper-trading", seen["app_guide"]["about_finos"])
         self.assertEqual(seen["app_guide"]["current_page"]["page"], "Trade ticket")
-        self.assertTrue(any("Limit" in k for p in seen["app_guide"]["other_relevant_pages"] + [seen["app_guide"]["current_page"]] for k in p["terms"]))
+        self.assertIn("limit", " ".join(m["text"] for m in seen["app_guide"]["best_matches_for_question"]).lower())
+        self.assertIn("Options", seen["app_guide"]["everything_the_app_can_do"])
         stock = seen["market"]["instruments_asked_about"][0]
         self.assertEqual(stock["symbol"], "AAPL")
         self.assertEqual(len(stock["last_20_daily_closes_usd"]), 20)
         self.assertIn("rsi", stock["indicators"])
         self.assertTrue(seen["market"]["headlines"] is not None)
+
+
+    def test_knowledge_search_finds_features_beyond_the_current_page(self):
+        from finos import knowledge
+        for question, needle in (("how do I back up my database", "backup"), ("what is the Monte Carlo lab", "monte"),
+                                 ("how does the trading journal work", "journal"), ("what happens at a margin call", "margin")):
+            hits = knowledge.search(question)
+            self.assertTrue(hits and needle in " ".join(h["text"] + h["source"] for h in hits).lower(), question)
