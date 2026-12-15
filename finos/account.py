@@ -34,7 +34,7 @@ def settings():
         if action in ("ai", "ai_remove"):
             if action == "ai":
                 key, base, model = (request.form.get(k, "").strip()[:300] for k in ("tutor_key", "tutor_base_url", "tutor_model"))
-                key = key or user["tutor_key"]       # a blank key field keeps the saved one
+                key = key or (user["tutor_key"] if base == user["tutor_base_url"] else "")  # blank keeps the saved key only for the same server
                 coach_on = 1 if request.form.get("coach") else 0
                 if (key or base) and tutor.build(base, model, key) is None:
                     flash("Enter a valid API key, or an HTTPS base URL (http only for localhost) with a model name.", "error")
