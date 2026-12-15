@@ -73,3 +73,9 @@ class TutorKeyTest(FinOSTest):
             with mock.patch.object(tutor, "configuration", return_value=("http://127.0.0.1:9/v1/chat/completions", "m", "", True)):
                 tutor.explain("t", {})
         self.assertIn("could not be reached", caught.exception.reason)
+
+
+def test_tutor_prompt_is_finance_only_and_hardcoded():
+    from finos import tutor
+    assert "only discuss finance" in tutor.INSTRUCTIONS
+    assert "I can only help with finance and using FinOS" in tutor.INSTRUCTIONS
