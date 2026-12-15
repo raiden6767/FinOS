@@ -99,3 +99,21 @@ def test_session_survives_restart_and_is_permanent(tmp_path):
     r = a.test_client().get("/login")
     assert "Max-Age" in r.headers.get("Set-Cookie", "") or "Expires" in r.headers.get("Set-Cookie", "")
 
+
+
+class TutorContextTest(FinOSTest):
+    def test_tutor_gets_app_guide_and_market_data(self):
+        from unittest import mock
+        self.register()
+        self.post("/settings", action="ai", tutor_key="sk-secret-1234", tutor_base_url="", tutor_model="")
+        seen = {}
+        with mock.patch.object(tutor, "explain", side_effect=lambda task, ctx, j=False: seen.update(ctx) or "{}"):
+            self.post("/tutor/chat", message="Should I buy AAPL? How do limit orders work?", page="/markets/AAPL")
+        self.assertIn("paper-trading", seen["app_guide"]["about_finos"])
+        self.assertEqual(seen["app_guide"]["current_page"]["page"], "Trade ticket")
+        self.assertTrue(any("Limit" in k for p in seen["app_guide"]["other_relevant_pages"] + [seen["app_guide"]["current_page"]] for k in p["terms"]))
+        stock = seen["market"]["instruments_asked_about"][0]
+        self.assertEqual(stock["symbol"], "AAPL")
+        self.assertEqual(len(stock["last_20_daily_closes_usd"]), 20)
+        self.assertIn("rsi", stock["indicators"])
+        self.assertTrue(seen["market"]["headlines"] is not None)

@@ -5,7 +5,7 @@ import time
 
 from flask import Blueprint, current_app, g, jsonify, request, session
 
-from . import tutor
+from . import knowledge, tutor
 from .db import get_db
 from .academy import load as academy_state, weakness
 
@@ -39,6 +39,21 @@ def snapshot():
             "holdings": held[:15], "note": "All prices are synthetic practice data."}
 
 
+def page_endpoint():
+    try:
+        return current_app.url_map.bind("").match(request.form.get("page", "")[:80])[0]
+    except Exception:
+        return ""
+
+
+def safe(fn, *args):
+    try:
+        return fn(*args)
+    except Exception:      # missing market data must never stop the tutor answering
+        current_app.logger.exception("tutor context failed")
+        return {}
+
+
 def ask(task, context, as_json=False):
     if g.user is None:
         return jsonify(error="Sign in to use the tutor."), 401
@@ -67,7 +82,9 @@ def chat():
     except (ValueError, TypeError, KeyError):
         items = []
     context = {"learner_message": message, "conversation_so_far": history, "page": request.form.get("page", "")[:80],
-               "items_on_page": items, "account": safe_snapshot()}
+               "items_on_page": items, "account": safe_snapshot(),
+               "app_guide": safe(knowledge.guide, page_endpoint(), message),
+               "market": safe(knowledge.market, message, request.form.get("page", "")[:80])}
     reply = ask("Match vocabulary and detail to the account teaching level and learning goal. Continue the tutoring conversation. Reply as JSON: "
                 '{"answer":"short plain-text reply","steps":[{"target":<i from items_on_page>,"title":"3-6 words","text":"1-2 sentences"}]}. '
                 "Give steps (2 to 6, in order) only when the learner asks how to do something on this page or wants a walkthrough; "
