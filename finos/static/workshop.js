@@ -80,7 +80,7 @@
   }
   const coach=document.querySelector("#coach");
   if(coach){
-    const bar=document.createElement("div");coach.querySelector(".coach-form").before(bar);
+    const bar=Object.assign(document.createElement("div"),{className:"coach-tools"});coach.querySelector(".coach-form").before(bar);
     const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
     if(Speech){
       bar.append(makeButton("Dictate",()=>{

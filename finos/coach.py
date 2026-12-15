@@ -3,7 +3,7 @@
 import json
 import time
 
-from flask import Blueprint, g, jsonify, request, session
+from flask import Blueprint, current_app, g, jsonify, request, session
 
 from . import tutor
 from .db import get_db
@@ -19,6 +19,14 @@ def throttled(user_id):
     recent = [t for t in SENT.get(user_id, []) if now - t < 60]
     SENT[user_id] = recent + [now]
     return len(recent) >= LIMIT
+
+
+def safe_snapshot():
+    try:
+        return snapshot()
+    except Exception:      # a bad account detail must never stop the tutor answering
+        current_app.logger.exception("tutor snapshot failed")
+        return {}
 
 
 def snapshot():
@@ -40,8 +48,8 @@ def ask(task, context, as_json=False):
         return jsonify(error="Slow down a little and try again in a minute."), 429
     try:
         return jsonify(answer=tutor.explain(task, context, as_json))
-    except tutor.TutorUnavailable:
-        return jsonify(error=tutor.UNAVAILABLE_MESSAGE), 503
+    except tutor.TutorUnavailable as exc:
+        return jsonify(error=tutor.UNAVAILABLE_MESSAGE + (f" ({exc.reason})" if exc.reason else "")), 503
 
 
 @coach.post("/tutor/chat")
@@ -59,7 +67,7 @@ def chat():
     except (ValueError, TypeError, KeyError):
         items = []
     context = {"learner_message": message, "conversation_so_far": history, "page": request.form.get("page", "")[:80],
-               "items_on_page": items, "account": snapshot()}
+               "items_on_page": items, "account": safe_snapshot()}
     reply = ask("Match vocabulary and detail to the account teaching level and learning goal. Continue the tutoring conversation. Reply as JSON: "
                 '{"answer":"short plain-text reply","steps":[{"target":<i from items_on_page>,"title":"3-6 words","text":"1-2 sentences"}]}. '
                 "Give steps (2 to 6, in order) only when the learner asks how to do something on this page or wants a walkthrough; "
@@ -86,5 +94,5 @@ def hint():
         return jsonify(answer="")
     return ask("The learner just made this practice trade. In two or three short sentences, say what is worth noticing "
                "(position size, diversification, cash left, what to watch next) and end with one thing to try. No predictions.",
-               {"trade": trade, "account": snapshot()})
+               {"trade": trade, "account": safe_snapshot()})
 

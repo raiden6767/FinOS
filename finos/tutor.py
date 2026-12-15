@@ -4,7 +4,7 @@ import json
 import os
 
 from flask import g, has_request_context
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
@@ -27,7 +27,11 @@ INSTRUCTIONS = (
 
 
 class TutorUnavailable(Exception):
-    """The optional provider could not return a usable explanation."""
+    """The optional provider could not return a usable explanation; `reason` says why, without secrets."""
+
+    def __init__(self, reason=""):
+        super().__init__(reason)
+        self.reason = reason
 
 
 class NoRedirects(HTTPRedirectHandler):
@@ -64,6 +68,8 @@ def build(base_url, model, key, openai_key="", openai_model=""):
         or (parts.scheme != "https" and not (parts.scheme == "http" and loopback))
     ):
         return None
+    if loopback and parts.path in ("", "/"):
+        base_url = base_url.rstrip("/") + "/v1"          # LM Studio and Ollama serve the API under /v1
     return (base_url.rstrip("/") + "/chat/completions", model, key, True)
 
 
@@ -123,10 +129,14 @@ def explain(task, context, as_json=False):
                 for part in item.get("content", [])
                 if part.get("type") == "output_text" and isinstance(part.get("text"), str) and part["text"].strip()
             )
-    except (URLError, OSError, ValueError, TypeError, AttributeError, KeyError, IndexError) as exc:
-        raise TutorUnavailable from exc
+    except HTTPError as exc:
+        raise TutorUnavailable(f"the model server answered HTTP {exc.code}; check the base URL (local servers end in /v1) and the model name") from exc
+    except (URLError, OSError) as exc:
+        raise TutorUnavailable("the model server could not be reached; is it running and is the base URL right?") from exc
+    except (ValueError, TypeError, AttributeError, KeyError, IndexError) as exc:
+        raise TutorUnavailable("the model server sent a reply the tutor could not read") from exc
     if not isinstance(answer, str) or not answer.strip():
-        raise TutorUnavailable
+        raise TutorUnavailable("the model returned an empty answer")
     return answer.strip()
 
 
