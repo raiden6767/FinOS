@@ -99,3 +99,54 @@ def test_session_survives_restart_and_is_permanent(tmp_path):
     r = a.test_client().get("/login")
     assert "Max-Age" in r.headers.get("Set-Cookie", "") or "Expires" in r.headers.get("Set-Cookie", "")
 
+
+
+class TutorContextTest(FinOSTest):
+    def test_tutor_gets_app_guide_and_market_data(self):
+        from unittest import mock
+        self.register()
+        self.post("/settings", action="ai", tutor_key="sk-secret-1234", tutor_base_url="", tutor_model="")
+        seen = {}
+        with mock.patch.object(tutor, "explain", side_effect=lambda task, ctx, j=False: seen.update(ctx) or "{}"):
+            self.post("/tutor/chat", message="Should I buy AAPL? How do limit orders work?", page="/markets/AAPL")
+        self.assertIn("paper-trading", seen["app_guide"]["about_finos"])
+        self.assertEqual(seen["app_guide"]["current_page"]["page"], "Trade ticket")
+        self.assertIn("limit", " ".join(m["text"] for m in seen["app_guide"]["best_matches_for_question"]).lower())
+        self.assertIn("Options", seen["app_guide"]["everything_the_app_can_do"])
+        stock = seen["market"]["instruments_asked_about"][0]
+        self.assertEqual(stock["symbol"], "AAPL")
+        self.assertEqual(len(stock["last_20_daily_closes_usd"]), 20)
+        self.assertIn("rsi", stock["indicators"])
+        self.assertTrue(seen["market"]["headlines"] is not None)
+
+
+    def test_knowledge_search_finds_features_beyond_the_current_page(self):
+        from finos import knowledge
+        for question, needle in (("how do I back up my database", "backup"), ("what is the Monte Carlo lab", "monte"),
+                                 ("how does the trading journal work", "journal"), ("what happens at a margin call", "margin")):
+            hits = knowledge.search(question)
+            self.assertTrue(hits and needle in " ".join(h["text"] + h["source"] for h in hits).lower(), question)
+
+    def test_tutor_sees_the_learners_own_activity_and_the_instrument_list(self):
+        from unittest import mock
+        self.register()
+        self.post("/markets/AAPL", side="buy", units="2", **self.order("AAPL"))
+        self.post("/markets/AAPL", side="sell", units="1", **self.order("AAPL"))
+        self.post("/settings", action="ai", tutor_key="sk-secret-1234", tutor_base_url="", tutor_model="")
+        seen = {}
+        with mock.patch.object(tutor, "explain", side_effect=lambda task, ctx, j=False: seen.update(ctx) or "{}"):
+            self.post("/tutor/chat", message="Why did my last trade make money? Which stocks are tech?", page="/portfolio")
+        mine = seen["my_activity"]
+        self.assertEqual([t["side"] for t in mine["recent_trades"]], ["sell", "buy"])
+        self.assertEqual(mine["holdings"][0]["symbol"], "AAPL")
+        self.assertIn("realized_pnl_usd", mine)
+        self.assertIn("First trade", mine["goals"])
+        self.assertEqual(mine["goals"]["First trade"], "done")
+        self.assertTrue(any(row[0] == "AAPL" for row in seen["all_instruments_symbol_type_sector_price_change_pct"]))
+
+    def test_search_copes_with_paraphrases(self):
+        from finos import knowledge
+        for question, needle in (("how can I limit my losses automatically", "stop"), ("what is diversification", "diversif"),
+                                 ("how do I add more money to my account", "deposit"), ("can I borrow shares to bet on a fall", "short")):
+            hits = knowledge.search(question)
+            self.assertTrue(hits and needle in " ".join(h["text"] + h["source"] for h in hits).lower(), question)
