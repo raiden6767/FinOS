@@ -31,7 +31,7 @@ def settings():
     connection, user = get_db(), g.user
     if request.method == "POST":
         action = request.form.get("action")
-        if action in ("ai", "ai_remove"):
+        if action in ("ai", "ai_remove", "ai_clear_key"):
             if action == "ai":
                 key, base, model = (request.form.get(k, "").strip()[:300] for k in ("tutor_key", "tutor_base_url", "tutor_model"))
                 key = key or (user["tutor_key"] if base == user["tutor_base_url"] else "")  # blank keeps the saved key only for the same server
@@ -43,6 +43,10 @@ def settings():
                     connection.execute("UPDATE users SET tutor_key = ?, tutor_base_url = ?, tutor_model = ?, tutor_coach = ? WHERE id = ?",
                                        (key, base, model, coach_on, user["id"]))
                 flash("AI tutor settings saved.", "success")
+            elif action == "ai_clear_key":
+                with connection:
+                    connection.execute("UPDATE users SET tutor_key = '' WHERE id = ?", (user["id"],))
+                flash("Saved key removed. Your server and model settings are kept.", "success")
             else:
                 with connection:
                     connection.execute("UPDATE users SET tutor_key = '', tutor_base_url = '', tutor_model = '', tutor_coach = 0 WHERE id = ?", (user["id"],))

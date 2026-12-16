@@ -11,6 +11,7 @@ from pathlib import Path
 
 from flask import g
 
+from .concepts import CONCEPTS
 from .content import ASSETS, MARKET_STAGES
 from .db import get_db
 from .help import BASICS, HELP, PAGE
@@ -76,6 +77,7 @@ def corpus():
     """Every piece of in-app documentation as (source, text): page help, lessons, README and the project guide."""
     chunks = [(f"Page help: {t}", " ".join([summary, *steps, *(f"{k}: {v}" for k, v in terms)])) for t, summary, steps, terms in HELP.values()]
     chunks += [("Basics", f"{t}: {d}") for t, d in BASICS]
+    chunks += [(f"Finance concept: {k}", v) for k, v in CONCEPTS.items()]
     for lesson in LESSONS:
         chunks.append((f"Lesson: {lesson[1]}", lesson[6] + " " + " ".join(f"{h}: {t}" for h, t in lesson[7])))
     for name in DOCS:
@@ -100,7 +102,9 @@ def search(message, limit=5):
         # a long word also matches another that starts with it (hedge/hedging, strad/straddle)
         total += 0.5 * sum(idf.get(w, 1) for w in want - ws if len(w) >= 5 and any(o.startswith(w) or w.startswith(o) for o in ws if len(o) >= 5))
         return total
-    scored = sorted(((points(ws), i) for i, ws in enumerate(sets)), reverse=True)
+    def boosted(i):
+        return points(sets[i]) * (1.3 if chunks[i][0].startswith("Finance concept") else 1)
+    scored = sorted(((boosted(i), i) for i in range(len(sets))), reverse=True)
     return [{"source": chunks[i][0], "text": chunks[i][1]} for score, i in scored[:limit] if score > 0]
 
 
@@ -220,3 +224,24 @@ def account():
         "journal": [{"title": r["title"][:60], "thesis": r["thesis"][:100], "review": r["review"][:100]}
                     for r in q("SELECT title, thesis, review FROM trading_journal WHERE user_id = ? ORDER BY id DESC LIMIT 3")],
     }
+
+
+# Pages the tutor may offer as buttons. Navigation only: the learner still presses every trade button themselves.
+GO = {"markets": "markets", "overview": "insights.overview", "portfolio": "portfolio", "orders": "spot_orders", "options": "derivs.options",
+      "shorts": "derivs.shorts", "charts": "derivs.charts", "funding": "derivs.funding", "analytics": "pro.analytics", "alerts": "pro.alerts",
+      "leaderboard": "pro.leaderboard", "labs": "labs.index", "journal": "journal.index", "reports": "reports.index", "learn": "learn.index",
+      "goals": "goals.index", "glossary": "learn.glossary", "ipo": "ipo.index", "replay": "replay.index", "settings": "account.settings"}
+
+
+def action(key, label):
+    """A validated {label, url} button, or None. `key` is a GO key or 'ticket:SYMBOL'."""
+    from flask import url_for  # noqa: PLC0415
+    kind, _, symbol = str(key).partition(":")
+    if kind == "ticket" and symbol in ASSETS and ASSETS[symbol].listed(g.user["stage"]):
+        return {"label": str(label)[:40] or f"Open {symbol}", "url": url_for("ticket", symbol=symbol)}
+    if key in GO:
+        return {"label": str(label)[:40] or HELP_TITLE.get(key, key.title()), "url": url_for(GO[key])}
+    return None
+
+
+HELP_TITLE = {k: k.title() for k in GO}

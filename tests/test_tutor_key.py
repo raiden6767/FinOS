@@ -39,7 +39,7 @@ class TutorKeyTest(FinOSTest):
             self.assertEqual(self.post("/tutor/hint").get_json(), {"answer": "Diversify."})
             self.assertEqual(self.post("/tutor/hint").get_json(), {"answer": ""})      # one hint per trade
             reply = self.post("/tutor/chat", message="What is risk?", history="[]", page="/portfolio").get_json()
-            self.assertEqual(reply, {"answer": "Diversify.", "steps": []})
+            self.assertEqual(reply, {"answer": "Diversify.", "steps": [], "actions": []})
             self.assertIn("conversation_so_far", ask.call_args[0][1])
         self.assertEqual(self.post("/tutor/chat", message="x" * 700).status_code, 400)
         page = self.client.get("/portfolio").get_data(as_text=True)
@@ -53,9 +53,9 @@ class TutorKeyTest(FinOSTest):
         with mock.patch.object(tutor, "explain", return_value=reply):
             data = self.post("/tutor/chat", message="How do I buy?", history="[]", page="/markets/AAPL",
                              targets='[{"i":0,"text":"Order ticket"},{"i":1,"text":"Cash"}]').get_json()
-            self.assertEqual(data, {"answer": "Here is how.", "steps": [{"target": 1, "title": "Cash", "text": "Your buying power."}]})
+            self.assertEqual(data, {"answer": "Here is how.", "steps": [{"target": 1, "title": "Cash", "text": "Your buying power."}], "actions": []})
         with mock.patch.object(tutor, "explain", return_value="Plain text, not JSON."):
-            self.assertEqual(self.post("/tutor/chat", message="Hi").get_json(), {"answer": "Plain text, not JSON.", "steps": []})
+            self.assertEqual(self.post("/tutor/chat", message="Hi").get_json(), {"answer": "Plain text, not JSON.", "steps": [], "actions": []})
 
     def test_no_password_needed_blank_key_keeps_saved_one(self):
         self.register()
@@ -150,3 +150,25 @@ class TutorContextTest(FinOSTest):
                                  ("how do I add more money to my account", "deposit"), ("can I borrow shares to bet on a fall", "short")):
             hits = knowledge.search(question)
             self.assertTrue(hits and needle in " ".join(h["text"] + h["source"] for h in hits).lower(), question)
+
+    def test_concepts_and_clear_key_only(self):
+        from finos import knowledge
+        self.assertTrue(any("Hedging" in h["source"] for h in knowledge.search("what does hedging mean")))
+        self.assertTrue(any("Dividend" in h["source"] for h in knowledge.search("how do dividends work")))
+        self.register()
+        self.post("/settings", action="ai", tutor_key="sk-secret-1234", tutor_base_url="http://127.0.0.1:11434/v1", tutor_model="llama3")
+        self.post("/settings", action="ai_clear_key")
+        self.assertEqual(self.rows("SELECT tutor_key, tutor_base_url, tutor_model FROM users"), [("", "http://127.0.0.1:11434/v1", "llama3")])
+
+    def test_action_buttons_are_validated_navigation(self):
+        from unittest import mock
+        self.register()
+        self.post("/settings", action="ai", tutor_key="sk-secret-1234", tutor_base_url="", tutor_model="")
+        reply = '{"answer":"Try options.","steps":[],"actions":[{"go":"options","label":"Open Options"},{"go":"//evil.example","label":"x"},{"go":"ticket:NOPE","label":"y"}]}'
+        with mock.patch.object(tutor, "explain", return_value=reply):
+            data = self.post("/tutor/chat", message="Tell me about AAPL", page="/portfolio").get_json()
+        urls = [a["url"] for a in data["actions"]]
+        self.assertIn("/options", urls)
+        self.assertIn("/markets/AAPL", urls)
+        self.assertTrue(all(u.startswith("/") and not u.startswith("//") for u in urls))
+        self.assertEqual(len(urls), 2)

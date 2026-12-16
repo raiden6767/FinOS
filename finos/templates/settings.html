@@ -22,7 +22,8 @@
       <label>Model (optional) <input name="tutor_model" value="{{ ai_model }}" autocomplete="off" maxlength="300" placeholder="gpt-4.1-mini"></label>
       <label class="check"><input type="checkbox" name="coach" value="1"{{ ' checked' if coach_on }}> Coach me after each trade</label>
       <div class="watch-actions"><button type="submit" name="action" value="ai">Save</button>
-        {% if ai_own %}<button class="secondary" type="submit" name="action" value="ai_remove" formnovalidate>Remove my key</button>{% endif %}</div></form></section>
+        {% if ai_hint %}<button class="secondary" type="submit" name="action" value="ai_clear_key" formnovalidate>Clear key only</button>{% endif %}
+        {% if ai_own %}<button class="secondary" type="submit" name="action" value="ai_remove" formnovalidate>Remove all AI settings</button>{% endif %}</div></form></section>
   <section class="terminal spotlight" aria-label="Your data"><h2>Your data</h2>
     <p class="muted">Download your trades, positions, shorts, options, alerts, journal and lesson progress as JSON. Trades are also available as <a href="{{ url_for('export_trades') }}" download>CSV</a>.</p>
     <p><a class="button secondary" href="{{ url_for('account.export_all') }}" download>Download all my data</a></p></section>

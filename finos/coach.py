@@ -70,6 +70,14 @@ def ask(task, context, as_json=False):
         return jsonify(error=tutor.UNAVAILABLE_MESSAGE + (f" ({exc.reason})" if exc.reason else "")), 503
 
 
+def ticket_buttons(message):
+    """A reliable 'open this stock' button for the first instrument the learner named, even if the model sent none."""
+    try:
+        return [b for b in (knowledge.action(f"ticket:{s}", f"Open {s}") for s in knowledge.mentioned(message, "")[:1]) if b]
+    except Exception:
+        return []
+
+
 @coach.post("/tutor/chat")
 def chat():
     message = request.form.get("message", "").strip()
@@ -96,7 +104,9 @@ def chat():
     reply = ask("Match vocabulary and detail to the account teaching level and learning goal. Continue the tutoring conversation. Reply as JSON: "
                 '{"answer":"short plain-text reply","steps":[{"target":<i from items_on_page>,"title":"3-6 words","text":"1-2 sentences"}]}. '
                 "Give steps (2 to 6, in order) only when the learner asks how to do something on this page or wants a walkthrough; "
-                "otherwise steps is []. Each step must point at an item that is really needed for the task.", context, True)
+                "otherwise steps is []. Each step must point at an item that is really needed for the task. "
+                'Also add "actions": up to 3 buttons that open a page worth visiting next, as {"go":"<key>","label":"2-4 words"}. '
+                "Keys: " + ", ".join(knowledge.GO) + ', or "ticket:SYMBOL" for an instrument. Use [] when no page helps.', context, True)
     if reply.status_code != 200:
         return reply
     raw = reply.get_json()["answer"].strip().removeprefix("```json").removesuffix("```").strip()
@@ -105,9 +115,10 @@ def chat():
         valid = {t["i"] for t in items}
         steps = [{"target": t["target"], "title": str(t["title"])[:60], "text": str(t["text"])[:320]}
                  for t in data.get("steps", [])[:6] if isinstance(t["target"], int) and t["target"] in valid]
-        return jsonify(answer=str(data["answer"])[:1500], steps=steps)
+        buttons = [b for b in (knowledge.action(t.get("go"), t.get("label", "")) for t in data.get("actions", [])[:3] if isinstance(t, dict)) if b]
+        return jsonify(answer=str(data["answer"])[:1500], steps=steps, actions=buttons + ticket_buttons(message))
     except (ValueError, TypeError, KeyError, AttributeError):
-        return jsonify(answer=raw[:1500], steps=[])      # the model ignored the format: still show what it said
+        return jsonify(answer=raw[:1500], steps=[], actions=ticket_buttons(message))      # the model ignored the format: still show what it said
 
 
 @coach.post("/tutor/hint")

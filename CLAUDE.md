@@ -14,3 +14,22 @@ Consult these for UI component inspiration/patterns (reference only; adapt, don'
 - https://liquidglass.onemorethink.dev/docs
 
 Design skills installed in `.claude/skills/`: impeccable, ui-ux-pro-max.
+
+# Animation and motion library references
+
+Consult these for animation/motion patterns (reference only; adapt, don't add as dependencies without need):
+
+- https://github.com/flohoeller/affectui
+- https://github.com/motiondivision/motion
+- https://github.com/juliangarnier/anime
+- https://github.com/remotion-dev/skills
+- https://github.com/airbnb/lottie-web
+- https://github.com/ManimCommunity/manim
+- https://github.com/motion-canvas/motion-canvas
+- https://github.com/konvajs/konva
+- https://github.com/jonobr1/two.js
+- https://github.com/mattdesl/gifenc
+- https://github.com/jeremyckahn/shifty
+- https://github.com/lume/lume
+- https://github.com/CreateJS/TweenJS
+- https://github.com/franciscop/ola
