@@ -238,14 +238,14 @@ def cents(raw):
 
 # ---- funding -------------------------------------------------------------------------------------------------
 @derivs.route("/funding", methods=["GET", "POST"])
-def funding():
+def funding(proposal=None):
     if (r := guard()):
         return r
     connection, uid = get_db(), g.user["id"]
     if request.method == "POST":
-        action = request.form.get("action")
+        action = (proposal or request.form).get("action")
         try:
-            amount = cents(request.form.get("amount", ""))
+            amount = cents((proposal or request.form).get("amount", ""))
             with connection:
                 connection.execute("BEGIN IMMEDIATE")
                 acct, available = account(connection)

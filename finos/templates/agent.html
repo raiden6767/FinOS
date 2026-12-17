@@ -25,8 +25,14 @@
 <form class="action-row" method="post">{{ csrf() }}<a href="/agent/export" download="memory.json">Export memory</a>
 <button class="secondary" name="op" value="forget">Erase memory and stop tracking</button></form>
 <p>Erasing clears the objective, patterns and navigation log. Course results, financial records and execution receipts stay intact.</p></section>
+<section class="panel"><h2>Direct tutor control</h2>
+<p>For 30 minutes the tutor can act on chat requests immediately, including simulated trades, funding, alerts, watchlist changes, cancellations and session changes. This is separate from the limited trading grant below. Models can make mistakes. Resets, bulk clearing and other page forms still require review.</p>
+<form method="post">{{ csrf() }}<input type="hidden" name="op" value="direct">
+{% if coach_direct %}<button name="enable" value="no">Stop direct control</button>
+{% else %}<button name="enable" value="yes">Allow direct control for 30 minutes</button>{% endif %}</form>
+<p>Try “Deposit $500”, “Alert AAPL above $250”, “Reset wallet” or “Reset everything”. Use “Control” before a request to explicitly ask the model to operate the app.</p></section>
 <section class="panel"><h2>Delegate virtual orders</h2>
-<p>For this login only. Type “delegate buy 1 AAPL” in chat to execute immediately. Cash only, no borrowing. Each market fill consumes its full value plus fees from the cumulative limit. Ordinary commands still require confirmation.</p>
+<p>For this login only. Type “delegate buy 1 AAPL” in chat to execute immediately. Cash only, no borrowing. Each market fill consumes its full value plus fees from the cumulative limit. Ordinary commands require confirmation unless direct control is enabled.</p>
 {% if grant %}<p>{{ grant.category }} · ${{ grant.remaining/100 }} remaining · {{ grant.operations }} operations left · sales {{ 'on' if grant.sell else 'off' }} · cancellations {{ 'on' if grant.cancel else 'off' }}</p>
 <form method="post">{{ csrf() }}<button name="op" value="revoke">Revoke access</button></form>
 {% else %}

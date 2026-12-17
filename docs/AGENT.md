@@ -1,6 +1,6 @@
 # FinOS tutor architecture and handover
 
-This update extends the Flask tutor for local, single-learner use. Start with the [baseline audit](AGENT_AUDIT.md). All execution uses virtual money. The model cannot authorize or invoke writes.
+This update extends the Flask tutor for local, single-learner use. Start with the [baseline audit](AGENT_AUDIT.md). All execution uses virtual money. The model requests actions via `tutor_control.py`. The learner authorizes execution.
 
 ## Setup and recovery
 
@@ -16,7 +16,7 @@ Before upgrading, back up SQLite and restrict access to previous copies. Version
 | Provider | `tutor.py` owns protocol, redaction, request bounds and fallback. `ai_market_tools.py` declares read schemas. `agent_runtime.py` validates arguments, records run state and enforces scope. `market_data/engine.py` counts adapter attempts during model reads. |
 | App integration | `agent.py` registers controls, guides, demo, export, run and cancellation endpoints. `__init__.py`, `db.py`, `account.py`, `vault.py` and `migrations/053_agent.sql` handle startup, storage and credentials. `activity.py`, `labs.py` and `spaced_review.py` feed local memory. |
 | Lessons and permissions | `capabilities.py` binds help to the Flask URL map. `demonstrations.py` calls the existing spot, calculator, indicator, historical practice and backtest services. `coach_actions.py` signs learner-reviewed commands. |
-| Interface | `templates/agent.html`, `base.html`, `settings.html`, `tutor.html`, feature templates with stable IDs, `static/coach.js` and `static/glass.css`. The browser never submits model-provided selectors or field edits. |
+| Interface | `templates/agent.html`, `base.html`, `settings.html`, `tutor.html`, feature templates with stable IDs, `static/coach.js` and `static/glass.css`. The browser only fills known editable fields after review and never runs model selectors. |
 | Verification and setup | `tests/test_agent.py`, `test_coach_actions.py`, `test_tutor_key.py`, `test_foundation.py`, `scripts/agent_browser.py`, `.env.example`, `.gitignore`, `requirements.txt` and `run.cmd`. Earlier learning, market and UI changes in the working tree predate this audit. |
 
 ## Data flow
@@ -33,6 +33,8 @@ Before upgrading, back up SQLite and restrict access to previous copies. Version
 |---|---|
 | `get_quote`, `get_history`, `compare_assets`, `get_financials`, `get_economic_indicator`, `get_news`, `generate_exercise` | Read-only sourced evidence, selected by intent. |
 | `review_fill`, `trade_summary`, `activity_history`, `portfolio_risk`, `explain_backtest` | Authenticated owner only. Activity sections are narrowed by question. Initial history is capped at two sections of three records. Further pages use offsets. |
+| `finos_control` | Available on action requests outside historical replay. Inspect editable field names and learner routes, propose field values, open a registered destination or request one signed command. |
+| Direct control | Optional 30-minute session permission for the browser to submit signed orders, watch changes, cancellations, funding, alerts and session changes immediately. Independent of limited delegation. Resets require typed confirmation and bulk clears require review. |
 | Ordinary commands | Signed two-minute review for synthetic market and limit orders, paper limit orders, cancellation, watchlist changes, market advance and eligible quiet undo. Existing handlers recheck ownership and resources. Fills stay in the ledger. |
 | Demonstrations | Ten fixed local recipes. Spot recipes use a new in-memory SQLite wallet per execution and discard it on exit. Other recipes use separate in-process data. No session grant is needed. |
 | Delegation | A login-bound nonce and database grant authorize an explicit `delegate` command. Stock or ETF only, one category, market orders, cash only, no borrowing. Optional sales and cancellations. Limit USD 1–100,000 including costs, 1–20 operations, 1–60 minutes. A sale also consumes its gross value plus costs. Revocation deletes the grant. |

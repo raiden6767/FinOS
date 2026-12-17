@@ -368,7 +368,7 @@ def route(message, page="", history=()):
     intent = classify(message, page)
     if has_request_context():
         g.agent_intent = intent
-    context = {"learner_message": message, "intent": intent, "permission": "read only"}
+    context = {"learner_message": message, "intent": intent, "permission": "Virtual actions available through Tutor commands. Data tools are read only."}
     if intent == "greeting":
         return context
     prefs = preferences()

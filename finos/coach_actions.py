@@ -118,3 +118,82 @@ def prepare(action):
     if mode == "synthetic" and kind in ("trade", "advance", "watch", "unwatch"):
         intent["revision"] = db.execute("SELECT MAX(id) FROM spot_equity_snapshots WHERE user_id=?", (uid,)).fetchone()[0]
     return {"label": label, "token": signer().dumps(intent)}
+
+
+def conversational_text(message):
+    text = " ".join(message.lower().strip(" .!?").split())
+    text = re.sub(
+        r"^(?:please |(?:can|could|would) you (?:please )?|i(?: want| would like|'d like) to )+",
+        "",
+        text,
+    )
+    text = re.sub(r"^(?:help me (?:to )?|let me )", "", text)
+    text = re.sub(r"^advance the ", "advance ", text)
+    return re.sub(r" (?:for me|please)$", "", text)
+
+
+def guided_order(text, previous):
+    """Collect a virtual order from learner text only. Never infer a missing quantity."""
+    start = re.fullmatch(r"(?:(paper|synthetic) )?(buy|sell|purchase)(?: (.*))?", text)
+    if start:
+        draft = {
+            "mode": start[1] or "synthetic",
+            "side": "sell" if start[2] == "sell" else "buy",
+        }
+        text = start[3] or ""
+    elif previous:
+        draft = dict(previous)
+    else:
+        return None
+    if (
+        draft["mode"] == "paper"
+        and draft.get("units")
+        and draft.get("symbol")
+        and re.fullmatch(r"\$?\d+(?:\.\d+)?", text)
+    ):
+        text = "at " + text
+    limit = re.search(r"(?:^| )(?:at|limit|at a limit of) \$?(\d+(?:\.\d+)?)$", text)
+    if limit:
+        draft["limit"] = limit[1]
+        text = text[: limit.start()]
+    if text in (
+        "a stock",
+        "stock",
+        "stocks",
+        "some stock",
+        "some stocks",
+        "shares",
+        "some shares",
+        "a share",
+    ):
+        text = ""
+    text = re.sub(r"^(?:some |shares of )", "", text)
+    text = re.sub(r" (?:stock|shares?)$", "", text)
+    number = r"\d+(?:\.\d+)?"
+    qty = re.fullmatch(
+        rf"({number}|one|two|three|a)(?: (?:shares?|units?)(?: of)?)?(?: (.+))?", text
+    )
+    if qty:
+        draft["units"] = {"a": "1", "one": "1", "two": "2", "three": "3"}.get(
+            qty[1], qty[1]
+        )
+        text = qty[2] or ""
+    else:
+        reverse = re.fullmatch(rf"(.+?) (?:x ?)?({number})", text)
+        if reverse:
+            text, draft["units"] = reverse.groups()
+    if text:
+        symbol = next(
+            (s for s, asset in ASSETS.items() if asset.name.lower() == text),
+            text.upper(),
+        )
+        if symbol not in ASSETS and not (
+            draft["mode"] == "paper" and re.fullmatch(r"[A-Z][A-Z0-9.-]{0,14}", symbol)
+        ):
+            return None
+        draft["symbol"] = symbol
+    if any(len(str(value)) > 32 for value in draft.values()):
+        return None
+    if not start and not text and not qty and not limit:
+        return None
+    return draft

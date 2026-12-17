@@ -104,8 +104,8 @@
       <button class="secondary" type="button" data-question="What should I learn next?">Study next</button>
       <button class="secondary" type="button" data-demo="stop">Stop-loss demo</button>
     </div>
-    <p class="muted" data-access>{% if coach_grant %}Delegation active · {{ coach_grant.category }} · USD {{ coach_grant.remaining/100 }} remaining · <a href="/agent">Revoke</a>{% else %}Virtual only · Confirmation required{% endif %}</p>
-    <ol class="coach-log" aria-live="polite"><li class="tutor">Ask any finance question or review your recorded FinOS activity. Try “Review my last trade”, “Buy 1 AAPL”, “Cancel order 3” or “Undo advance”. Ordinary changes require confirmation. Delegated commands use your active grant. All trades use virtual money.</li></ol>
+    <p class="muted" data-access>{% if coach_direct %}Direct control active · <a href="/agent">Stop direct control</a>{% elif coach_grant %}Delegation active · {{ coach_grant.category }} · USD {{ coach_grant.remaining/100 }} remaining · <a href="/agent">Revoke</a>{% else %}Virtual only · Confirmation required{% endif %}</p>
+    <ol class="coach-log" aria-live="polite"><li class="tutor">Ask any finance question or review your recorded FinOS activity. Try “Review my last trade”, “Buy 1 AAPL”, “Cancel order 3” or “Undo advance”. {% if coach_direct %}Supported virtual actions run immediately.{% else %}Review changes or enable direct control in Tutor controls.{% endif %} Delegated commands use your active grant. All trades use virtual money.</li></ol>
     <form class="coach-form"><input name="message" maxlength="4000" required autocomplete="off" aria-label="Your question" placeholder="Ask the tutor…"><button type="submit">Send</button></form>
   </dialog>
   <aside class="coach-step" hidden role="dialog" aria-label="Page guide" tabindex="-1"><p class="coach-count"></p><h3></h3><p class="coach-text"></p>

@@ -174,3 +174,165 @@ class CoachActions(unittest.TestCase):
             self.assertIn("server unavailable", response.get_json()["error"])
         with patch.object(tutor, "explain", return_value="A bond is debt."):
             self.assertEqual(self.post("/tutor/chat", message="What is a bond?").status_code, 200)
+
+    def test_conversational_virtual_order(self):
+        self.register()
+        self.post("/settings", action="ai", tutor_key="dummy-provider-value")
+        with patch.object(tutor, "explain", side_effect=AssertionError):
+            first = self.post("/tutor/chat", message="can you help me buy a stock").json
+            self.assertIn("Which stock", first["answer"])
+            self.assertIn(
+                "AAPL", self.post("/tutor/chat", message="Apple").json["answer"]
+            )
+            token = self.proposal("2 shares")
+            self.assertFalse(self.rows("SELECT * FROM trades"))
+            self.post("/tutor/confirm", token=token)
+            self.assertEqual(
+                self.rows("SELECT symbol,units FROM trades"), [("AAPL", 2000)]
+            )
+            self.proposal("Can you sell one share of Apple for me?")
+            self.proposal("Help me buy MSFT 1")
+            self.assertEqual(
+                self.post(
+                    "/tutor/chat", message="help me buy a stock", page="/replay/2"
+                ).status_code,
+                403,
+            )
+
+    def test_conversational_cancel_and_other_actions(self):
+        self.register()
+        self.post("/tutor/chat", message="I want to buy Apple")
+        self.assertIn(
+            "discarded", self.post("/tutor/chat", message="cancel").json["answer"]
+        )
+        self.assertNotIn("proposal", self.post("/tutor/chat", message="3").json)
+        self.proposal("Could you watch AAPL for me?")
+        self.proposal("Can you advance the market?")
+        self.post("/tutor/chat", message="Help me paper buy AAPL")
+        self.assertIn("limit", self.post("/tutor/chat", message="2").json["answer"])
+        self.proposal("$180")
+
+    def test_full_reset(self):
+        self.register()
+        self.post(
+            "/settings",
+            action="ai",
+            tutor_base_url="https://api.deepseek.com",
+            tutor_key="fixture-key",
+        )
+        self.post("/tutor/confirm", token=self.proposal("buy 1 AAPL"))
+        token = self.proposal("Can you reset everything?")
+        self.assertEqual(self.post("/tutor/confirm", token=token).status_code, 400)
+        self.assertEqual(self.rows("SELECT count(*) FROM users"), [(1,)])
+        response = self.post("/tutor/confirm", token=token, confirm="RESET")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            self.rows("SELECT cash,stage FROM users WHERE archived=0"), [(1000000, 0)]
+        )
+        self.assertEqual(
+            self.rows("SELECT count(*) FROM trades WHERE user_id=2"), [(0,)]
+        )
+        self.assertEqual(
+            self.rows("SELECT tutor_key FROM users WHERE archived=1"), [("",)]
+        )
+        self.assertEqual(
+            self.post("/tutor/confirm", token=token, confirm="RESET").status_code, 403
+        )
+        with patch.object(tutor, "build_opener") as opener:
+            opener.return_value.open.return_value = io.BytesIO(
+                b'{"choices":[{"message":{"content":"ok"}}]}'
+            )
+            self.post("/learn/tutor", question="What is cash?")
+            self.assertEqual(
+                opener.return_value.open.call_args.args[0].get_header("Authorization"),
+                "Bearer fixture-key",
+            )
+
+    def test_extended_actions(self):
+        self.register()
+        token = self.proposal("deposit $100")
+        self.post("/tutor/confirm", token=token, amount="500")
+        self.assertEqual(self.post("/tutor/confirm", token=token).status_code, 409)
+        self.assertEqual(self.rows("SELECT cash FROM users"), [(1010000,)])
+        for message in (
+            "withdraw 100",
+            "alert AAPL above 999",
+            "watch AAPL",
+            "clear alerts",
+            "clear watchlist",
+            "clear memory",
+            "revoke delegation",
+        ):
+            self.assertEqual(
+                self.post("/tutor/confirm", token=self.proposal(message)).status_code,
+                200,
+            )
+        self.assertEqual(self.rows("SELECT cash FROM users"), [(1000000,)])
+        self.assertFalse(self.rows("SELECT * FROM price_alerts"))
+        self.assertFalse(self.rows("SELECT * FROM spot_watchlist"))
+        self.assertEqual(self.rows("SELECT memory FROM agent_preferences"), [(0,)])
+
+    def test_native_control(self):
+        self.register()
+        self.post("/settings", action="ai", tutor_key="fake-key")
+
+        def call(op, **fields):
+            return {
+                "output": [
+                    {
+                        "type": "function_call",
+                        "call_id": op,
+                        "name": "finos_control",
+                        "arguments": json.dumps(dict(operation=op, **fields)),
+                    }
+                ]
+            }
+
+        done = {"output_text": '{"answer":"Ready"}'}
+        with patch.object(
+            tutor,
+            "_post_model",
+            side_effect=[
+                call("command", command="deposit 50"),
+                done,
+                call("inspect"),
+                call("fill", form=0, values='{"amount":"10"}'),
+                done,
+                call("command", command="reset everything"),
+                done,
+            ],
+        ):
+            token = self.proposal("Put fifty dollars in my wallet")
+            self.assertEqual(self.rows("SELECT cash FROM users"), [(1000000,)])
+            self.post("/tutor/confirm", token=token)
+            self.assertEqual(self.rows("SELECT cash FROM users"), [(1005000,)])
+            response = self.post(
+                "/tutor/chat",
+                message="Fill my form",
+                forms='[{"fields":["amount","password"]}]',
+            )
+            self.assertEqual(response.json["fill"]["values"], {"amount": "10"})
+            self.assertNotIn(
+                "proposal", self.post("/tutor/chat", message="Open markets").json
+            )
+
+    def test_direct_mode(self):
+        self.register()
+        self.post("/agent", op="direct", enable="yes")
+        self.assertTrue(
+            self.post("/tutor/chat", message="buy 1 AAPL").json["proposal"]["direct"]
+        )
+        self.assertFalse(
+            self.post("/tutor/chat", message="reset everything")
+            .json["proposal"]
+            .get("direct")
+        )
+        self.assertFalse(
+            self.post("/tutor/chat", message="clear alerts")
+            .json["proposal"]
+            .get("direct")
+        )
+        self.post("/agent", op="direct", enable="no")
+        self.assertFalse(
+            self.post("/tutor/chat", message="deposit 10").json["proposal"]["direct"]
+        )

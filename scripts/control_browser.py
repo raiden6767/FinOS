@@ -1,0 +1,109 @@
+"""Desktop control regression with a temporary account and stub provider."""
+
+import json
+import logging
+import shutil
+from threading import Thread
+from unittest.mock import patch
+
+from playwright.sync_api import sync_playwright
+from werkzeug.serving import make_server
+
+from finos import tutor
+from tests.test_finos import FinOSTest
+
+if __name__ == "__main__":
+    logging.getLogger("werkzeug").setLevel(logging.ERROR)
+    case = FinOSTest()
+    case.setUp()
+    try:
+        with (
+            make_server("127.0.0.1", 0, case.app, threaded=True) as s,
+            sync_playwright() as pw,
+        ):
+            Thread(target=s.serve_forever, daemon=True).start()
+            host = f"http://127.0.0.1:{s.server_port}"
+            browser = pw.chromium.launch(executable_path=shutil.which("chromium"))
+            page = browser.new_page()
+            page.set_default_timeout(30000)
+            page.on("pageerror", lambda e: print(str(e)[:100]))
+            page.goto(host + "/register")
+            page.request.post(
+                host + "/demo",
+                form={"csrf": page.locator("[name=csrf]").first.input_value()},
+            )
+            page.goto(host + "/agent")
+            page.get_by_text("Allow direct control for 30 minutes", exact=True).click()
+            page.get_by_role("button", name="Stop direct control").wait_for()
+
+            def ask(text):
+                page.locator("[data-coach-open]").click()
+                page.locator(".coach-form input").fill(text)
+                page.locator(".coach-form button").click()
+
+            def call(op, **fields):
+                args = json.dumps(dict(operation=op, **fields))
+                return {
+                    "choices": [
+                        {
+                            "message": {
+                                "content": None,
+                                "reasoning_content": "tool",
+                                "tool_calls": [
+                                    {
+                                        "id": op,
+                                        "type": "function",
+                                        "function": {
+                                            "name": "finos_control",
+                                            "arguments": args,
+                                        },
+                                    }
+                                ],
+                            }
+                        }
+                    ]
+                }
+
+            done = {"choices": [{"message": {"content": '{"answer":"Prepared."}'}}]}
+            with (
+                patch.object(
+                    tutor,
+                    "configuration",
+                    return_value=tutor.build(
+                        "https://api.deepseek.com", "deepseek-flash", "fake-key"
+                    ),
+                ),
+                patch.object(
+                    tutor,
+                    "_post_model",
+                    side_effect=[
+                        call("command", command="deposit 50"),
+                        done,
+                        call("inspect"),
+                        call("fill", form=0, values='{"amount":"321"}'),
+                        done,
+                    ],
+                ),
+            ):
+                before = case.rows("SELECT cash FROM users")[0][0]
+                ask("Put fifty dollars in my wallet")
+                page.wait_for_url("**/funding")
+                assert case.rows("SELECT cash FROM users")[0][0] == before + 5000
+                print("Native simulated deposit passed")
+                ask("Fill the amount with 321")
+                page.get_by_role("button", name="Fill and review").click()
+                assert (
+                    page.locator("#funding-form [name=amount]").input_value() == "321"
+                )
+                assert case.rows("SELECT cash FROM users")[0][0] == before + 5000
+                print("Native form review passed")
+            ask("reset everything")
+            page.get_by_placeholder("Type RESET", exact=True).fill("RESET")
+            page.get_by_text("Confirm reset", exact=True).click()
+            page.wait_for_url("**/markets")
+            assert case.rows("SELECT cash FROM users WHERE archived=0") == [(1000000,)]
+            print("Reset passed")
+            browser.close()
+            s.shutdown()
+    finally:
+        case.doCleanups()

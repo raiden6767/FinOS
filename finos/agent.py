@@ -1,4 +1,4 @@
-"""Owner-only local tutor control plane. The provider has no write interface."""
+"""Owner-only local tutor control plane. The model requests changes through registered FinOS actions."""
 
 import json
 import secrets
@@ -51,6 +51,7 @@ def tab_context():
     page = registry().get(request.endpoint, {})
     return dict(
         coach_grant=grant,
+        coach_direct=session.get("tutor_direct_until",0)>time.time(),
         coach_page=next(iter(page.get("guides", [])), None),
         coach_tab=session.setdefault("coach_tab", secrets.token_hex(12)) + "-" + str(prefs["generation"]),
         coach_nudge=nudge,
@@ -80,14 +81,19 @@ def active(db):
 
 
 @agent.route("", methods=["GET", "POST"])
-def center():
+def center(proposal=None):
     uid, db = g.user["id"], get_db()
     if request.method == "POST":
-        form = request.form
+        form = (proposal or request.form)
         op = form.get("op")
         with db:
             db.execute("INSERT OR IGNORE INTO agent_preferences(user_id) VALUES(?)", (uid,))
-            if op == "save":
+            if op == "direct" and proposal is None:
+                if form.get("enable") == "yes":
+                    session["tutor_direct_until"] = time.time() + 1800
+                else:
+                    session.pop("tutor_direct_until",None)
+            elif op == "save":
                 days = form.get("days")
                 if days not in ("7", "30", "90"):
                     abort(400)
@@ -146,6 +152,7 @@ def center():
                     ),
                 )
             elif op == "revoke":
+                session.pop("tutor_direct_until",None)
                 db.execute("DELETE FROM agent_grants WHERE user_id=?", (uid,))
                 session.pop("grant", None)
             else:

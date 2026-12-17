@@ -178,7 +178,7 @@ def create_app(config=None):
             user_id = session.get("user_id")
             if not user_id:
                 return redirect(url_for("login"))
-            role = db().execute("SELECT is_admin FROM users WHERE id = ?", (user_id,)).fetchone()
+            role = db().execute("SELECT is_admin FROM users WHERE id = ? AND archived = 0", (user_id,)).fetchone()
             if not role or not role["is_admin"]:
                 abort(403)
             request.max_content_length = IMPORT_MAX_BYTES + 16_384
@@ -190,7 +190,7 @@ def create_app(config=None):
             if not token.isascii() or not secrets.compare_digest(token, session["csrf"]):
                 abort(400, "The form expired. Reload the page and try again.")
         user_id = session.get("user_id")
-        g.user = db().execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone() if user_id else None
+        g.user = db().execute("SELECT * FROM users WHERE id = ? AND archived = 0", (user_id,)).fetchone() if user_id else None
         set_market_day(g.user["day"] if g.user else 0)   # prices follow the signed-in account's trading day
 
     @app.teardown_request
@@ -943,7 +943,7 @@ def create_app(config=None):
 
     @app.post("/portfolio/reset")
     @signed_in
-    def reset_account():
+    def reset_account(full=False):
         """Start over: archive this account's history and open a fresh one with the same login."""
         if request.form.get("confirm", "").strip().upper() != "RESET":
             flash("Type RESET to confirm starting over.", "error")
@@ -951,19 +951,34 @@ def create_app(config=None):
         old, connection = g.user, db()
         with connection:
             connection.execute("BEGIN IMMEDIATE")
-            connection.execute("UPDATE users SET username = ?, archived = 1 WHERE id = ?", (f"~{old['id']}~{old['username']}", old["id"]))
-            new_id = connection.execute("INSERT INTO users (username, password_hash, cash) VALUES (?, ?, ?)",
-                                        (old["username"], old["password_hash"], STARTING_CASH)).lastrowid
+            from .vault import reveal, seal
+            old = connection.execute("SELECT * FROM users WHERE id=? AND archived=0", (old["id"],)).fetchone()
+            if not old:
+                abort(409)
+            key = reveal(old)
+            if key is None:
+                abort(409, "Restore the tutor vault or clear your saved key before resetting.")
+            connection.execute("UPDATE users SET username=?, archived=1, tutor_key='', recovery_hash=NULL, is_admin=0 WHERE id=?",
+                               (f"~{old['id']}~{old['username']}", old["id"]))
+            new_id = connection.execute(
+                "INSERT INTO users(username,password_hash,cash,recovery_hash,is_admin,tutor_base_url,tutor_model,tutor_coach,key_protected) VALUES(?,?,?,?,?,?,?,?,1)",
+                (old["username"],old["password_hash"],STARTING_CASH,old["recovery_hash"],old["is_admin"],
+                 old["tutor_base_url"],old["tutor_model"],old["tutor_coach"])).lastrowid
+            connection.execute("UPDATE users SET tutor_key=? WHERE id=?", (seal(new_id,key),new_id))
+            connection.execute("DELETE FROM agent_grants WHERE user_id=?", (old["id"],))
+            connection.execute("INSERT INTO agent_preferences(user_id,memory,activity,personalize,proactive,sharing,days) "
+                               "SELECT ?,memory,activity,personalize,proactive,sharing,days FROM agent_preferences WHERE user_id=?", (new_id,old["id"]))
             post_cash(connection, new_id, STARTING_CASH)
             mark_equity(connection, new_id, "opening")
-            connection.execute("UPDATE lesson_progress SET user_id = ? WHERE user_id = ?", (new_id, old["id"]))
-            connection.execute("UPDATE skill_progress SET user_id = ? WHERE user_id = ?", (new_id, old["id"]))
-            connection.execute("UPDATE academy_state SET user_id = ? WHERE user_id = ?", (new_id, old["id"]))
-            connection.execute("UPDATE review_cards SET user_id = ? WHERE user_id = ?", (new_id, old["id"]))
-            connection.execute("UPDATE classroom_submissions SET user_id = ? WHERE user_id = ?", (new_id, old["id"]))
+            if not full:
+                connection.execute("UPDATE lesson_progress SET user_id = ? WHERE user_id = ?", (new_id, old["id"]))
+                connection.execute("UPDATE skill_progress SET user_id = ? WHERE user_id = ?", (new_id, old["id"]))
+                connection.execute("UPDATE academy_state SET user_id = ? WHERE user_id = ?", (new_id, old["id"]))
+                connection.execute("UPDATE review_cards SET user_id = ? WHERE user_id = ?", (new_id, old["id"]))
+                connection.execute("UPDATE classroom_submissions SET user_id = ? WHERE user_id = ?", (new_id, old["id"]))
         session.clear()
         session["user_id"] = new_id
-        flash("Fresh start: $10,000 of practice cash and the first session. Your learning progress was kept.", "success")
+        flash("Practice account reset. New wallet and learning profile with $10,000." if full else "Fresh start: $10,000 of practice cash and the first session. Your learning progress was kept.", "success")
         return redirect(url_for("markets"), code=303)
 
     @app.post("/portfolio/advance")

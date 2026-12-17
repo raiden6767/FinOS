@@ -27,16 +27,18 @@
     button.onclick = () => row.remove();
     return button;
   };
-  const proposal = ({ label, token }) => {
+  const proposal = ({ label, token, reset, direct }) => {
     const row = add("tutor", label);
     const confirm = make("form", { method: "post", action: dock.dataset.confirm, className: "coach-actions" });
     for (const [name, value] of Object.entries({ token, csrf: dock.dataset.csrf })) {
       confirm.append(make("input", { type: "hidden", name, value }));
     }
-    const submit = make("button", { type: "submit", textContent: "Confirm virtual action" });
+    if (reset) confirm.append(make("input", {name:"confirm", placeholder:"Type RESET", required:true, pattern:"RESET", autocomplete:"off", ariaLabel:"Type RESET to confirm"}));
+    const submit = make("button", { type: "submit", textContent: reset ? "Confirm reset" : "Confirm virtual action" });
     confirm.append(submit, dismiss(row));
     confirm.onsubmit = () => { submit.disabled = true; };
     row.append(confirm);
+    if (direct && !reset) confirm.requestSubmit();
     log.scrollTop = log.scrollHeight;
   };
 
@@ -89,6 +91,41 @@
   document.querySelectorAll("[data-question]").forEach(b=>b.onclick=()=>{
     input.value=b.dataset.question; form.requestSubmit();
   });
+  // Only describe editable field names. Values and hidden fields stay in the tab.
+  function pageForms() {
+    if (/^\/(settings|admin|account|agent|replay|learn\/workshop\/system)(\/|$)/.test(location.pathname)) return [];
+    return Array.from(document.querySelectorAll("main form")).filter(f =>
+      new URL(f.getAttribute("action") || location.href,location.href).origin === location.origin &&
+      !f.querySelector('[type=password],[type=file],[name=confirm],[name=tutor_key]')).map(f => {
+      const fields = Array.from(f.elements).filter(el =>
+        el.matches("input,select,textarea") && !el.disabled && el.getClientRects().length &&
+        !/^(hidden|submit|button|file|password|reset|image|email)$/.test(el.type) &&
+        /^[a-zA-Z0-9_-]{1,48}$/.test(el.name) && !/password|token|key|csrf|secret|email|recovery/i.test(el.name));
+      const buttonText = f.querySelector("button[type=submit]")?.textContent.trim().toLowerCase();
+      const purpose = ["deposit","withdraw","calculate","save","buy","sell","search","compare"].includes(buttonText) ? buttonText : "";
+      return {f,fields,purpose};
+    }).filter(item=>item.fields.length).slice(0,30);
+  }
+  function offerFill(row, item, values) {
+    if (!item) return;
+    const entries=Object.entries(values);
+    row.append(make("p",{textContent:entries.map(([k,v])=>k+" = "+v).join(" · ")}));
+    button(row,"Fill and review",()=>{
+      const updates=entries.map(([name,value])=>[item.fields.find(el=>el.name===name &&
+        (el.type!=="radio" || el.value===value)),value]);
+      if (!updates.length || updates.some(([el])=>!el?.isConnected || el.form!==item.f || el.disabled || el.type==="hidden")) {
+        add("tutor","The form changed. Please ask again."); return;
+      }
+      for (const [el,value] of updates) {
+        if(el.type==="checkbox") el.checked=["true","on","1","yes"].includes(value.toLowerCase());
+        else if(el.type==="radio") el.checked=true;
+        else el.value=value;
+      }
+      dock.close();
+      item.f.scrollIntoView({block:"center"});
+      updates[0][0].focus();
+    });
+  }
   form.onsubmit = async event => {
     event.preventDefault();
     const message = input.value.trim();
@@ -96,7 +133,9 @@
     log.querySelectorAll("button").forEach(b=>{ if (b.textContent==="Start walkthrough") b.remove(); });
     form.reset();
     add("learner",message);
-    const data = await task(dock.dataset.chat,{message,page:location.pathname,history:JSON.stringify(turns.slice(-2))});
+    const items = /^(?:(?:please|can you|could you|would you|help me|i want (?:you )?to) )*(control|fill|set|submit|create|make|update|change|enter|configure|adjust|put|use|show me the controls)\b/i.test(message) ? pageForms() : [];
+    const forms = JSON.stringify(items.map(({fields,purpose})=>({purpose,fields:fields.map(el=>el.name)})));
+    const data = await task(dock.dataset.chat,{message,forms,page:location.pathname,history:JSON.stringify(turns.slice(-2))});
     const row = add("tutor",data.error || data.answer || data.result?.answer || "Check recent tasks for results.");
     if (data.error) { row.setAttribute("role", "alert"); return; }
     if (data.audit?.sources) {
@@ -115,6 +154,7 @@
     }
     for (const question of data.choices || []) button(row,question,()=>{input.value=question; form.requestSubmit();});
     if (data.proposal) proposal(data.proposal);
+    if (data.fill) offerFill(row,items[data.fill.form],data.fill.values);
     for (const action of data.actions || []) {
       row.append(document.createTextNode(" "),make("a",{href:action.url,textContent:action.label}));
     }

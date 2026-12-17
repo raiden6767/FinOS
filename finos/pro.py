@@ -38,13 +38,13 @@ def check_alerts(connection, user_id, stage):
 
 
 @pro.route("/alerts", methods=["GET", "POST"])
-def alerts():
+def alerts(proposal=None):
     if not signed_in():
         return redirect(url_for("login"))
     connection, user_id = get_db(), g.user["id"]
     if request.method == "POST":
-        symbol, direction = request.form.get("symbol", ""), request.form.get("direction", "")
-        raw = request.form.get("price", "").strip()
+        symbol, direction = (proposal or request.form).get("symbol", ""), (proposal or request.form).get("direction", "")
+        raw = (proposal or request.form).get("price", "").strip()
         asset = ASSETS.get(symbol)
         try:
             price = int(Decimal(raw) * 100) if re.fullmatch(r"[0-9]{1,9}(\.[0-9]{1,2})?", raw) else 0

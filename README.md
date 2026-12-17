@@ -166,13 +166,23 @@ Try “What went wrong in my last trade? Compare my journal plan and the effect 
 | Watch AAPL or Unwatch AAPL | Add or remove a watchlist entry |
 | Advance market | Move to the next synthetic session, including any resulting fills |
 | Undo advance | Reverse an eligible quiet session advance |
+| Deposit $500 or Withdraw $100 | Add or withdraw practice cash |
+| Alert AAPL above 250 | Set a synthetic price alert |
+| Clear watchlist or Clear alerts | Remove the selected collection after review |
+| Clear memory | Clear tutor patterns, objective and activity tracking |
+| Reset wallet | Archive the wallet and restart with course progress |
+| Reset everything | Start a new practice account with a fresh $10,000 and no study history |
 | Delegate buy 1 AAPL | Immediate synthetic market buy within an active grant |
 
 The exact commands above for trades, cancellations, watchlists and session changes run through a local parser. Natural-language requests use the configured model. **Confirm virtual action** submits a signed proposal that expires after two minutes. Quantities, ownership, market state, and balances are checked by FinOS. Synthetic market orders reject price moves more than 2% against the displayed reference. Limit orders may stay open. Filled trades cannot be erased. A sale to close an existing position is a new transaction with its own costs.
 
+**Direct tutor control** is optional under **Tutor controls**. For 30 minutes in the current login, the dock immediately submits supported orders, alerts, cancellations, funding, watchlist and market session actions, including actions requested through the model. This permission operates independently of the narrower trading grant. Stop it from Tutor controls. Models can misunderstand you. A reset always requires typing `RESET` and clicking **Confirm reset**. Reset archives prior records and preserves your login, recovery, tutor connection and privacy choices. It does not purge historical data.
+
+Try “Can you help me buy a stock?” and reply with a company or ticker and a quantity. For other operations, start a request with “Control” to make the model’s FinOS tool available. A model supporting native tools can request a registered action, offer a destination or prepare a form on the current page. Choose **Fill and review** and submit the form yourself. Credential and administrative forms are excluded.
+
 Only grant access for immediate virtual execution if you want it. Under **Tutor controls**, choose Stock or ETF, cumulative USD limit, operation count and minutes. Sales and cancellations require separate checkboxes. Type `delegate buy 1 AAPL` to execute without another confirmation. **Revoke access** stops future executions. Review the receipt under Recent tasks. Other forms remain under your control.
 
-**Privacy.** The configured model receives your question and selected context. Personal evidence sharing, personalization, practice tracking, memory and proactive suggestions have separate controls. The dock sends no DOM text, form fields or hidden tokens. With memory on, up to three short exchanges remain in the tab. Follow-ups may include the last pair. Optional automatic coaching sends a trade summary when sharing and personalization are enabled. Never type credentials into chat, objectives or journals. Clearing learning memory preserves financial records, course results and execution receipts.
+**Privacy.** The configured model receives your question and selected context. Personal evidence sharing, personalization, practice tracking, memory and proactive suggestions have separate controls. For form requests the dock can send editable field names. Current field values, raw page text and hidden form controls stay out of model context. With memory on, up to three short exchanges remain in the tab. Follow-ups may include the last pair. Optional automatic coaching sends a trade summary when sharing and personalization are enabled. Never type credentials into chat, objectives or journals. Clearing learning memory preserves financial records, course results and execution receipts.
 
 You can ask general finance and coursework questions without selecting a lesson. For example, ask “How do I calculate the weighted average cost of capital?” or “How does refinancing change total interest?” Models with tool support can retrieve saved replay orders, dividends, Monte Carlo summaries, backtests, campaign results, options, alerts, settlements, assignment reflections and journal entries. Ask for trade totals by symbol, mode and UTC date range. Realized results include fees and remain grouped by currency.
 
