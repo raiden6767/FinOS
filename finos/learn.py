@@ -4,7 +4,6 @@ from flask import Blueprint, abort, g, redirect, render_template, request, url_f
 
 from . import tutor
 from .ai_context import learner_context, lesson_brief
-from .ai_market_tools import TOOL_SPECS, execute_tool
 from .studio import CARDS, review
 from .content import ASSETS as MARKET
 from .market_series import daily_bars
@@ -233,8 +232,7 @@ def ask_tutor():
                 if focus_slug:
                     context["study_focus_lesson"] = lesson_brief(focus_slug)
             try:
-                answer = tutor.explain("Explain the learner’s question.", context, tool_executor=execute_tool,
-                                       tool_specs=TOOL_SPECS)
+                answer = tutor.explain_with_tools("Explain the learner’s question.", context)
             except tutor.TutorUnavailable:
                 error, status = tutor.UNAVAILABLE_MESSAGE, 503
     return render_template(

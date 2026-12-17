@@ -1,4 +1,5 @@
 import os
+from datetime import timedelta
 import re
 import secrets
 import threading
@@ -96,7 +97,7 @@ def parse_units(value):
 def create_app(config=None):
     app = Flask(__name__, instance_relative_config=True)
     app.config.from_mapping(
-        SECRET_KEY=os.environ.get("FINOS_SECRET_KEY") or secrets.token_hex(32),
+        SECRET_KEY=os.environ.get("FINOS_SECRET_KEY"),
         DATABASE=os.environ.get("FINOS_DATABASE") or Path(app.instance_path) / "finos.sqlite3",
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
@@ -107,6 +108,22 @@ def create_app(config=None):
     )
     if config:
         app.config.update(config)
+    if not app.config.get("SECRET_KEY"):
+        # A random key per start signed everyone out on every restart; keep one beside the database.
+        keyfile = Path(app.config["DATABASE"]).parent / "secret_key"
+        try:
+            app.config["SECRET_KEY"] = keyfile.read_text().strip() or None
+            if not app.config["SECRET_KEY"]:
+                raise OSError
+        except OSError:
+            app.config["SECRET_KEY"] = secrets.token_hex(32)
+            try:
+                keyfile.parent.mkdir(parents=True, exist_ok=True)
+                keyfile.write_text(app.config["SECRET_KEY"])
+                keyfile.chmod(0o600)
+            except OSError:
+                pass
+    app.config.setdefault("PERMANENT_SESSION_LIFETIME", timedelta(days=30))
     # Market orders fill at the live tick, not the session price. Tests and FINOS_LIVE_FILLS=0 keep fills deterministic.
     app.config.setdefault("LIVE_FILLS", not app.config.get("TESTING") and os.environ.get("FINOS_LIVE_FILLS") != "0")
     fee_bps = app.config["SPOT_FEE_BPS"]
@@ -155,6 +172,7 @@ def create_app(config=None):
             if not role or not role["is_admin"]:
                 abort(403)
             request.max_content_length = IMPORT_MAX_BYTES + 16_384
+        session.permanent = True  # stay signed in across browser restarts
         if "csrf" not in session:
             session["csrf"] = secrets.token_hex(32)
         if request.method == "POST":

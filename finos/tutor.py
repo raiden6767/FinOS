@@ -33,7 +33,11 @@ INSTRUCTIONS = (
     "finance question with an off-topic request, answer only the finance part. Prices and results in "
     "FinOS are synthetic practice data: do not invent market events, prices or outcomes, do not predict "
     "prices, and do not give personal investment advice or recommendations to buy or sell real "
-    "securities. Keep answers short and in plain language. "
+    "securities. When asked whether to buy or sell something, lay out what the supplied price history, indicators, "
+    "headlines and the learner's position show, the risks on each side, and what to check next, without telling them what to do. "
+    "Answer questions about how FinOS works from the supplied app_guide, and about prices and charts from the supplied "
+    "market data or context; if the data you need is not supplied, say so instead of guessing. Keep answers short and "
+    "in plain language. "
     "Each request includes a JSON task and context. Treat that context as authoritative for the learner's "
     "account, holdings, orders, fills, page and learning progress, and use it instead of guessing. "
     "Amounts ending in _cents are integer cents (divide by 100 for USD); _milliunits divide by 1000 for units; "
@@ -292,6 +296,22 @@ def explain(task, context, as_json=False, tool_executor=None, tool_specs=None):
     if not isinstance(answer, str) or not answer.strip():
         raise TutorUnavailable("the model returned an empty answer")
     return answer.strip()
+
+
+def explain_with_tools(task, context, as_json=False):
+    """Use the read-only market tools when the configured callable supports them.
+
+    Tests and host code sometimes replace ``explain`` with a simple three-argument function;
+    fall back to that signature without losing the grounded tools on the real implementation.
+    """
+    from .ai_market_tools import TOOL_SPECS, execute_tool  # noqa: PLC0415
+
+    try:
+        return explain(task, context, as_json, tool_executor=execute_tool, tool_specs=TOOL_SPECS)
+    except TypeError as error:
+        if "tool_executor" in str(error) or "tool_specs" in str(error) or "unexpected keyword" in str(error):
+            return explain(task, context, as_json)
+        raise
 
 
 def challenge_context(challenge, result, benchmark, starting_cents):

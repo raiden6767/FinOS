@@ -28,6 +28,11 @@
     wait.remove(); form.querySelector("button").disabled = false;
     const text = data.answer || data.error || "No answer.";
     add(data.answer ? "tutor" : "tutor error", text);
+    if (data.actions?.length) {
+      const row = Object.assign(document.createElement("li"), { className: "coach-actions" });
+      for (const a of data.actions) row.append(Object.assign(document.createElement("a"), { className: "button secondary", href: a.url, textContent: a.label }));
+      log.append(row); log.scrollTop = log.scrollHeight;
+    }
     if (data.answer) turns.push({ role: "learner", text: message }, { role: "tutor", text });
     input.focus();
     if (data.steps?.length) { steps = data.steps; dock.close(); show(0); }   // a how-to question becomes a popup walkthrough

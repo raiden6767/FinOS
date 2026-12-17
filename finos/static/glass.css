@@ -529,3 +529,8 @@ label.check { gap: .75rem; }
 .coach[open] > header, .coach[open] > .coach-tools, .coach[open] > .coach-form { flex: none; }
 .coach[open] > .coach-log { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; align-content: start; }
 .coach[open] > .coach-tools { margin: 0 0 .6rem; }
+
+.auth form + form { margin-top: .5rem; }
+
+.coach-actions { display: flex; flex-wrap: wrap; gap: .5rem; padding: 0; background: none; border: 0; list-style: none; }
+.coach-actions .button { min-height: 2rem; padding: .3rem .75rem; font-size: .8rem; }
