@@ -7,9 +7,16 @@
     <p>{{ 'Recall a definition, then open the card to check it.' if flashcards else 'Plain-language definitions of the terms used across FinOS.' }}</p>
   </div>
 </div>
+<form class="action-row" role="search">
+  {% if flashcards %}<input type="hidden" name="mode" value="flashcards">{% endif %}
+  <input type="search" name="q" aria-label="Search terms and definitions" value="{{ query }}" maxlength="100" placeholder="Search terms and definitions">
+  <button>Search</button><span>{{ terms|length }} of {{ count }} entries</span>
+  {% if query %}<a href="{{ url_for('learn.glossary') }}">Show all</a>{% endif %}
+</form>
+{% if not terms %}<p>No matches. Try a shorter word or abbreviation.</p>{% endif %}
 <p class="lede-links">
   {% if flashcards %}<a href="{{ url_for('learn.glossary') }}">Read the glossary</a>
-  {% else %}<a href="{{ url_for('learn.glossary', mode='flashcards') }}">Study with flashcards</a>{% endif %}
+  {% else %}<a href="{{ url_for('learn.glossary', mode='flashcards', q=query or none) }}">Study with flashcards</a>{% endif %}
   · <a href="{{ url_for('learn.index') }}">Back to Learn</a>
 </p>
 <section class="terminal spotlight" aria-label="{{ 'Flashcards' if flashcards else 'Terms' }}">
@@ -18,12 +25,12 @@
     {% for term, meaning in terms %}
     <details>
       <summary>{{ term }}</summary>
-      <p>{{ meaning }}</p>
+      <p>{{ meaning }}</p><button type="button" class="secondary term-teach" data-teach="term" data-term="{{ term }}">Explain</button>
     </details>
     {% endfor %}
   </div>
   {% else %}
-  <dl class="glossary-list">{% for term, meaning in terms %}<dt>{{ term }}</dt><dd>{{ meaning }}</dd>{% endfor %}</dl>
+  <dl class="glossary-list">{% for term, meaning in terms %}<dt>{{ term }}</dt><dd>{{ meaning }} <button type="button" class="secondary term-teach" data-teach="term" data-term="{{ term }}" aria-label="Explain {{ term }}">Explain</button></dd>{% endfor %}</dl>
   {% endif %}
 </section>
 {% endblock %}

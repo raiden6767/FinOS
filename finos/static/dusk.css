@@ -87,3 +87,39 @@ html body .tutor-page .terminal {background:#131313;}
 .study-links a:hover,.study-links a:focus-visible {color:var(--accent);background:var(--accent-soft)}
 .learn-heading > div {margin-right:auto}
 }
+
+/* Shared left edge for list selection, asset types and search. */
+.workspace .terminal[aria-label="Market instruments"] {--gutter:clamp(1rem,2vw,1.75rem);padding:0;}
+.workspace .terminal .market-views {margin:var(--gutter) var(--gutter) .9rem;}
+.workspace .market-views + .chips {margin:0;padding:0 var(--gutter);gap:.55rem;}
+.workspace .market-views ~ .filters {padding:1.15rem var(--gutter);align-items:end;}
+.workspace .market-views ~ .filters label {flex:1 1 9rem;min-width:0;}
+.workspace .market-views ~ .filters :is(input,select) {width:100%;min-width:0;}
+.workspace .market-views ~ .filters :is(button,input,select) {height:3rem;}
+.workspace .market-views ~ .filters label:first-of-type {flex-grow:1.6;}
+.workspace .handbook {grid-template-columns:minmax(0,1fr);}
+.workspace .handbook p {max-width:56ch;color:var(--muted);}
+.workspace .handbook input {flex:1 1 13rem;min-width:0;}
+.workspace .handbook h2 {font-family:var(--editorial);font-weight:500;letter-spacing:-.04em;margin-top:.6rem;}
+.workspace :is(.primer,.handbook) small,.workspace .primer strong {color:var(--accent);}
+.workspace .primer {padding:clamp(1rem,2vw,1.8rem);margin-block:1rem;}
+.workspace .primer h2 {padding:0;margin:.45rem 0;}
+.workspace .primer p {max-width:75ch;line-height:1.6;}
+.workspace .primer details {padding:1rem;background:#ffffff06;border:1px solid var(--line);border-radius:.8rem;margin-block:1rem;}
+.workspace .primer summary {cursor:pointer;}
+.workspace .primer summary strong {display:inline-block;margin-inline:.4rem;font-size:.88rem;}
+.workspace .primer label {margin-block:.7rem;}
+.workspace .terminal .market-views ~ form.filters {margin-inline:0;}
+.workspace main .terminal.primer > :is(small,p,fieldset,details) {margin-inline:0;padding-inline:0;}
+.workspace main .terminal.primer > details {padding-inline:1rem;}
+.workspace main .terminal.primer > small:first-child {margin-top:0;}
+.workspace main .terminal a.market-symbol {display:grid;justify-items:start;gap:.25rem;white-space:normal;overflow-wrap:anywhere;min-width:8rem;}
+.workspace .handbook .action-row {align-items:center;}
+.workspace .handbook .action-row > * {margin:0;height:3rem;}
+.workspace .terminal[aria-label="Market instruments"] :is(th,td):first-child {padding-left:var(--gutter);}
+
+.workspace main #tour {position:static;transform:none;width:100%;margin-block:1rem;box-shadow:none;}
+.workspace main #tour:not([hidden]) {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem;}
+.workspace #tour .tour-step {flex:1 1 24rem;margin:0;}
+.workspace #tour .lp-cta {margin:0;}
+.workspace .market-heading > div {margin-right:auto;}

@@ -37,7 +37,7 @@ def ranks():
     WITH recent AS (
       SELECT topic,score,total,ROW_NUMBER() OVER(PARTITION BY topic ORDER BY id DESC) AS n,
              COUNT(*) OVER(PARTITION BY topic) AS attempts
-      FROM proficiency WHERE user_id=? AND kind IN ('lesson','exam','daily')
+      FROM proficiency WHERE user_id=? AND kind IN ('lesson','exam','daily','coach')
     ) SELECT topic, MAX(attempts), ROUND(100.0*SUM(score)/SUM(total)),
       MAX(CASE WHEN n=1 THEN ROUND(100.0*score/total) END),
       MAX(CASE WHEN n=2 THEN ROUND(100.0*score/total) END)

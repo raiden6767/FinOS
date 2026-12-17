@@ -51,7 +51,7 @@ def tab_context():
     page = registry().get(request.endpoint, {})
     return dict(
         coach_grant=grant,
-        coach_direct=session.get("tutor_direct_until",0)>time.time(),
+        coach_direct=bool(prefs.get("direct_control", 1)),
         coach_page=next(iter(page.get("guides", [])), None),
         coach_tab=session.setdefault("coach_tab", secrets.token_hex(12)) + "-" + str(prefs["generation"]),
         coach_nudge=nudge,
@@ -89,10 +89,8 @@ def center(proposal=None):
         with db:
             db.execute("INSERT OR IGNORE INTO agent_preferences(user_id) VALUES(?)", (uid,))
             if op == "direct" and proposal is None:
-                if form.get("enable") == "yes":
-                    session["tutor_direct_until"] = time.time() + 1800
-                else:
-                    session.pop("tutor_direct_until",None)
+                db.execute("UPDATE agent_preferences SET direct_control=? WHERE user_id=?",
+                           (int(form.get("enable") == "yes"), uid))
             elif op == "save":
                 days = form.get("days")
                 if days not in ("7", "30", "90"):
@@ -152,7 +150,7 @@ def center(proposal=None):
                     ),
                 )
             elif op == "revoke":
-                session.pop("tutor_direct_until",None)
+                db.execute("UPDATE agent_preferences SET direct_control=0 WHERE user_id=?", (uid,))
                 db.execute("DELETE FROM agent_grants WHERE user_id=?", (uid,))
                 session.pop("grant", None)
             else:

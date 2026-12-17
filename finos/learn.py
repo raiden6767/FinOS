@@ -2,14 +2,16 @@
 
 from flask import Blueprint, abort, g, redirect, render_template, request, url_for, session
 
-from . import tutor
+from . import tutor, teaching
+from .handbook import DESK, EXAMPLES, EXTRA
+from .concepts import CONCEPTS
 from .ai_context import learner_context, lesson_brief
 from .studio import CARDS, review
 from .content import ASSETS as MARKET
 from .market_series import daily_bars
 from secrets import SystemRandom, token_hex
 from .classroom import classroom
-from .academy import academy
+from .academy import academy, load as academy_state
 from .workshop import workshop
 from .spaced_review import remember_miss
 from .db import get_db
@@ -64,7 +66,23 @@ def index():
     done = progress(g.user["id"])
     passed = sum(1 for r in done.values() if r["best"] * 100 >= r["total"] * 70)
     tracks = [(title, [BY_SLUG[slug] for slug in slugs]) for title, slugs in COURSE_TRACKS]
-    return render_template("learn.html", lessons=LESSONS, tracks=tracks, done=done, passed=passed, picks=recommended(g.user["id"], done))
+    from .practice_hub import ranks
+    stats = ranks()
+    focus = next((t for t in stats if t["status"] == "Review"), None)
+    state, _ = academy_state()
+    if not focus:
+        # Prioritize practice mistakes until the learner passes a check on that topic.
+        scores = state.get("scores", {})
+        for topic in stats:
+            hits, misses = scores.get(topic["slug"], (0, 0))
+            if misses > hits and not topic["count"]:
+                focus = dict(topic, status="Review")
+                break
+    if not focus:
+        focus = next((t for slug in COURSE_ORDER for t in stats if t["slug"] == slug and t["status"] == "New"), stats[0])
+    return render_template("learn.html", focus=focus, example=EXAMPLES[focus["slug"]],
+                           practice=teaching.PRACTICE.get(focus["slug"], BY_SLUG[focus["slug"]][4]),
+                           term_count=len(handbook()), lessons=LESSONS, tracks=tracks, done=done, passed=passed, picks=recommended(g.user["id"], done))
 
 
 @learn.route("/<slug>", methods=["GET", "POST"])
@@ -96,7 +114,7 @@ def lesson(slug):
         "risk": "corrections", "diversification": "diversification", "options": "volatility",
         "shorts": "bonds", "orders": "volatility", "portfolio-review": "dividends", "alerts": "news-events",
     }
-    return render_template("lesson.html", item=item, result=result, nxt=nxt,
+    return render_template("lesson.html", example=EXAMPLES[slug], item=item, result=result, nxt=nxt,
                            note=get_db().execute("SELECT * FROM study_notes WHERE slug=?", (slug,)).fetchone(),
                            best=progress(g.user["id"]).get(slug), real_topic=real_topics.get(slug))
 
@@ -131,6 +149,7 @@ def skill_progress():
         (f"practice/{slug}", item["title"], url_for("learn.practice_scenario", slug=slug))
         for slug, item in SCENARIOS.items()
     ] + [
+        ("analyst-desk", "Read a market terminal", url_for("learn.desk")),
         ("studio-exam", "Personal practice exam", url_for("learn.studio") + "#exam"),
         ("trading-lab", "Predict and explain a trade", url_for("learn.trading_lab")),
         ("company-comparison", "Compare company financials", url_for("learn.company_comparison")),
@@ -181,7 +200,7 @@ def trading_lab():
             result["mastered"] = (selected["order"] == "limit" and selected["fill"] == result["session"]
                                   and selected["settlement"] == result["settlement"])
             record_skill(get_db(), g.user["id"], "trading-lab", result["mastered"])
-    return render_template("trading_lab.html", selected=selected, result=result, error=error,
+    return render_template("trading_lab.html", example=EXAMPLES["orders"], selected=selected, result=result, error=error,
                            quotes=LAB_QUOTES, cash=LAB_CASH, limit=LAB_LIMIT), 400 if error else 200
 
 
@@ -212,6 +231,12 @@ def ask_tutor():
     if topic and item is None:
         abort(404)
     question = request.form.get("question", "").strip()
+    if request.method == "GET" and item and request.args.get("coach"):
+        question = "Teach me this with a small example. Explain the words first, then guide me through one practice decision and ask me to predict what happens."
+    if request.method == "GET" and not topic and request.args.get("term"):
+        term = request.args["term"][:100]
+        if term in dict(handbook()):
+            question = f"Explain {term} to a beginner with one everyday example. Then ask me a practice question."
     answer = error = None
     status = 200
     available = tutor.enabled()
@@ -222,17 +247,19 @@ def ask_tutor():
             error, status = f"Enter a question up to {tutor.MAX_QUESTION_LENGTH} characters.", 400
         else:
             context = {"question": question}
-            if item:
-                context.update(lesson=item[1], sections=item[7])
-                context.update(lesson_slug=item[0], lesson_level=item[2],
-                               lesson_minutes=item[3], lesson_intro=item[6])
             try:
                 from . import attachments
                 files = attachments.uploads()
                 if files:
                     answer = attachments.explain(question, files, item[1] if item else "")
                 else:
-                    answer = tutor.explain_with_tools("Explain the learner’s question.", context)
+                    if item:
+                        context.update(teaching.lesson_context(topic, question))
+                        context["lesson_level"] = teaching.level_for(topic)
+                    answer = tutor.explain_with_tools(
+                        "Explain the learner’s question. For New or Review use simple words, small numbers "
+                        "and one worked example. For Practice or Secure add a realistic risk or exception. "
+                        "When teaching, end with a prediction to check understanding. Keep it under 180 words.", context)
             except tutor.TutorUnavailable as exc:
                 error, status = exc.reason, exc.status
     return render_template(
@@ -291,8 +318,19 @@ def portfolio_challenge():
     ), 400 if error else ai_status if ai_error else 200
 
 
-@learn.get("/glossary")
-def glossary():
+@learn.route("/desk", methods=["GET", "POST"])
+def desk():
+    marks = None
+    if request.method == "POST":
+        answers = [request.form.get(f"choice{i}") for i in range(len(DESK))]
+        if any(a not in [str(j) for j in range(len(q[3]))] for a, q in zip(answers, DESK)):
+            abort(400)
+        marks = [int(a) == q[4] for a, q in zip(answers, DESK)]
+        record_skill(get_db(), g.user["id"], "analyst-desk", all(marks))
+    return render_template("desk.html", checks=DESK, marks=marks)
+
+
+def handbook():
     from .help import BASICS, HELP  # noqa: PLC0415
     terms = {}
     for entry in HELP.values():
@@ -300,9 +338,27 @@ def glossary():
             terms.setdefault(term, meaning)
     for term, meaning in BASICS:
         terms.setdefault(term, meaning)
+    for lesson in LESSONS:
+        for term, meaning in lesson[7]:
+            if term not in {"Before", "After", "An example", "The idea", "The limits", "Using it",
+                            "Using them", "How it works", "Limits", "Why test", "Review"}:
+                terms.setdefault(term, meaning)
+    for label in ("Audit log", "Best score", "Catalog", "Checkpoint", "CSV", "Delete account",
+                  "Getting around", "Glossary", "Goal", "Password", "Recovery code", "Username"):
+        terms.pop(label, None)
+    terms.update(CONCEPTS)
+    terms.update(EXTRA)
+    return sorted({key.casefold(): (key, value) for key, value in terms.items()}.values(),
+                  key=lambda pair: pair[0].casefold())
+
+
+@learn.get("/glossary")
+def glossary():
+    query = request.args.get("q", "").strip()[:100]
+    terms = handbook()
+    matches = [pair for pair in terms if query.casefold() in " ".join(pair).casefold()]
     return render_template(
-        "glossary.html",
-        terms=sorted(terms.items(), key=lambda kv: kv[0].lower()),
+        "glossary.html", query=query, count=len(terms), terms=matches,
         flashcards=request.args.get("mode") == "flashcards",
     )
 
@@ -382,14 +438,17 @@ def studio():
 @learn.route("/study", methods=["GET", "POST"])
 def study():
     """Retrieve authored material locally. Keep practice independent of graded attempts."""
-    from .knowledge import words, CONCEPTS
+    from .knowledge import words
 
     query = request.values.get("q", "").strip()[:180]
     terms = words(query)
     picks = recommended(g.user["id"], progress(g.user["id"]))
-    concept = max(CONCEPTS, key=lambda name: len(words(name) & terms), default=None)
-    if concept and not words(concept) & terms:
-        concept = None
+    definitions = dict(handbook())
+    concept = next((name for name in definitions if name.casefold() == query.casefold()), None)
+    if concept is None and terms:
+        concept = max(definitions, key=lambda name: (len(words(name) & terms), -len(words(name))), default=None)
+        if concept and not words(concept) & terms:
+            concept = None
 
     def score(item):
         return 4 * len(words(item[1]) & terms) + len(words(str(item[6:8])) & terms)
@@ -413,6 +472,6 @@ def study():
                            (g.user["id"],)).fetchone()[0]
     return render_template("study.html", query=query, due=due, warnings=warnings,
                            last=trades[0] if trades else None, item=item, section=sections[0], matched=matched[:3],
-                           concept=concept, definition=CONCEPTS.get(concept), question=question, choices=choices,
+                           concept=concept, definition=definitions.get(concept), question=question, choices=choices,
                            answer=answer, correct=correct, why=why, index=index, picks=picks,
                            note=get_db().execute("SELECT * FROM study_notes WHERE slug=?", (item[0],)).fetchone())

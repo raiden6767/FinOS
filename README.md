@@ -105,6 +105,10 @@ For USD cash dividends, run `python -m flask --app finos import-dividends --help
 
 ## Learn
 
+Start with the [trading handbook](docs/TRADING_HANDBOOK.md) or search **Trading from A to Z** inside Learn. Use **Info** in the sidebar for the current page. Each lesson has a worked example, prediction and explanation. The next step considers your latest check, the average of up to three recent checks and campaign mistakes. Your best quiz score stays separate. The analyst desk at `/learn/desk` tests seven terminal research skills using fictional cases. FinOS offers practice and does not provide a Bloomberg qualification.
+
+To regenerate the handbook after updating course material, run `python -m scripts.export_handbook`.
+
 Choose **Learn → Hands-on exercises → Personal practice** for the private spot journal, flashcards, chart exercise, stress test and five-question exam. For a populated example, choose **Explore a fresh demo account** on the sign-in page. Demo records remain in the local database after sign-out. See the [demo, diagrams and viva notes](docs/PERSONAL_PRACTICE.md).
 
 **Learn** organizes 22 lessons into Investment foundations, Trading and execution, and Derivatives and research. Each lesson ends with a quiz. FinOS saves your best score and marks 70% or higher as passing.
@@ -118,6 +122,14 @@ In the **Portfolio challenge**, allocate a hypothetical $10,000, compare the dow
 Open a simulated spot receipt to see **Trade autopsy**, covering accepted orders when submission data exists, fee and cash movement, settlement, realized results, and linked journal notes.
 
 ### Optional AI tutor
+
+Choose **Teach this page** in a signed-in workspace to open a short explanation in place. With a configured model this sends a compact authored page brief. Otherwise FinOS identifies the response as offline notes. Switch between Adaptive, First steps, Step by step and Analyst. Adaptive starts simply, supports review after mistakes and adds stress tests for secure topics.
+
+Use **Explain it in my own words** to send a short explanation for coaching. The tutor can point out a misconception and ask you to apply the idea to a different example. This does not change your grade or place an order.
+
+Use **Check my understanding** to try a local question. Its result updates the recent practice recommendation and missed questions join spaced review. Course grades remain separate. **Explain my answer** on quizzes and the analyst desk sends only the selected exercise and reasoning. **Explain my prediction** in order practice uses the simulator’s calculated fill and settlement. Personal selections are included only when sharing and personalization are enabled. Reading and grading need no model calls.
+
+FinOS has no daily or per-minute tutor quota. Provider pricing and rate limits apply. Each answer has bounded tool steps, context size and timeouts to stop runaway requests. See Tutor controls → Model usage for reported token counts.
 
 Open **Tutor → Tutor controls** at `/agent` for local demonstrations, walkthroughs, memory and trading permissions. Try “Show me how a stop-loss order works” or “How do I use historical replay?” These work without an API key. Historical replay needs imported daily prices. The separate next-open demonstration uses bundled observations.
 
@@ -184,17 +196,19 @@ Try “What went wrong in my last trade? Compare my journal plan and the effect 
 
 The exact commands above for trades, cancellations, watchlists and session changes run through a local parser. Natural-language requests use the configured model. **Confirm virtual action** submits a signed proposal that expires after two minutes. Quantities, ownership, market state, and balances are checked by FinOS. Synthetic market orders reject price moves more than 2% against the displayed reference. Limit orders may stay open. Filled trades cannot be erased. A sale to close an existing position is a new transaction with its own costs.
 
-**Direct tutor control** is optional under **Tutor controls**. For 30 minutes in the current login, the dock immediately submits supported orders, alerts, cancellations, funding, watchlist and market session actions, including actions requested through the model. This permission operates independently of the narrower trading grant. Stop it from Tutor controls. Models can misunderstand you. A reset always requires typing `RESET` and clicking **Confirm reset**. Reset archives prior records and preserves your login, recovery, tutor connection and privacy choices. It does not purge historical data.
+**Direct tutor control** starts enabled and stays enabled until stopped under **Tutor controls**. The dock immediately submits supported orders, alerts, cancellations, funding, watchlist and market session actions, including actions requested through the model. This permission operates independently of the narrower trading grant. Stop it from Tutor controls. Models can misunderstand you. A reset always requires typing `RESET` and clicking **Confirm reset**. Reset archives prior records and preserves your login, recovery, tutor connection and privacy choices. It does not purge historical data.
 
 Try “Can you help me buy a stock?” and reply with a company or ticker and a quantity. For other operations, start a request with “Control” to make the model’s FinOS tool available. A model supporting native tools can request a registered action, offer a destination or prepare a form on the current page. Choose **Fill and review** and submit the form yourself. Credential and administrative forms are excluded.
 
-Only grant access for immediate virtual execution if you want it. Under **Tutor controls**, choose Stock or ETF, cumulative USD limit, operation count and minutes. Sales and cancellations require separate checkboxes. Type `delegate buy 1 AAPL` to execute without another confirmation. **Revoke access** stops future executions. Review the receipt under Recent tasks. Other forms remain under your control.
+For narrower trading permissions, stop direct control first and use a limited grant. Under **Tutor controls**, choose Stock or ETF, cumulative USD limit, operation count and minutes. Sales and cancellations require separate checkboxes. Type `delegate buy 1 AAPL` to execute without another confirmation. **Revoke access** stops future executions. Review the receipt under Recent tasks. Other forms remain under your control.
 
 **Privacy.** The configured model receives your question and selected context. Personal evidence sharing, personalization, practice tracking, memory and proactive suggestions have separate controls. For form requests the dock can send editable field names. Current field values, raw page text and hidden form controls stay out of model context. With memory on, up to three short exchanges remain in the tab. Follow-ups may include the last pair. Optional automatic coaching sends a trade summary when sharing and personalization are enabled. Never type credentials into chat, objectives or journals. Clearing learning memory preserves financial records, course results and execution receipts.
 
 You can ask general finance and coursework questions without selecting a lesson. For example, ask “How do I calculate the weighted average cost of capital?” or “How does refinancing change total interest?” Models with tool support can retrieve saved replay orders, dividends, Monte Carlo summaries, backtests, campaign results, options, alerts, settlements, assignment reflections and journal entries. Ask for trade totals by symbol, mode and UTC date range. Realized results include fees and remain grouped by currency.
 
 ## Market discovery
+
+Use **Company market** to filter by India, United States or International (other countries). The main simulator uses practice tickers and fictional USD prices. Use the India lab for INR exercises. Company labels do not imply live exchange listings.
 
 In **Markets**, save instruments to your **Watchlist** and reorder them with the move controls. The full market list can sort by gains or losses since the preceding synthetic stage.
 

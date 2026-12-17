@@ -50,5 +50,6 @@ def update(symbol, change=None):
         return redirect(url_for("ticket", symbol=symbol), code=303)
     return redirect(url_for("markets", view="watchlist" if request.form.get("view") == "watchlist" else None,
                             q=request.form.get("q", "")[:80] or None,
+                            region=request.form.get("region", "")[:16] or None,
                             kind=request.form.get("kind", "")[:12] or None,
                             sort=request.form.get("sort", "")[:12] or None), code=303)

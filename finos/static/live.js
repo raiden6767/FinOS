@@ -47,11 +47,16 @@ document.addEventListener("DOMContentLoaded", () => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 8000);
     try {
-      const response = await fetch("/api/quotes", { signal: controller.signal, headers: { Accept: "application/json" } });
+      // First load populates the command palette. Subsequent ticks only update visible instruments.
+      const tickers = new Set(Array.from(document.querySelectorAll("[data-live],[data-live-line]"),
+        el => el.dataset.live || el.dataset.liveLine));
+      const filter = symbols.length && tickers.size && tickers.size < 100
+        ? "?" + new URLSearchParams({symbols:[...tickers].join(",")}) : "";
+      const response = await fetch("/api/quotes" + filter, { signal: controller.signal, headers: { Accept: "application/json" } });
       if (!response.ok) return;
       const { quotes } = await response.json();
       if (document.hidden) return;
-      symbols = Object.keys(quotes);
+      if (!filter) symbols = Object.keys(quotes);
       document.querySelectorAll("[data-live]").forEach(el => {
         const q = quotes[el.dataset.live];
         if (!q) return;

@@ -200,3 +200,24 @@ ASSETS = {asset.symbol: asset for asset in (
     _A("QBIT", "Quantabit Systems", "Stock", 4500, (100, 100, 100, 158), 1, "Computing", "Error-corrected quantum hardware.", 3, 4500),
 )}
 IPO_ALLOCATION = {"NVRA": 22, "ORBT": 35, "LUMA": 28, "QBIT": 15}  # percent of requested shares allocated
+
+
+def _add_companies():
+    from .companies import COMPANIES
+
+    regions = {a.symbol: "United States" for a in ASSETS.values() if a.kind == "Stock" and not a.is_ipo}
+    for region, sectors in COMPANIES.items():
+        for sector, names in sectors.items():
+            for row in names.split("|"):
+                symbol, name = row.split(" ", 1)
+                if symbol in ASSETS:
+                    raise ValueError(f"Duplicate practice ticker {symbol}")
+                rng = Random(symbol)
+                moves = (100, rng.randint(96, 112), rng.randint(85, 105), rng.randint(91, 115))
+                ASSETS[symbol] = Asset(symbol, name, "Stock", rng.randint(350, 32000), moves,
+                                       sector=sector, about=f"{region} · {sector}. Fictional USD prices for practice.")
+                regions[symbol] = region
+    return regions
+
+
+REGIONS = _add_companies()

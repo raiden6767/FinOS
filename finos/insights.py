@@ -4,7 +4,7 @@
 import time
 from collections import defaultdict
 
-from flask import Blueprint, g, jsonify, redirect, render_template, url_for
+from flask import Blueprint, g, jsonify, redirect, request, render_template, url_for
 
 from .content import ASSETS, MARKET_STAGES
 from .market_series import live_price, session_change
@@ -92,7 +92,12 @@ def quotes():
         return jsonify(error="auth_required"), 401
     stage, now = g.user["stage"], time.time()
     out = {}
-    for asset in ASSETS.values():
+    selected = request.args.get("symbols", "")
+    universe = ASSETS.values()
+    if selected:
+        names = dict.fromkeys(selected[:2048].split(","))
+        universe = (ASSETS[name] for name in names if name in ASSETS)
+    for asset in universe:
         if not asset.listed(stage):
             continue
         out[asset.symbol] = {"price": asset.price(stage) if asset.kind == "Fund" else live_price(asset, stage, now), "base": asset.price(stage)}

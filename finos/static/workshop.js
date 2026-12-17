@@ -108,7 +108,9 @@
       const read=audioButton("Read answer","M3 9h4l5-4v14l-5-4H3ZM16 8q4 4 0 8M19 5q7 7 0 14",()=>{
         const answer=[...coach.querySelectorAll("li.tutor")].reverse().find(li=>li.textContent.trim());
         if(!answer) return;
-        const speech=new SpeechSynthesisUtterance(answer.textContent);
+        const spoken=answer.cloneNode(true);
+        spoken.querySelectorAll("details,small").forEach(node=>node.remove());
+        const speech=new SpeechSynthesisUtterance(spoken.textContent);
         speech.onend=speech.onerror=()=>{read.hidden=false;stop.hidden=true;};
         read.hidden=true;
         stop.hidden=false;

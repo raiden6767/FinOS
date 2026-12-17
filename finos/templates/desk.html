@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% block title %}Analyst desk · FinOS{% endblock %}
+{% block content %}
+<div class="section-heading"><div><h1>Analyst desk</h1>
+<p>Practice Bloomberg Terminal conventions with fictional data. No subscription or live quotes needed.</p></div>
+<a href="{{ url_for('learn.glossary') }}">Trading handbook</a></div>
+<section class="terminal spotlight primer">
+<h2>Start with a security</h2>
+<p>On a terminal, type the ticker and market, choose the asset class and press GO. For example, AAPL US Equity DES GO opens a security description. Check the listing, currency and timestamp. Then use FA for financial statements, RV for peers or GP for a price graph.</p>
+<p>For each independent case below, say what you expect before choosing. Finish by writing a research note in your journal with one fact, one assumption and one risk.</p>
+{% if marks %}<p role="status">{{ marks|sum }} / {{ checks|length }} correct. {{ 'All checks passed. Try comparing two companies.' if marks|min else 'Review the highlighted explanations, then try again.' }}</p>{% endif %}
+</section>
+<form method="post" class="stack">{{ csrf() }}
+{% for title, fact, question, options, correct, why in checks %}
+{% set field = 'choice' ~ loop.index0 %}
+<section class="terminal spotlight primer">
+<h2>{{ loop.index }} · {{ title }}</h2><p>{{ fact }}</p>
+<fieldset><legend>{{ question }}</legend>
+{% for option in options %}<label class="check"><input type="radio" required name="{{ field }}" value="{{ loop.index0 }}" {% if request.form.get(field) == loop.index0|string %}checked{% endif %}> {{ option }}</label>{% endfor %}
+</fieldset>
+{% if marks %}<p><strong>{{ 'Correct.' if marks[loop.index0] else 'Try again.' }}</strong> {{ why }}</p>
+<button type="button" class="secondary" data-teach="desk" data-index="{{ loop.index0 }}" data-pick="{{ request.form.get(field) }}">Review my reasoning</button>{% endif %}
+</section>
+{% endfor %}
+<div class="action-row"><button>Check all seven</button><a href="{{ url_for('learn.company_comparison') }}">Compare companies</a><a href="{{ url_for('journal.index') }}">Journal</a></div>
+</form>
+{% endblock %}

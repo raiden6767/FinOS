@@ -135,6 +135,91 @@
       send.disabled=false; form.removeAttribute("aria-busy");
     }
   }
+  const depth = dock.querySelector("[data-depth]");
+  try { depth.value = localStorage.getItem("finos-depth") || "auto"; } catch {}
+  depth.onchange = () => {
+    try { localStorage.setItem("finos-depth", depth.value); } catch {}
+  };
+  function practiceCheck(check) {
+    const row = add("tutor",check.prompt);
+    check.choices.forEach((choice, pick) => button(row, choice, async () => {
+      if (current) return;
+      const buttons = row.querySelectorAll("button");
+      buttons.forEach(b => b.disabled = true);
+      const grade = await call("/tutor/check",{token:check.token,pick});
+      if (grade.error) {
+        buttons.forEach(b => b.disabled = false);
+        add("tutor",grade.error);
+        return;
+      }
+      buttons[pick].setAttribute("aria-pressed","true");
+      const note = add("tutor",(grade.correct ? "Correct. " : "Let’s revisit that. ") + grade.why);
+      button(note,"Explain my answer",()=>teach({subject:"quiz",topic:grade.topic,index:grade.index,pick}));
+      if (grade.next) button(note,"Next question",()=>practiceCheck(grade.next));
+      else note.append(make("a",{href:"/learn/"+grade.topic,textContent:"Take the lesson quiz"}));
+    }));
+  }
+  function teachBack(row,fields) {
+    const panel = make("details",{className:"teach-back"});
+    const draft = make("textarea",{rows:3,maxLength:800,required:true,
+      placeholder:"I think this works because…",ariaLabel:"My explanation"});
+    const review = make("form",{className:"stack"});
+    review.append(draft,make("button",{type:"submit",className:"secondary",textContent:"Check my reasoning"}));
+    review.onsubmit = event => {
+      event.preventDefault();
+      if (current || !draft.value.trim()) return;
+      panel.open=false;
+      teach({...fields,reasoning:draft.value.trim()});
+    };
+    panel.append(make("summary",{textContent:"Explain it in my own words"}),review);
+    panel.ontoggle = () => {
+      if (panel.open) {
+        draft.focus({preventScroll:true});
+        panel.scrollIntoView({block:"nearest"});
+      }
+    };
+    row.append(panel);
+  }
+  async function teach(fields, style=depth.value) {
+    if (current) return;
+    if (!dock.open) dock.showModal();
+    const title = fields.term || (["quiz","desk","lab"].includes(fields.subject) ? "Review my answer" :
+      fields.subject === "lesson" ? "Teach this lesson" : "Teach this page");
+    add("learner", fields.reasoning || title);
+    const result = await task("/tutor/teach",{...fields,style});
+    const row = add("tutor",result.error || result.answer);
+    if (result.error) {
+      row.setAttribute("role","alert");
+      button(row,"Retry",()=>teach(fields,style));
+      return;
+    }
+    const tokens = result.audit?.reported_tokens;
+    row.append(make("small",{textContent:"\n"+result.source+(tokens ? " · "+tokens+" reported tokens" : "")}));
+    if (dock.dataset.memory==="1") {
+      turns.push({role:"learner",text:title},{role:"tutor",text:result.answer.slice(0,240)});
+      turns.splice(0,Math.max(0,turns.length-6));
+    }
+    if (result.source==="AI tutor") {
+      if (result.style!=="simple") button(row,"Make it simpler",()=>teach(fields,"simple"));
+      if (result.style!=="analyst") button(row,"Go deeper",()=>teach(fields,"analyst"));
+    }
+    if (result.check) button(row,"Check my understanding",()=>practiceCheck(result.check));
+    if (result.source==="AI tutor") teachBack(row,fields);
+    if (result.lesson) {
+      const links=make("div",{className:"reply-actions"});
+      links.append(make("a",{href:result.lesson,textContent:"Read lesson"}),make("a",{href:result.practice,textContent:"Try it in FinOS"}));
+      row.append(links);
+    }
+    row.scrollIntoView({block:"start"});
+    input.focus({preventScroll:true});
+  }
+  document.querySelectorAll("[data-teach]").forEach(el=>el.addEventListener("click",()=>{
+    const {teach:subject,topic,term,index,pick} = el.dataset;
+    const fields = {subject,topic:topic || dock.dataset.topic,term:term || "",index:index ?? "",pick:pick ?? ""};
+    if (subject==="lab") Object.assign(fields,{order:el.dataset.order,fill:el.dataset.fill,settle:el.dataset.settle});
+    if (subject==="page") Object.assign(fields,{screen:dock.dataset.screen,module:dock.dataset.module});
+    teach(fields);
+  }));
   async function demo(key) {
     if (!dock.open) dock.showModal();
     const data = await task("/agent/demo/"+encodeURIComponent(key),{});
@@ -190,7 +275,9 @@
     add("learner",[message,...attachments.map(f=>"File · "+f.name)].join("\n"));
     const items = /^(?:(?:please|can you|could you|would you|help me|i want (?:you )?to) )*(control|fill|set|submit|create|make|update|change|enter|configure|adjust|put|use|show me the controls)\b/i.test(message) ? pageForms() : [];
     const forms = JSON.stringify(items.map(({fields,purpose})=>({purpose,fields:fields.map(el=>el.name)})));
-    const data = await task(dock.dataset.chat,{message,attachments,forms,page:location.pathname,history:JSON.stringify(turns.slice(-2))});
+    const data = await task(dock.dataset.chat,{message,attachments,forms,page:location.pathname,
+      screen:dock.dataset.screen,subject:"page",module:dock.dataset.module,topic:dock.dataset.topic,
+      style:depth.value,history:JSON.stringify(turns.slice(-2))});
     const row = add("tutor",data.error || data.answer || data.result?.answer || "Check recent tasks for results.");
     if (data.error) {
       row.setAttribute("role","alert");
@@ -213,6 +300,7 @@
       button(row,"Refresh wallet",()=>location.reload());
     }
     for (const question of data.choices || []) button(row,question,()=>{input.value=question; form.requestSubmit();});
+    if (data.check) button(row,"Check my understanding",()=>practiceCheck(data.check));
     if (data.proposal) proposal(data.proposal);
     if (data.fill) offerFill(row,items[data.fill.form],data.fill.values);
     for (const action of data.actions || []) {

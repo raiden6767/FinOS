@@ -388,7 +388,7 @@ def route(message, page="", history=()):
         and prefs["memory"]
         and history
         and re.search(
-            r"^(?:why[?.! ]*$|(?:explain|expand|clarify|repeat|show|what about|how about|what does|can you explain) (?:it|that|this|the previous|those|more)\b|tell me more|go on)",
+            r"^(?:why[?.! ]*$|(?:make it simpler|give me an example|go deeper|simplify that|explain again)[?.! ]*$|(?:explain|expand|clarify|repeat|show|what about|how about|what does|can you explain) (?:it|that|this|the previous|those|more)\b|tell me more|go on)",
             message,
             re.IGNORECASE,
         )

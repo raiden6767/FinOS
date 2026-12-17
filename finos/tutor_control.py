@@ -2,12 +2,12 @@
 
 import json
 import re
-import time
 
-from flask import abort, current_app, g, request, session, url_for
+from flask import abort, current_app, g, request, url_for
 
 from . import coach_actions
 from .db import get_db
+from .orchestrator import preferences
 
 LABELS = {
     "reset_all": "Reset everything in this practice account? Archive your old wallet, trades, study progress, tutor memory and settings. Start with $10,000. Keep your login, recovery, privacy choices and tutor connection. This cannot be undone.",
@@ -137,7 +137,7 @@ def preview(action):
         "funding",
         "alert",
     ):
-        proposal["direct"] = session.get("tutor_direct_until", 0) > time.time()
+        proposal["direct"] = bool(preferences().get("direct_control", 1))
     return proposal
 
 
@@ -149,7 +149,7 @@ SPEC = {
         "alert AAPL above 250, clear alerts, clear watchlist, revoke delegation, clear memory, reset wallet or reset everything. "
         "For other actions use inspect to find current page forms and destinations, then fill or open. "
         "Use values as a JSON string mapping field names to strings. Never invent missing order details. "
-        "These are proposals. The learner reviews changes before submission."
+        "Supported virtual commands execute by default. Only issue commands explicitly requested by the learner."
     ),
     "parameters": {
         "type": "object",
@@ -180,8 +180,6 @@ def enable(message, page):
 
 
 def forms():
-    from .orchestrator import preferences
-
     if not preferences()["sharing"]:
         return []
     raw = request.form.get("forms", "[]")

@@ -19,7 +19,7 @@ from .admin import admin, register_admin_cli
 from .backup import register_backup_cli
 from .book import affordable_units, book_levels, execute_depth_order
 from .catalog import MAX_BYTES as IMPORT_MAX_BYTES, register_cli, search_catalog
-from .content import ASSETS, MARKET_STAGES, set_market_day
+from .content import ASSETS, REGIONS, MARKET_STAGES, set_market_day
 from .db import close_db, get_db as db, migrate
 from .dividends import register_dividend_cli
 from .equity import equity_history, mark_equity
@@ -33,7 +33,7 @@ from .derivs import derivs, extra_equity, risk_summary, settle_derivatives
 from .insights import insights
 from .pro import check_alerts, deliver_alerts, pro
 from .ipo import allocate_ipos, ipo
-from .help import BASICS, for_endpoint
+from .help import BASICS, page_info
 from .account import account, new_recovery_code
 from .goals import goals
 from .journal import journal
@@ -214,7 +214,11 @@ def create_app(config=None):
 
     @app.context_processor
     def page_help():
-        return {"help_page": for_endpoint(request.endpoint), "help_basics": BASICS}
+        info = page_info(request.endpoint)
+        fallback = ("Page guide", "Use this screen to work through the task below.",
+                    ["Read the instructions and check the units or dates shown.",
+                     "Review your inputs before submitting. Use the handbook for unfamiliar words."], [])
+        return {"help_page": info or fallback, "infer_help": not info, "help_basics": BASICS}
 
     @app.context_processor
     def market_chrome():
@@ -251,7 +255,7 @@ def create_app(config=None):
             line = lambda values: " ".join(f"{i * step:.1f},{height - 4 - (v - low) * (height - 8) / span:.1f}" for i, v in enumerate(values))
             return line(tail), line(window)
 
-        tape = [{"symbol": a.symbol, "price": a.price(stage), "change": change(a)} for a in ASSETS.values() if a.listed(stage)]
+        tape = [{"symbol": a.symbol, "price": a.price(stage), "change": change(a)} for a in list(ASSETS.values())[:18] if a.listed(stage)]
         side = None
         if g.get("user"):
             held = sum(total_cents(a.price(stage), r["units"]) for r in db().execute(
@@ -403,12 +407,14 @@ def create_app(config=None):
         kind = request.args.get("kind", "")
         watching = request.args.get("view") == "watchlist"
         sort = request.args.get("sort", "")
+        region = request.args.get("region", "")
         watched = watched_symbols(db(), g.user["id"])
         universe = [ASSETS[symbol] for symbol in watched if symbol in ASSETS] if watching else ASSETS.values()
         universe = [a for a in universe if a.listed(g.user["stage"])]
         selected = [
             asset for asset in universe
-            if (not kind or kind == asset.kind)
+            if (not region or REGIONS.get(asset.symbol) == region)
+            and (not kind or kind == asset.kind)
             and query.casefold() in f"{asset.symbol} {asset.name}".casefold()
         ]
         stage = g.user["stage"]
@@ -421,7 +427,7 @@ def create_app(config=None):
         page = min(pages, max(1, request.args.get("page", 1, type=int)))
         if not watching:
             selected = selected[(page - 1) * size:page * size]
-        return render_template("markets.html", assets=selected, page=page, pages=pages, query=query, kind=kind, sort=sort,
+        return render_template("markets.html", assets=selected, region=region, regions=REGIONS, page=page, pages=pages, query=query, kind=kind, sort=sort,
                                stage=MARKET_STAGES[stage], changes=changes, watching=watching, watched=watched,
                                first_run=not db().execute("SELECT 1 FROM trades WHERE user_id = ?", (g.user["id"],)).fetchone())
 
@@ -970,8 +976,8 @@ def create_app(config=None):
                  old["tutor_base_url"],old["tutor_model"],old["tutor_coach"])).lastrowid
             connection.execute("UPDATE users SET tutor_key=? WHERE id=?", (seal(new_id,key),new_id))
             connection.execute("DELETE FROM agent_grants WHERE user_id=?", (old["id"],))
-            connection.execute("INSERT INTO agent_preferences(user_id,memory,activity,personalize,proactive,sharing,days) "
-                               "SELECT ?,memory,activity,personalize,proactive,sharing,days FROM agent_preferences WHERE user_id=?", (new_id,old["id"]))
+            connection.execute("INSERT INTO agent_preferences(user_id,memory,activity,personalize,proactive,sharing,direct_control,days) "
+                               "SELECT ?,memory,activity,personalize,proactive,sharing,direct_control,days FROM agent_preferences WHERE user_id=?", (new_id,old["id"]))
             post_cash(connection, new_id, STARTING_CASH)
             mark_equity(connection, new_id, "opening")
             if not full:

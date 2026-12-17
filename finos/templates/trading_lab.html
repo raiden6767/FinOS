@@ -5,6 +5,12 @@
   <h1>Guided trading lab</h1>
   <p>Choose an order, predict what will happen, and compare your answers with a simulated receipt.</p>
 </div></div>
+<section class="terminal spotlight primer">
+<h2>Before you place the order</h2>
+{% include '_worked.html' %}
+<p>Find the first session that meets your price rule. That is the fill in this exercise. Move one session forward for delivery, called settlement.</p>
+<a href="{{ url_for('learn.ask_tutor',lesson='orders',coach=1) }}">Explain orders with AI</a> · <a href="{{ url_for('learn.lesson',slug='settlement') }}">Learn settlement</a>
+</section>
 <div class="overview-grid">
   <section class="terminal spotlight wide-2" aria-labelledby="lab-plan">
     <h2 id="lab-plan">Plan the order</h2>
@@ -50,6 +56,7 @@
       <dt>Cash debited</dt><dd>{{ result.debit | money }}. Your exercise balance is {{ result.cash_left | money }}.</dd>
       <dt>Share available to sell</dt><dd>{{ result.settlement }}. You predicted {{ selected.settlement }}.</dd>
     </dl>
+    <p><button type="button" class="secondary" data-teach="lab" data-order="{{ selected.order }}" data-fill="{{ selected.fill }}" data-settle="{{ selected.settlement }}">Explain my prediction</button></p>
   </section>
   {% endif %}
 </div>

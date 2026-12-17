@@ -2,6 +2,10 @@
 {% block title %}{{ item[1] }} · Learn · FinOS{% endblock %}
 {% block content %}
 <div class="section-heading"><div><h1>{{ item[1] }}</h1><p>{{ item[2] }} · {{ item[3] }} min · {{ item[6] }}</p></div></div>
+<section class="terminal spotlight primer"><small>BEFORE YOU PRACTICE</small>
+{% include '_worked.html' %}
+<button type="button" class="secondary" data-teach="lesson" data-topic="{{ item[0] }}">Walk me through this</button> · <a href="{{ url_for('learn.glossary') }}">Trading handbook</a>
+</section>
 <div class="overview-grid">
   <section class="terminal spotlight wide-2" aria-label="Lesson">{% for heading, text in item[7] %}<h2>{{ heading }}</h2><p>{{ text }}</p>{% endfor %}
     {% include "_study_note.html" %}<a href="{{ url_for('learn.study',topic=item[0]) }}">Practice with Study partner</a>
@@ -13,10 +17,11 @@
       {% for q in item[8] %}{% set i = loop.index0 %}
       <fieldset><legend>{{ loop.index }}. {{ q[0] }}</legend>
         {% for opt in q[1] %}<label class="check"><input type="radio" name="q{{ i }}" value="{{ loop.index0 }}" required{% if result and result.picks[i] == loop.index0 | string %} checked{% endif %}> {{ opt }}</label>{% endfor %}
-        {% if result %}<p class="muted">{{ 'Correct.' if result.marks[i] else 'Not quite.' }} {{ q[3] }}</p>{% endif %}
+        {% if result %}<p class="muted">{{ 'Correct.' if result.marks[i] else 'Not quite.' }} {{ q[3] }}</p>
+        <button type="button" class="secondary" data-teach="quiz" data-topic="{{ item[0] }}" data-index="{{ i }}" data-pick="{{ result.picks[i] }}">Explain my answer</button>{% endif %}
       </fieldset>{% endfor %}
       <div class="lp-cta"><button type="submit">{{ 'Try again' if result else 'Check answers' }}</button>
-        {% if result and nxt %}<a class="button secondary" href="{{ url_for('learn.lesson', slug=nxt[0]) }}">Next: {{ nxt[1] }}</a>{% endif %}
+        {% if result and result.score * 100 < result.total * 70 %}<a class="button secondary" href="{{ url_for('learn.study', topic=item[0]) }}">Practice this again</a>{% elif result and nxt %}<a class="button secondary" href="{{ url_for('learn.lesson', slug=nxt[0]) }}">Next: {{ nxt[1] }}</a>{% endif %}
         <a class="button secondary" href="{{ url_for('learn.index') }}">All lessons</a></div>
     </form></section>
 </div>

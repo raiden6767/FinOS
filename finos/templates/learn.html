@@ -7,26 +7,17 @@
   <a class="button secondary" href="{{ url_for('learn.skill_progress') }}">Learning progress</a>
 </div>
 
-<div class="action-row"><a class="button secondary" href="/practice-hub">Practice plan and final assessment</a>
-<a class="button secondary" href="/learn/study">Study partner · Ask and practice offline</a></div>
-<nav class="study-links" aria-label="Learning labs"><a href="/learn/workshop/plan">Personal study plan and workshops</a>
-<a href="{{ url_for('real_labs.lessons') }}">Real-data lessons</a>
-<a href="{{ url_for('real_labs.strategies') }}">Real-data strategy lab</a>
-<a href="{{ url_for('real_labs.macro_lab') }}">Macro lab</a>
-<a href="{{ url_for('real_labs.fundamentals') }}">Fundamentals lab</a>
-<a href="{{ url_for('real_labs.portfolio_lab') }}">Portfolio lab</a>
-<a href="{{ url_for('real_labs.exercises') }}">Market exercises</a>
-<a href="{{ url_for('real_labs.india') }}">India lab</a></nav>
 <div class="learn-feature-grid">
-  <section class="terminal learn-feature" aria-labelledby="guided-lab-title">
+  <section class="terminal learn-feature handbook" aria-labelledby="book-title">
     <div>
-      <h2 id="guided-lab-title">Guided trading lab</h2>
-      <p>Pick an order, predict the fill and settlement, then compare your answers with the simulated receipt.</p>
-      <a class="button" href="{{ url_for('learn.trading_lab') }}">Start trading lab</a>
+      <small>REFERENCE BOOK · {{ term_count }} ENTRIES</small>
+      <h2 id="book-title">Trading from A to Z</h2>
+      <p>What is a share? Why does a price move? Look up words as you practice, from your first order to option Greeks.</p>
+      <form action="{{ url_for('learn.glossary') }}" class="action-row">
+        <input type="search" name="q" placeholder="Find a term, e.g. spread" aria-label="Find a trading term" maxlength="100">
+        <button>Open handbook</button>
+      </form>
     </div>
-    <ol class="lab-sequence" aria-label="Trading lab steps">
-      <li>Choose an order</li><li>Predict the outcome</li><li>Read the receipt</li>
-    </ol>
   </section>
   <section class="terminal learn-progress" aria-labelledby="learning-title">
     <h2 id="learning-title">Lesson progress</h2>
@@ -42,10 +33,36 @@
   </section>
 </div>
 
+<section class="terminal spotlight primer" aria-labelledby="focus-title">
+  <small>YOUR NEXT STEP · {{ focus.status|upper }}</small>
+  <h2 id="focus-title">{{ focus.name }}</h2>
+  {% if focus.count %}<p>Recent average {{ focus.avg }}% across up to three checks. {% if focus.status == 'Review' %}Your recent results suggest another try. Work through this example before retrying.{% else %}Try explaining your answer before you check it.{% endif %}</p>{% endif %}
+  {% if not focus.count and focus.status == 'Review' %}<p>Your practice answers suggest revisiting this topic before the next quiz.</p>{% endif %}
+  {% include '_worked.html' %}
+  <div class="action-row">
+    <a class="button" href="{{ url_for('learn.lesson', slug=focus.slug) }}">Read lesson and take quiz</a>
+    <button type="button" class="secondary" data-teach="lesson" data-topic="{{ focus.slug }}">Teach me here</button>
+    <a class="button secondary" href="{{ url_for(practice) }}">Try it in FinOS</a>
+    <a href="{{ url_for('learn.study',topic=focus.slug) }}">Practice offline</a>
+  </div>
+  <p class="muted">Progress checks run locally. AI only runs when you send a question here.</p>
+</section>
+<div class="action-row"><a class="button secondary" href="/practice-hub">Practice plan and final assessment</a>
+<a class="button secondary" href="/learn/study">Study partner · Ask and practice offline</a></div>
+<nav class="study-links" aria-label="Learning labs"><a href="/learn/workshop/plan">Personal study plan and workshops</a>
+<a href="{{ url_for('real_labs.lessons') }}">Real-data lessons</a>
+<a href="{{ url_for('real_labs.strategies') }}">Real-data strategy lab</a>
+<a href="{{ url_for('real_labs.macro_lab') }}">Macro lab</a>
+<a href="{{ url_for('real_labs.fundamentals') }}">Fundamentals lab</a>
+<a href="{{ url_for('real_labs.portfolio_lab') }}">Portfolio lab</a>
+<a href="{{ url_for('real_labs.exercises') }}">Market exercises</a>
+<a href="{{ url_for('real_labs.india') }}">India lab</a></nav>
 <section class="learn-block" aria-labelledby="practice-tools">
   <div class="section-heading"><h2 id="practice-tools">Hands-on exercises</h2></div>
   <ul class="learn-exercises">
     {% for endpoint, title, description in [
+      ('learn.trading_lab', 'Order practice', 'Predict a fill, then check the receipt and settlement.'),
+      ('learn.desk', 'Analyst desk', 'Read quotes, compare earnings and stress a portfolio with seven terminal exercises.'),
       ('learn.portfolio_challenge', 'Portfolio challenge', 'Allocate virtual cash and compare holding with rebalancing.'),
       ('learn.company_comparison', 'Company comparison', 'Compare company financials and choose what to research.'),
       ('learn.classroom.market_events', 'Market event simulator', 'See how a fictional event affects different holdings.'),

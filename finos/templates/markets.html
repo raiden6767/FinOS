@@ -1,9 +1,10 @@
 {% extends 'base.html' %}
 {% block title %}Markets · FinOS{% endblock %}
 {% block content %}
-<a href="/learn/workshop/quotes">Optional public quotes</a>
+
 <div class="section-heading market-heading">
-  <div><h1>Markets</h1><p>{{ stage }} session · simulated prices</p></div>
+  <div><h1>Markets</h1><p>{{ stage }} session · simulated prices in USD</p></div>
+  <a href="/learn/workshop/quotes">Optional public quotes</a>
   <a class="button secondary" href="/learn/academy/india">India · INR</a>
   <a class="button secondary" href="{{ url_for('catalog') }}">Imported catalog</a>
 </div>
@@ -11,13 +12,17 @@
   <ol class="glossary"><li><strong>1</strong> Pick an instrument below and place a practice order.</li><li><strong>2</strong> Press Advance market to move through the four sessions and watch prices change.</li><li><strong>3</strong> Check Portfolio for profit, loss and risk. Options and short selling are under Instruments.</li></ol></section>{% endif %}
 <section class="terminal spotlight" aria-label="Market instruments">
 <nav class="market-views" aria-label="Market lists">
-  <a href="{{ url_for('markets', q=query or none, kind=kind or none) }}"{% if not watching %} aria-current="page"{% endif %}>All instruments</a>
-  <a href="{{ url_for('markets', view='watchlist', q=query or none, kind=kind or none) }}"{% if watching %} aria-current="page"{% endif %}>Watchlist</a>
+  <a href="{{ url_for('markets', region=region or none, q=query or none, kind=kind or none) }}"{% if not watching %} aria-current="page"{% endif %}>All instruments</a>
+  <a href="{{ url_for('markets', view='watchlist', region=region or none, q=query or none, kind=kind or none) }}"{% if watching %} aria-current="page"{% endif %}>Watchlist</a>
 </nav>
-<nav class="chips" aria-label="Asset classes">{% for option, label in [('', 'All'), ('Stock', 'Stocks'), ('ETF', 'ETFs'), ('Fund', 'Mutual funds'), ('Bond', 'Bonds'), ('Forex', 'Forex'), ('Crypto', 'Crypto'), ('Future', 'Futures')] %}<a class="tag" href="{{ url_for('markets', view='watchlist' if watching else none, kind=option or none, q=query or none, sort=sort or none) }}"{% if kind == option %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+<nav class="chips" aria-label="Asset classes">{% for option, label in [('', 'All'), ('Stock', 'Stocks'), ('ETF', 'ETFs'), ('Fund', 'Mutual funds'), ('Bond', 'Bonds'), ('Forex', 'Forex'), ('Crypto', 'Crypto'), ('Future', 'Futures')] %}<a class="tag" href="{{ url_for('markets', view='watchlist' if watching else none, kind=option or none, region=region or none, q=query or none, sort=sort or none) }}"{% if kind == option %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
 <form class="filters" method="get">
   {% if watching %}<input type="hidden" name="view" value="watchlist">{% endif %}
   <label>Search instruments<input id="market-search" name="q" maxlength="80" value="{{ query }}" placeholder="Symbol or name"></label>
+  <label>Company market<select name="region">
+    <option value="">All markets</option>
+    {% for name in ['India','United States','International'] %}<option{% if region == name %} selected{% endif %}>{{ name }}</option>{% endfor %}
+  </select></label>
   <label>Asset type<select name="kind">
     {% for option, label in [('', 'All assets'), ('Stock', 'Stocks'), ('ETF', 'ETFs'), ('Fund', 'Mutual funds'), ('Bond', 'Bonds'), ('Forex', 'Forex'), ('Crypto', 'Crypto'), ('Future', 'Futures & commodities')] %}
       <option value="{{ option }}"{% if kind == option %} selected{% endif %}>{{ label }}</option>
@@ -29,14 +34,14 @@
     {% endfor %}
   </select></label>{% endif %}
   <button type="submit">Filter</button>
-  {% if query or kind or sort %}<a href="{{ url_for('markets', view='watchlist' if watching else none) }}">Clear filters</a>{% endif %}
+  {% if query or kind or sort or region %}<a href="{{ url_for('markets', view='watchlist' if watching else none) }}">Clear filters</a>{% endif %}
 </form>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Instruments">
   <table>
     <thead><tr><th scope="col">Instrument</th><th scope="col">Type</th><th scope="col" class="number">Price</th><th scope="col" class="number">Change</th><th scope="col"><span class="sr-only">Trend</span></th><th scope="col">Order</th><th scope="col">Watchlist</th></tr></thead>
     <tbody>
       {% for asset in assets %}
-        <tr><th scope="row"><a class="market-symbol" href="{{ url_for('ticket', symbol=asset.symbol) }}"><strong class="ticker">{{ asset.symbol }}</strong><small>{{ asset.name }}</small></a></th><td><span class="tag">{{ asset.kind }}</span></td>
+        <tr><th scope="row"><a class="market-symbol" href="{{ url_for('ticket', symbol=asset.symbol) }}"><strong class="ticker">{{ asset.symbol }}</strong><small>{{ asset.name }}{% if asset.symbol in regions %} · {{ regions[asset.symbol] }}{% endif %}</small></a></th><td><span class="tag">{{ asset.kind }}</span></td>
           <td class="number" data-live="{{ asset.symbol }}">{{ asset.price(g.user.stage) | money }}</td>
           {% set change = changes.get(asset.symbol) %}
           <td class="number"><span class="chip {{ 'gain' if change and change > 0 else 'loss' if change and change < 0 else '' }}">{{ '%+.2f%%' | format(change) if change is not none else '—' }}</span></td>
@@ -45,18 +50,18 @@
           <td>
             <form class="watch-actions" action="{{ url_for('watchlist.update', symbol=asset.symbol) }}" method="post">{{ csrf() }}
               <input type="hidden" name="view" value="{{ 'watchlist' if watching else '' }}">
-              <input type="hidden" name="q" value="{{ query }}"><input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="sort" value="{{ sort }}">
-              {% if watching and not query and not kind %}
+              <input type="hidden" name="region" value="{{ region }}"><input type="hidden" name="q" value="{{ query }}"><input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="sort" value="{{ sort }}">
+              {% if watching and not query and not kind and not region %}
                 {% if not loop.first %}<button class="secondary" type="submit" name="action" value="up" aria-label="Move {{ asset.symbol }} up">↑</button>{% endif %}
                 {% if not loop.last %}<button class="secondary" type="submit" name="action" value="down" aria-label="Move {{ asset.symbol }} down">↓</button>{% endif %}
               {% endif %}
               <button class="secondary" type="submit" name="action" value="{{ 'remove' if asset.symbol in watched else 'add' }}">{{ 'Remove' if asset.symbol in watched else 'Save' }}<span class="sr-only"> {{ asset.symbol }}</span></button>
             </form>
           </td></tr>
-      {% else %}<tr><td colspan="7">{{ 'Your watchlist is empty. Save an instrument from All instruments.' if watching and not query and not kind else 'No instruments match your filters.' }}</td></tr>{% endfor %}
+      {% else %}<tr><td colspan="7">{{ 'Your watchlist is empty. Save an instrument from All instruments.' if watching and not query and not kind and not region else 'No instruments match your filters.' }}</td></tr>{% endfor %}
     </tbody>
   </table>
 </div>
 </section>
-{% if pages > 1 %}<nav aria-label="Market pages">{% if page > 1 %}<a href="{{ url_for('markets',page=page-1,q=query,kind=kind,sort=sort) }}">Previous</a>{% endif %} Page {{ page }} of {{ pages }} {% if page < pages %}<a href="{{ url_for('markets',page=page+1,q=query,kind=kind,sort=sort) }}">Next</a>{% endif %}</nav>{% endif %}
+{% if pages > 1 %}<nav aria-label="Market pages">{% if page > 1 %}<a href="{{ url_for('markets',page=page-1,region=region or none,q=query,kind=kind,sort=sort) }}">Previous</a>{% endif %} Page {{ page }} of {{ pages }} {% if page < pages %}<a href="{{ url_for('markets',page=page+1,region=region or none,q=query,kind=kind,sort=sort) }}">Next</a>{% endif %}</nav>{% endif %}
 {% endblock %}

@@ -5,7 +5,7 @@ LESSONS = [
     ("orders", "Market, limit and stop orders", "Beginner", 5, "markets", "Open Markets",
      "An order is an instruction: what to trade, how much, and at what price condition.",
      [("Market order", "Seeks immediate execution at available prices. The execution price can differ from the quote, and trading halts or thin liquidity can prevent a complete fill. FinOS can apply simulated slippage."),
-      ("Limit order", "Fills only at your price or better. A buy limit sits below the market, a sell limit above. It may never fill."),
+      ("Limit order", "Fills only at your price or better. A buy limit sets a maximum price and a sell limit sets a minimum. It may never fill."),
       ("Stop order", "Waits until the price reaches a trigger, then becomes a market order. Used to cap a loss. In a gap it can fill worse than the trigger.")],
      [("You want to buy only if the price drops to $180 from $190. Which order?", ["Market buy", "Buy limit at $180", "Sell stop at $180"], 1, "A buy limit waits for your price or better."),
       ("What does a stop order do when its trigger is hit?", ["Rests as a limit order", "Becomes a market order", "Cancels itself"], 1, "A stop turns into a market order at the trigger."),

@@ -32,6 +32,28 @@ if __name__ == "__main__":
                 host + "/demo",
                 form={"csrf": page.locator("[name=csrf]").first.input_value()},
             )
+            page.goto(host + "/learn/orders")
+            with patch.object(tutor, "configuration", return_value=(tutor.ENDPOINT, "test", "test", False)), patch.object(
+                tutor, "_post_model", return_value={"output_text": "A limit sets your price boundary."}
+            ) as provider:
+                page.locator(".teach-here").click()
+                dock = page.locator("#coach")
+                dock.get_by_text("A limit sets your price boundary.", exact=False).first.wait_for()
+                dock.get_by_role("button", name="Check my understanding").click()
+                dock.get_by_role("button", name="Market buy", exact=True).click()
+                dock.get_by_text("Let’s revisit that.", exact=False).wait_for()
+                provider.assert_called_once()
+                dock.get_by_role("button", name="Explain my answer").click()
+                dock.get_by_text("A limit sets your price boundary.", exact=False).nth(1).wait_for()
+                assert "Market buy" in str(provider.call_args.args[1])
+                assert "tools" not in provider.call_args.args[1]
+                dock.locator(".teach-back summary").last.click()
+                dock.get_by_placeholder("I think this works because…").last.fill("A limit lets me set my price.")
+                dock.get_by_role("button", name="Check my reasoning").click()
+                dock.get_by_text("A limit sets your price boundary.", exact=False).nth(2).wait_for()
+                assert "A limit lets me set my price." in str(provider.call_args.args[1])
+                page.keyboard.press("Escape")
+                print("Inline lesson, local check and focused feedback passed")
             page.goto(host + "/agent")
             release = Event()
 
@@ -57,7 +79,6 @@ if __name__ == "__main__":
                 dock.get_by_text("Your fund returned eight percent.").wait_for()
                 page.keyboard.press("Escape")
 
-            page.get_by_text("Allow direct control for 30 minutes", exact=True).click()
             page.get_by_role("button", name="Stop direct control").wait_for()
 
             page.locator('[data-tour="ticket"]').click()
@@ -144,6 +165,21 @@ if __name__ == "__main__":
                 )
                 assert case.rows("SELECT cash FROM users")[0][0] == before + 5000
                 print("Native form review passed")
+            page.goto(host + "/markets")
+            for width in (1024, 1200, 1440):
+                page.set_viewport_size({"width": width, "height": 900})
+                edges = [page.locator(selector).first.bounding_box()["x"]
+                         for selector in (".market-views", ".chips a", "#market-search")]
+                assert max(edges) - min(edges) < 1, edges
+            page.locator("[data-help-open]").click()
+            page.locator("#help-panel").wait_for()
+            page.keyboard.press("Escape")
+            for command, status in (("buy 1 TCS at 1", "open"), ("cancel order 1", "cancelled")):
+                with page.expect_response(lambda response: response.url.endswith("/tutor/confirm")):
+                    ask(command)
+                page.wait_for_load_state("networkidle")
+                assert case.rows("SELECT status FROM spot_limits WHERE symbol='TCS'") == [(status,)]
+            print("Market alignment, Info and automatic order submission and cancellation passed")
             ask("reset everything")
             page.get_by_placeholder("Type RESET", exact=True).fill("RESET")
             page.get_by_text("Confirm reset", exact=True).click()

@@ -18,7 +18,7 @@ HELP = {
         ["Read the Heatmap: each tile is an instrument, green is up and red is down since the last session.", "Check Top gainers and Top losers for the biggest movers.", "Scan Sectors, News and Calendar for context.", "Click any symbol to open its ticket."],
         [("Heatmap", "Tile colour shows the percentage change this session."), ("Session change", "Price now compared with the previous session close.")]),
     "markets": ("Markets", "Browse and search every tradable instrument.",
-        ["Type in the search box or use the asset-class chips to narrow the list.", "Sort by name, price or change.", "Star an instrument to add it to your watchlist, then switch to the Watchlist view.", "Click a row to open its trade ticket."],
+        ["Type in the search box or use the asset-class chips to narrow the list.", "Filter companies by region or sort by session gains and losses.", "Press Save to add an instrument to your watchlist, then switch to the Watchlist view.", "Click a row to open its trade ticket."],
         [("Change", "Move this session, shown with a small trend line."), ("Watchlist", "Your saved shortlist, also used by Chart wall.")]),
     "ticket": ("Trade ticket", "Place orders for one instrument and see its chart, quote and your position.",
         ["Check the chart and quote. Use the indicator controls for averages and other overlays.", "Choose Buy or Sell. Sell is only available for units you own. To profit from a fall use Short selling.", "Pick an order type: Market (now), Limit (your price or better), Stop (trigger then market) or Stop-limit.", "Enter the quantity and review the estimated value, fee and buying power after the order.", "Tick the large-order box if the buy is over 25% of your cash, then press Place practice order.", "Optional: add bracket exits (take-profit and stop-loss) to a buy, or set trailing and OCO exits on units you hold."],
@@ -108,3 +108,42 @@ PAGE = {
 def for_endpoint(endpoint):
     key = PAGE.get(endpoint)
     return None if key is None else HELP[key]
+
+
+def page_info(endpoint):
+    """Keep the model tool registry separate from the universal reading guide."""
+    from .capabilities import GUIDES
+
+    if endpoint == "learn.lesson":
+        from flask import request
+        from .lessons import BY_SLUG
+        lesson = BY_SLUG.get((request.view_args or {}).get("slug"))
+        if lesson:
+            return (lesson[1], lesson[6], ["Make a prediction and check the worked example.",
+                    "Read the key ideas and take the quiz.", lesson[5] + " to practice."], lesson[7])
+    if endpoint == "learn.index":
+        return ("Learn", "Follow your next step or look up an unfamiliar trading word.",
+                ["Predict the answer before opening the explanation.", "Take the lesson quiz. Recent misses move a topic back to review.",
+                 "Use the analyst desk to connect company research with portfolio risk."], HELP["learn"][3])
+    if endpoint == "learn.desk":
+        return ("Analyst desk", "Practice the sequence an analyst uses to check a quote, company and portfolio.",
+                ["Read each fictional case independently.", "Choose an interpretation and check all seven answers.",
+                 "Repeat the cases you missed and record a research note."], [("Peer", "A company with a similar business and risks.")])
+    if endpoint == "learn.glossary":
+        return ("Trading handbook", "Search definitions and switch to flashcards for recall practice.",
+                ["Enter a word or abbreviation.", "Try explaining the word before revealing a card."], HELP["glossary"][3])
+    if endpoint == "agent.center":
+        return ("Tutor controls", "Check what your tutor can do and how many hosted requests remain.",
+                ["Review direct control before asking for simulated orders.", "Review your activity and stop control here at any time."],
+                [("Hosted request", "One network attempt to your configured provider. A question may need several attempts.")])
+    if endpoint == "learn.ask_tutor":
+        return ("AI tutor", "Ask a question with optional lesson context or an attachment.",
+                ["Pick the topic you want help with.", "Say what you tried. Ask for a simpler example if needed."],
+                [("Lesson context", "The selected topic and its explanation are supplied with your question.")])
+    info = for_endpoint(endpoint)
+    if info:
+        return info
+    for title, route, _, purpose, steps, caution, *_ in GUIDES.values():
+        if route == endpoint:
+            return title, purpose, steps, [("Remember", caution)]
+    return None

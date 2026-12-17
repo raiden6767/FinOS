@@ -3,10 +3,10 @@
   const box = document.getElementById("tour");
   if (!box || localStorage.getItem("finos-tour")) return;
   const steps = [
-    "1 of 4 · Open an instrument in Markets, then place a practice order on its ticket.",
+    "1 of 4 · New to trading? Start with Learn. In Markets, open a company to see its price and practice order form.",
     "2 of 4 · Press Advance market to move through the four sessions. Prices change and your orders can fill.",
     "3 of 4 · Portfolio shows what you own, your profit and loss, and your risk. Options and Short selling are under Instruments.",
-    "4 of 4 · Press the Help button on any page for step-by-step guidance, or open Learn for short lessons.",
+    "4 of 4 · Press the Info button on any page for step-by-step guidance, or open Learn for short lessons.",
   ];
   let i = 0;
   const text = box.querySelector("[data-tour-text]"), next = box.querySelector("[data-tour-next]");
