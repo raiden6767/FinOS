@@ -32,8 +32,8 @@
 {% endfor %}
 </section>
 <section class="terminal"><h2>Today's practice</h2><p>{{ state.get('days',0) }} daily challenges completed. A new question appears at midnight UTC.</p>
-<a class="button" href="/learn/academy/daily">{{ 'Review today' if state.last==day else 'Start challenge' }}</a>
-<a class="button secondary" href="/learn/academy/mentor">Study {{ focus[1] }}</a></section>
+<div class="action-row"><a class="button" href="/learn/academy/daily">{{ 'Review today' if state.last==day else 'Start challenge' }}</a>
+<a class="button secondary" href="/learn/academy/mentor">Study {{ focus[1] }}</a></div></section>
 {% elif page in ['daily','mind','candles'] %}
 {% if feedback %}<section class="terminal">
 <h2>{{ 'Correct' if feedback[4] else 'Review' }} · {{ feedback[0] }}</h2>

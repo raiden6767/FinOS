@@ -1,4 +1,4 @@
-"""Import operator-supplied 1D USD equity/ETF bars. No network or resampling."""
+"""Import operator-supplied 1D USD equity/ETF/crypto bars. No network or resampling."""
 
 import hashlib
 import re
@@ -26,7 +26,7 @@ def parse_history(connection, data, cutoff, file_format='csv'):
     identities = {
         (row["symbol"], row["venue"], row["asset_class"]): row["id"]
         for row in connection.execute("SELECT id, symbol, venue, asset_class FROM instruments "
-                                      "WHERE currency = 'USD' AND asset_class IN ('equity', 'etf')")
+                                      "WHERE currency = 'USD' AND asset_class IN ('equity', 'etf', 'crypto')")
     }
     bars = []
     keys = set()
@@ -34,7 +34,7 @@ def parse_history(connection, data, cutoff, file_format='csv'):
         symbol, venue, kind, day, opening, high, low, close, volume = (field.strip() for field in row)
         instrument = identities.get((symbol.upper(), venue.upper(), kind.lower()))
         if instrument is None:
-            raise ValueError(f"{location}: import the USD equity or ETF identity first.")
+            raise ValueError(f"{location}: import the USD equity, ETF or crypto identity first.")
         try:
             parsed_day = date.fromisoformat(day)
             opening, high, low, close = map(cents, (opening, high, low, close))
@@ -99,7 +99,7 @@ def register_history_cli(app):
     @click.option("--permission-note", required=True)
     @click.option("--dry-run", is_flag=True)
     def import_command(file, source_url, retrieved_on, permission_note, dry_run):
-        """Validate or import provider-sourced daily USD equity/ETF bars."""
+        """Validate or import provider-sourced daily USD equity/ETF/crypto bars."""
         try:
             with file.open("rb") as stream:
                 data = stream.read(MAX_BYTES + 1)
@@ -107,5 +107,43 @@ def register_history_cli(app):
             audit = import_auditor(connection, 'history', hashlib.sha256(data).hexdigest())
             click.echo(import_history(connection, data, source_url, retrieved_on, permission_note, dry_run,
                                       audit=audit, file_format=choose_format(file.name)))
+        except (OSError, ValueError) as error:
+            raise click.ClickException(str(error)) from error
+
+    @app.cli.command("import-apple-practice")
+    @click.option("--permission-note", required=True, help="Your basis for using the bundled Plotly data.")
+    def import_apple_practice(permission_note):
+        """Load the two unadjusted Apple campaign windows into local replay."""
+        import csv
+        from .catalog import import_rows
+
+        source = "https://github.com/plotly/datasets/blob/master/finance-charts-apple.csv"
+        retrieved = date.today().isoformat()
+        connection = get_db()
+        try:
+            validate_source(source, retrieved, permission_note)
+            identity = connection.execute(
+                "SELECT currency FROM instruments WHERE symbol='AAPL' AND venue='XNAS' AND asset_class='equity'"
+            ).fetchone()
+            if identity and identity["currency"] != "USD":
+                raise ValueError("Existing AAPL identity is not in USD.")
+            if not identity:
+                row = ("AAPL", "Apple Inc.", "XNAS", "USD", "equity")
+                digest = hashlib.sha256(",".join(row).encode()).hexdigest()
+                import_rows(connection, [row], source, retrieved, permission_note, digest,
+                            audit=import_auditor(connection, "identities", digest))
+            lines = [",".join(FIELDS)]
+            with Path(__file__).with_name("apple_events.csv").open(encoding="utf-8") as stream:
+                for row in csv.DictReader(stream):
+                    prices = [f"{int(row[key + '_cents']) / 100:.2f}" for key in ("open", "high", "low", "close")]
+                    lines.append(",".join(["AAPL", "XNAS", "equity", row["trade_date"], *prices, row["volume"]]))
+            data = ("\n".join(lines) + "\n").encode()
+            digest = hashlib.sha256(data).hexdigest()
+            if connection.execute("SELECT 1 FROM historical_batches WHERE sha256=? AND source_url=?", (digest, source)).fetchone():
+                click.echo("Apple practice history already loaded.")
+                return
+            click.echo(import_history(connection, data, source, retrieved, permission_note, False,
+                                      audit=import_auditor(connection, "history", digest),
+                                      source_attribution="Plotly datasets · bundled Apple campaign windows"))
         except (OSError, ValueError) as error:
             raise click.ClickException(str(error)) from error

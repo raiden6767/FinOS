@@ -9,7 +9,7 @@ from .real_core import annualized_volatility, correlation, daily_returns, legacy
 ALLOWED_TOOLS = (
     "get_quote", "get_history", "get_financials", "compare_assets",
     "get_economic_indicator", "get_news", "portfolio_risk",
-    "explain_backtest", "generate_exercise",
+    "explain_backtest", "generate_exercise", "activity_history", "review_fill", "trade_summary",
 )
 
 TOOL_SPECS = (
@@ -91,7 +91,7 @@ TOOL_SPECS = (
     },
     {
         "name": "portfolio_risk",
-        "description": "Read the signed-in learner's portfolio snapshot (synthetic and real paper positions) for risk education. Read-only.",
+        "description": "Read the signed-in learner's synthetic spot weights, cash and drawdown for risk education. Read-only.",
         "parameters": {"type": "object", "properties": {}},
     },
     {
@@ -116,6 +116,33 @@ TOOL_SPECS = (
             },
             "required": ["kind", "symbol", "start", "end"],
         },
+    },
+    {
+        "name": "trade_summary",
+        "description": "Compute totals over all spot trades in the selected account mode. Optional symbol and inclusive UTC dates. Use for win rates and net results.",
+        "parameters": {"type": "object", "properties": {
+            "mode": {"type": "string", "enum": ["synthetic", "paper"]},
+            "symbol": {"type": "string"}, "start": {"type": "string", "format": "date"},
+            "end": {"type": "string", "format": "date"}
+        }, "required": ["mode"], "additionalProperties": False},
+    },
+    {
+        "name": "activity_history",
+        "description": "Retrieve the learner's saved activity, ten records per call. Follow next_offset for older records.",
+        "parameters": {"type": "object", "properties": {
+            "section": {"type": "string", "enum": ["trades", "orders", "paper_orders", "paper_fills",
+                                                      "journal", "sessions", "lessons", "review", "exercises", "ipos", "alerts", "cash",
+                                                      "timeline", "options", "shorts", "spreads", "writes", "brackets",
+                                                      "depth", "replays", "replay_orders", "dividends", "backtests",
+                                                      "monte_carlo", "assignments", "settlements", "campaign"]},
+            "offset": {"type": "integer"}, "symbol": {"type": "string"}
+        }, "required": ["section"], "additionalProperties": False},
+    },
+    {
+        "name": "review_fill",
+        "description": "Inspect a synthetic fill by fill_id, including matched entries, net result and linked plan.",
+        "parameters": {"type": "object", "properties": {"fill_id": {"type": "integer"}},
+                       "required": ["fill_id"], "additionalProperties": False},
     },
 )
 
@@ -159,6 +186,15 @@ def execute_tool(name, arguments):
 
 
 def _dispatch(name, args):
+    if name == "trade_summary":
+        from .ai_context import trade_summary
+        return {"ok": True, "data": trade_summary(args.get("mode"), args.get("symbol"), args.get("start"), args.get("end"))}
+    if name in ("activity_history", "review_fill"):
+        from .ai_context import activity_history, fill_details
+        if name == "activity_history":
+            return {"ok": True, "data": activity_history(args.get("section"), args.get("offset", 0), args.get("symbol"))}
+        facts = fill_details(int(args.get("fill_id")))
+        return {"ok": bool(facts), "data": facts}
     engine = _engine()
     if name == "get_quote":
         symbol = str(args.get("symbol") or "").strip()
@@ -253,27 +289,11 @@ def _dispatch(name, args):
         return {"ok": True, "data": (result.get("data") or [])[:limit], "meta": _meta(result), "is_synthetic": False}
     if name == "portfolio_risk":
         from flask import g  # noqa: PLC0415
-        from .ai_context import account_snapshot  # noqa: PLC0415
-        from .db import get_db  # noqa: PLC0415
+        from .orchestrator import investigate
         if g.get("user") is None:
             return {"ok": False, "error": "Sign in to review a portfolio."}
-        snapshot = account_snapshot()
-        portfolio = snapshot["portfolio"]
-        total = portfolio["equity_cents"] or 0
-        positions = portfolio["holdings"]
-        top = max((item["market_value_cents"] for item in positions), default=0)
-        connection = get_db()
-        real_positions = connection.execute(
-            "SELECT symbol, asset_class, currency, units_milliunits, cost_basis_minor, last_price_micro "
-            "FROM real_positions WHERE user_id = ? AND units_milliunits > 0", (g.user["id"],),
-        ).fetchall()
-        return {"ok": True, "data": {
-            "synthetic_mode": {"equity_cents": portfolio["equity_cents"], "cash_cents": portfolio["cash_cents"],
-                               "holdings": positions, "derivatives": portfolio["derivatives"],
-                               "largest_holding_weight": (top / total) if total > 0 else None},
-            "real_paper_mode": [dict(row) for row in real_positions],
-            "note": "Both modes are separate; synthetic positions are not real provider holdings.",
-        }, "meta": {"as_of": datetime.now(timezone.utc).isoformat()}, "is_synthetic": False}
+        return {"ok": True, "data": investigate("portfolio","",""),
+                "meta": {"as_of": datetime.now(timezone.utc).isoformat()}, "is_synthetic": True}
     if name == "explain_backtest":
         from flask import g  # noqa: PLC0415
         from .db import get_db  # noqa: PLC0415
@@ -321,3 +341,12 @@ def _dispatch(name, args):
                                      "explanation": explanation, "observations": len(bars)},
                 "meta": _meta(result), "is_synthetic": False}
     return {"ok": False, "error": "Tool is not implemented."}
+
+# Application controls are deliberately absent from model-facing schemas.
+REGISTRY = {
+    spec["name"]: dict(spec, permission="learner" if spec["name"] in
+        ("review_fill","trade_summary","activity_history","explain_backtest","portfolio_risk") else "market",
+        effect="read", output_schema={"type":"object","required":["ok"]}, timeout_seconds=25,
+        max_chars=6000, policy="owner projection and redaction")
+    for spec in TOOL_SPECS
+}

@@ -3,7 +3,7 @@
 {% block content %}
 <div class="section-heading"><div><h1>Company fundamental analysis laboratory</h1><p>Study sourced financial statements, ratios, side-by-side comparisons and a transparent DCF sensitivity exercise. Missing data is shown as unavailable.</p></div></div>
 <section class="panel"><h2>Select companies</h2>
-<form method="get" class="stack"><input type="hidden" name="run" value="1">
+<form id="statement-request" method="get" class="stack"><input type="hidden" name="run" value="1">
 <div class="three-col">
   <label>Company symbol <input name="symbol" value="{{ args.get('symbol', 'AAPL') }}" required></label>
   <label>Compare symbol (optional) <input name="compare" value="{{ args.get('compare', '') }}" placeholder="MSFT"></label>

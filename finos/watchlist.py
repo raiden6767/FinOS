@@ -15,12 +15,12 @@ def symbols(connection, user_id):
 
 
 @watchlist.post("/watchlist/<symbol>")
-def update(symbol):
+def update(symbol, change=None):
     if g.user is None:
         return redirect(url_for("login"))
     if symbol not in ASSETS:
         abort(404)
-    action = request.form.get("action")
+    action = change or request.form.get("action")
     if action not in ("add", "remove", "up", "down"):
         abort(400, "Choose a valid watchlist action.")
 

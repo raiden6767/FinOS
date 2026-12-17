@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+{% block title %}Practice plan · FinOS{% endblock %}
+{% block content %}
+<div class="section-heading"><div><h1>Practice plan</h1><p>{{ day }} · Refreshes at midnight UTC</p></div>
+<div class="action-row"><a class="button" id="exam-start" href="/practice-hub/exam">Final assessment</a><a class="button secondary" href="#stress">Stress test</a></div></div>
+<div class="practice-grid">
+<section class="panel" id="daily"><h2>Daily challenge</h2>
+{% if marks %}<p role="status">{{ marks|sum }} of 3 correct · Saved for today</p>{% endif %}
+<form class="stack" method="post">{{ csrf() }}<input type="hidden" name="day" value="{{ day }}"><input type="hidden" name="slug" value="{{ slug }}">
+<fieldset><legend>{{ item[1] }} · {{ q[0] }}</legend>
+{% if marks %}<strong>{{ 'Correct' if marks[0] else 'Review' }} · {{ q[1][q[2]] }}</strong><p>{{ q[3] }}</p>
+{% else %}{% for opt in q[1] %}<label class="check"><input type="radio" name="choice" value="{{ loop.index0 }}" required>{{ opt }}</label>{% endfor %}{% endif %}</fieldset>
+<fieldset><legend>Compound interest</legend>
+<p>Invest ${{ principal }} at {{ rate }}% compounded annually for {{ years }} years.</p>
+{% if marks %}<strong>{{ 'Correct' if marks[1] else 'Review' }} · ${{ balance }}</strong><p>Multiply {{ principal }} by (1 + {{ rate }}/100) raised to {{ years }}. Round only the ending balance.</p>
+{% else %}<label>Ending balance in USD to the nearest cent<input name="balance" type="number" required min="0" max="999999999" step=".01"></label>{% endif %}</fieldset>
+<fieldset><legend>Decision making</legend><p>{{ bias[0] }}</p>
+{% if marks %}<strong>{{ 'Correct' if marks[2] else 'Review' }} · {{ bias[1][bias[2]] }}</strong><p>{{ bias[3] }}</p>
+{% else %}{% for opt in bias[1] %}<label class="check"><input type="radio" name="decision" value="{{ loop.index0 }}" required>{{ opt }}</label>{% endfor %}{% endif %}</fieldset>
+{% if not marks %}<button>Check today's answers</button>{% else %}<a href="/learn/review">Review missed lesson questions</a>{% endif %}
+</form></section>
+<section class="panel"><h2>Recommended next</h2>
+{% for t in topics[:3] %}<p><a href="/learn/{{ t.slug }}">{{ t.name }}</a> · {{ t.status }}</p>{% endfor %}
+<p>Review weak topics first, then explore new material. For a secure rating, complete three checks with a combined score of at least 85% and a latest score of at least 70%.</p>
+{% for skill,score,total in skills %}<p>{{ skill|capitalize }} · {{ score }}/{{ total }} correct</p>{% endfor %}
+<h2 id="stress">Market crash lab</h2><p>Set your own downturn and inflation assumptions. Your practice wallet stays untouched.</p>
+<form class="stack" method="post" action="/practice-hub/stress">{{ csrf() }}
+{% for key,label,value,low,high in [('capital','Opening USD',10000,100,10000000),('allocation','Invested (%)',60,0,100),('shock','First year decline (%)',35,5,80),('inflation','Annual inflation (%)',5,0,25)] %}
+<label>{{ label }}<input name="{{ key }}" type="number" value="{{ value }}" min="{{ low }}" max="{{ high }}" required></label>{% endfor %}
+<button id="stress-start">Start scenario</button></form>
+{% for s in sessions %}<p><a href="/practice-hub/stress/{{ s.id }}">Resume #{{ s.id }}</a> · {{ s.shock }}% decline · {{ s.allocation }}% invested</p>{% endfor %}
+</section></div>
+<section class="panel"><h2>Mastery by topic</h2><p>Scores combine the last three recorded checks. Change compares the two latest scores in percentage points. Earlier lessons use their best recorded grade until you take another check.</p>
+<div class="table-wrap"><table><thead><tr><th>Lesson</th><th>Checks</th><th>Score</th><th>Change</th><th>Next step</th></tr></thead><tbody>
+{% for t in topics %}<tr><th><a href="/learn/{{ t.slug }}">{{ t.name }}</a></th><td>{{ t.count }}</td><td>{{ t.avg|string ~ '%' if t.avg is not none else '—' }}</td><td>{{ '%+d'|format(t.change) if t.change is not none else '—' }}</td><td>{{ t.status }}</td></tr>{% endfor %}
+</tbody></table></div></section>
+{% endblock %}

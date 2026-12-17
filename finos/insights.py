@@ -95,5 +95,5 @@ def quotes():
     for asset in ASSETS.values():
         if not asset.listed(stage):
             continue
-        out[asset.symbol] = {"price": live_price(asset, stage, now), "base": asset.price(stage)}
+        out[asset.symbol] = {"price": asset.price(stage) if asset.kind == "Fund" else live_price(asset, stage, now), "base": asset.price(stage)}
     return jsonify(stage=stage, quotes=out)

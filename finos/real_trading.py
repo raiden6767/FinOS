@@ -1,6 +1,7 @@
 """Real-market paper trading mode using sourced quotes and order books (virtual money only)."""
 
 import json
+import math
 import re
 from datetime import datetime, timezone
 from decimal import Decimal, ROUND_FLOOR, ROUND_HALF_UP
@@ -72,7 +73,7 @@ def ensure_wallets(connection, uid):
 
 
 def quote_freshness(meta):
-    raw = (meta or {}).get("as_of") or (meta or {}).get("fetched_at")
+    raw = (meta or {}).get("as_of")
     stamp = None
     if raw:
         try:
@@ -84,7 +85,7 @@ def quote_freshness(meta):
             stamp = None
     now = datetime.now(timezone.utc)
     age_seconds = (now - stamp).total_seconds() if stamp else None
-    stale = age_seconds is not None and age_seconds > MAX_QUOTE_AGE_SECONDS
+    stale = age_seconds is None or age_seconds < -300 or age_seconds > MAX_QUOTE_AGE_SECONDS
     missing_timestamp = stamp is None
     status = (meta or {}).get("market_status") or "unknown"
     label = "real-time" if (meta or {}).get("realtime") else "delayed/EOD" if (meta or {}).get("delayed") else status
@@ -122,6 +123,8 @@ def _ensure_native_cash(connection, uid, engine_obj, currency, needed_minor):
     conversion = engine_obj.convert(shortfall / 100, currency, "USD")
     converted = conversion["data"]["converted"]
     usd_needed = int((Decimal(str(converted)) * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    if usd_needed <= 0:
+        raise ValueError("Conversion is below one cent.")
     if usd_needed > usd_available:
         raise ValueError("Insufficient virtual USD cash to convert for this order.")
     connection.execute("UPDATE real_wallets SET cash_minor = cash_minor - ?, updated_at = CURRENT_TIMESTAMP "
@@ -141,7 +144,7 @@ def _order_book_fill(engine_obj, symbol, side, units):
     except MarketDataError:
         return None
     meta = book.get("meta") or {}
-    if meta.get("is_synthetic"):
+    if meta.get("is_synthetic") or quote_freshness(meta)["stale"]:
         return None
     data = book.get("data") or {}
     levels = data.get("asks") if side == "buy" else data.get("bids")
@@ -156,7 +159,7 @@ def _order_book_fill(engine_obj, symbol, side, units):
             level_price, level_size = float(level[0]), float(level[1])
         except (TypeError, ValueError, IndexError):
             continue
-        if level_price <= 0 or level_size <= 0:
+        if not (math.isfinite(level_price) and math.isfinite(level_size)) or level_price <= 0 or level_size <= 0:
             continue
         level_units = min(remaining, int((Decimal(str(level_size)) * 1000).quantize(Decimal("1"), rounding=ROUND_FLOOR)))
         if level_units <= 0:
@@ -184,6 +187,9 @@ def _quote_snapshot(quote_result):
         raise ValueError("Synthetic data cannot be used in real-market paper trading.")
     if data.get("price") is None:
         raise ValueError("The provider returned no usable quote price.")
+    if not (data.get("currency") or meta.get("currency")):
+        raise ValueError("Quote currency is unavailable.")
+    price_micro(data["price"])
     return data, meta
 
 
@@ -212,7 +218,10 @@ def _try_fill_order(connection, uid, engine_obj, order, quote_result):
             else:
                 should_fill = quote_micro <= limit_micro if side == "buy" else quote_micro >= limit_micro
     if not should_fill:
-        connection.execute("UPDATE real_orders SET triggered = ? WHERE id = ?", (1 if triggered else 0, order["id"]))
+        if triggered:
+            with connection:
+                connection.execute("UPDATE real_orders SET triggered=1 WHERE id=? AND user_id=? AND status='open'",
+                                   (order["id"], uid))
         return {"status": "open", "note": "Order conditions are not met yet."}
 
     units_to_fill = order["units_milliunits"]
@@ -224,6 +233,8 @@ def _try_fill_order(connection, uid, engine_obj, order, quote_result):
     book_fill = None
     if order["asset_class"] == "crypto" and order_type in ("market", "stop_loss"):
         book_fill = _order_book_fill(engine_obj, order["symbol"], side, units_to_fill)
+    if book_fill and book_fill["raw_meta"].get("currency") not in (None, order["currency"]):
+        book_fill = None
     if book_fill:
         units_to_fill = book_fill["units"]
         notional_minor = book_fill["notional_minor"]
@@ -241,13 +252,26 @@ def _try_fill_order(connection, uid, engine_obj, order, quote_result):
             assumptions["note"] = "Order book unavailable or insufficient; fell back to sourced quote with simulated slippage."
     fee = fee_minor(notional_minor)
     currency = (data.get("currency") or meta.get("currency") or order["currency"] or "USD").upper()
-    if len(currency) != 3:
-        currency = order["currency"]
+    if currency != order["currency"]:
+        raise ValueError("Quote currency changed. Cancel the order and check the instrument.")
     fx_info = None
     realized = None
     try:
         with connection:
             connection.execute("BEGIN IMMEDIATE")
+            # A refresh can race cancellation or another refresh while fetching a quote.
+            current = connection.execute("SELECT status FROM real_orders WHERE id=? AND user_id=?",
+                                         (order["id"], uid)).fetchone()
+            if not current or current["status"] != "open":
+                raise ValueError("This order is no longer open.")
+            if notional_minor >= 10**18:
+                raise ValueError("This order exceeds the paper trading limit.")
+            if notional_minor <= 0:
+                raise ValueError("Trade value is below one minor unit.")
+            existing = connection.execute("SELECT currency, asset_class FROM real_positions WHERE user_id=? AND symbol=?",
+                                          (uid, order["symbol"])).fetchone()
+            if existing and (existing["currency"] != currency or existing["asset_class"] != order["asset_class"]):
+                raise ValueError("The instrument or currency differs from the held position.")
             if side == "buy":
                 total_cost = notional_minor + fee
                 fx_info = _ensure_native_cash(connection, uid, engine_obj, currency, total_cost)
@@ -342,18 +366,18 @@ def _try_fill_order(connection, uid, engine_obj, order, quote_result):
             "fee_minor": fee, "currency": currency, "realized_pnl_minor": realized, "meta": meta_record,
             "note": "Filled using sourced market data and simulated assumptions; not an actual exchange execution.",
         }
-    except ValueError:
+    except ValueError as exc:
         with connection:
             connection.execute(
                 "UPDATE real_orders SET status = 'rejected', triggered = ?, executed_at = CURRENT_TIMESTAMP, "
-                "meta_json = ? WHERE id = ?",
-                (1 if triggered else 0, json.dumps({"rejection": "Insufficient virtual resources or holdings"}), order["id"]),
+                "meta_json = ? WHERE id = ? AND user_id = ? AND status='open'",
+                (1 if triggered else 0, json.dumps({"rejection": str(exc)}), order["id"], uid),
             )
         raise
 
 
 def place_order(connection, uid, engine_obj, *, symbol, asset_class, side, order_type, units, limit_price=None,
-                stop_price=None, order_key):
+                stop_price=None, order_key, expected_currency=None):
     if side not in ("buy", "sell") or order_type not in ORDER_TYPES:
         raise ValueError("Choose a valid side and order type.")
     if not re.fullmatch("[0-9a-f]{32}", order_key or ""):
@@ -372,9 +396,19 @@ def place_order(connection, uid, engine_obj, *, symbol, asset_class, side, order
     if freshness["stale"]:
         raise ValueError("The available quote is stale; refresh market data before placing an order.")
     currency = (data.get("currency") or meta.get("currency") or "USD").upper()
-    if len(currency) != 3:
+    if expected_currency and currency != expected_currency:
+        raise ValueError("The quote currency differs from the approved currency.")
+    if not re.fullmatch("[A-Z]{3}", currency):
         raise ValueError("The provider did not supply a valid quote currency.")
     with connection:
+        connection.execute("BEGIN IMMEDIATE")
+        if connection.execute("SELECT 1 FROM real_orders WHERE user_id=? AND order_key=?", (uid,order_key)).fetchone():
+            raise ValueError("That order was already submitted.")
+        if side == "sell":
+            held = connection.execute("SELECT units_milliunits FROM real_positions WHERE user_id=? AND symbol=?",
+                                      (uid, symbol.upper())).fetchone()
+            if not held or held[0] < units:
+                raise ValueError("Insufficient paper holdings to sell this quantity.")
         ensure_wallets(connection, uid)
         order_id = connection.execute(
             "INSERT INTO real_orders (user_id, order_key, symbol, asset_class, side, order_type, units_milliunits, "
@@ -396,6 +430,10 @@ def refresh_quotes(connection, uid, engine_obj):
         try:
             result = engine_obj.quote(position["symbol"], position["asset_class"])
             data, meta = _quote_snapshot(result)
+            if quote_freshness(meta)["stale"]:
+                raise ValueError("Kept previous mark because the quote is stale.")
+            if (data.get("currency") or meta.get("currency") or "").upper() != position["currency"]:
+                raise ValueError("Kept previous mark because the quote currency changed.")
             with connection:
                 connection.execute(
                     "UPDATE real_positions SET last_price_micro = ?, last_quote_at = ?, last_quote_meta = ?, "
@@ -501,7 +539,7 @@ def portfolio():
             quote_result = engine().quote(symbol, asset_class)
             data, meta = _quote_snapshot(quote_result)
             quote = {"data": data, "meta": source_summary(meta), "freshness": quote_freshness(meta),
-                     "raw_meta": meta}
+                     "raw_meta": meta, "schedule": session_status(meta, {**data, "asset_class": infer_asset_class(symbol, asset_class)})}
         except Exception as error:  # noqa: BLE001
             quote_error = str(error)
     summary = portfolio_summary(connection, uid, engine())
@@ -512,23 +550,25 @@ def portfolio():
 
 
 @real_trading.post("/order")
-def order():
+def order(proposal=None):
+    fields = proposal if proposal is not None else request.form
     connection = get_db()
     uid = g.user["id"]
-    symbol = request.form.get("symbol", "").strip()[:40]
-    asset_class = request.form.get("asset_class", "").strip()[:20] or None
-    side = request.form.get("side", "")
-    order_type = request.form.get("order_type", "market")
-    order_key = request.form.get("order_key", "")
+    symbol = fields.get("symbol", "").strip()[:40]
+    asset_class = fields.get("asset_class", "").strip()[:20] or None
+    side = fields.get("side", "")
+    order_type = fields.get("order_type", "market")
+    order_key = proposal["order_id"] if proposal else fields.get("order_key", "")
     try:
-        units = parse_units(request.form.get("units"))
-        limit_price = parse_price(request.form.get("limit_price")) if request.form.get("limit_price", "").strip() else None
-        stop_price = parse_price(request.form.get("stop_price")) if request.form.get("stop_price", "").strip() else None
+        units = parse_units(fields.get("units"))
+        limit_price = parse_price(fields.get("limit_price")) if fields.get("limit_price", "").strip() else None
+        stop_price = parse_price(fields.get("stop_price")) if fields.get("stop_price", "").strip() else None
         if not symbol:
             raise ValueError("Enter a market symbol.")
         order_id, result = place_order(
             connection, uid, engine(), symbol=symbol, asset_class=asset_class, side=side,
             order_type=order_type, units=units, limit_price=limit_price, stop_price=stop_price, order_key=order_key,
+            expected_currency="USD" if proposal else None,
         )
         if result["status"] == "open":
             flash(f"Order #{order_id} is open. {result.get('note', '')}", "success")
@@ -625,3 +665,22 @@ def convert_currency():
     except Exception as error:  # noqa: BLE001
         flash(f"Currency conversion failed: {error}", "error")
     return redirect(url_for("real_trading.portfolio"), code=303)
+
+
+def session_status(meta, data, now=None):
+    """Venue schedule only. A provider outage or trading halt can override scheduled hours."""
+    if data.get("asset_class") == "crypto":
+        return "Crypto · normally 24/7"
+    venue = str(meta.get("exchange") or data.get("exchange") or "").upper()
+    calendar = {"NYQ": "XNYS", "NYSE": "XNYS", "XNYS": "XNYS", "NMS": "XNYS", "NGM": "XNYS",
+                "NCM": "XNYS", "XNAS": "XNYS", "NASDAQ": "XNYS", "LSE": "XLON", "XLON": "XLON",
+                "HKG": "XHKG", "XHKG": "XHKG", "JPX": "XTKS", "XTKS": "XTKS"}.get(venue)
+    if not calendar:
+        return "Schedule unavailable"
+    try:
+        import exchange_calendars as calendars
+        instant = (now or datetime.now(timezone.utc)).replace(second=0, microsecond=0)
+        opened = calendars.get_calendar(calendar, side="left").is_open_on_minute(instant)
+    except (ImportError, ValueError, KeyError):
+        return "Schedule unavailable"
+    return f"{venue} · scheduled {'open' if opened else 'closed'} ({calendar} regular hours)"

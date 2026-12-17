@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% block title %}Model usage · FinOS{% endblock %}
+{% block content %}
+<div class="section-heading"><h1>Model usage</h1><a href="/agent">Tutor controls</a></div>
+<section class="panel"><h2>Current connection</h2>
+{% if endpoint %}<p>{{ model }} · {{ endpoint }} · up to {{ calls }} requests per task · {{ seconds }} second deadline</p>
+<p>A saved configuration does not guarantee availability. Use Test saved connection in Settings for a live check.</p>
+<form method="get" class="action-row"><label>Blended USD rate per million tokens<input type="number" name="rate" min="0" max="100000" step="any" value="{{ rate }}" required></label><button>Estimate cost</button></form>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{% else %}<p>Local lessons are available. Connect a model to track provider usage.</p>{% endif %}
+<a class="button secondary" href="/settings#model-settings">Connection settings</a></section>
+<h2>Last 30 days</h2><p>Estimates use reported tokens from the current provider and model only. Missing usage, separate input and output prices and provider fees can change the actual bill.</p>
+{% for key,s in usage_groups.items() %}<section class="panel"><h3>{{ key[1] }} · {{ key[0] }}</h3><p>{{ s.requests }} model requests · {{ s.tokens }} reported tokens · {{ s.tools }} tool calls</p>
+<p>{{ s.failures }} failed tasks out of {{ s.tasks }} · {{ (s.ms/s.tasks)|round|int }} ms average · {{ s.missing }} tasks with incomplete usage</p>
+<p>Latest task · {{ s.last }} UTC · {{ s.status }}</p>
+{% if s.cost is defined %}<strong>Estimated USD {{ s.cost }} for reported tokens</strong>{% endif %}</section>
+{% else %}<p>No model calls recorded yet. Local practice does not consume model tokens.</p>{% endfor %}
+{% endblock %}

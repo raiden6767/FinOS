@@ -17,7 +17,7 @@
 <nav class="chips" aria-label="Asset classes">{% for option, label in [('', 'All'), ('Stock', 'Stocks'), ('ETF', 'ETFs'), ('Fund', 'Mutual funds'), ('Bond', 'Bonds'), ('Forex', 'Forex'), ('Crypto', 'Crypto'), ('Future', 'Futures')] %}<a class="tag" href="{{ url_for('markets', view='watchlist' if watching else none, kind=option or none, q=query or none, sort=sort or none) }}"{% if kind == option %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
 <form class="filters" method="get">
   {% if watching %}<input type="hidden" name="view" value="watchlist">{% endif %}
-  <label>Search instruments<input name="q" maxlength="80" value="{{ query }}" placeholder="Symbol or name"></label>
+  <label>Search instruments<input id="market-search" name="q" maxlength="80" value="{{ query }}" placeholder="Symbol or name"></label>
   <label>Asset type<select name="kind">
     {% for option, label in [('', 'All assets'), ('Stock', 'Stocks'), ('ETF', 'ETFs'), ('Fund', 'Mutual funds'), ('Bond', 'Bonds'), ('Forex', 'Forex'), ('Crypto', 'Crypto'), ('Future', 'Futures & commodities')] %}
       <option value="{{ option }}"{% if kind == option %} selected{% endif %}>{{ label }}</option>
@@ -58,4 +58,5 @@
   </table>
 </div>
 </section>
+{% if pages > 1 %}<nav aria-label="Market pages">{% if page > 1 %}<a href="{{ url_for('markets',page=page-1,q=query,kind=kind,sort=sort) }}">Previous</a>{% endif %} Page {{ page }} of {{ pages }} {% if page < pages %}<a href="{{ url_for('markets',page=page+1,q=query,kind=kind,sort=sort) }}">Next</a>{% endif %}</nav>{% endif %}
 {% endblock %}

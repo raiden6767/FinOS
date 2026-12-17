@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+{% block title %}Tutor controls · FinOS{% endblock %}
+{% block content %}
+<div class="agent-center">
+<h1>Tutor controls</h1>
+<p>Start a guided lesson or run a reproducible example. Examples use separate practice data and never touch your wallet.</p>
+<div class="action-row"><a class="button" href="/practice-hub">Daily practice</a><a class="button secondary" href="/agent/usage">Model usage and diagnostics</a></div>
+<section class="panel"><h2>Demonstrations</h2>
+<div class="coach-actions">{% for key,title in recipes.items() %}<button class="secondary" type="button" data-demo="{{ key }}">{{ title }}</button>{% endfor %}</div>
+<h2>Guided practice</h2>
+<div class="coach-actions">{% for item in guides %}<button type="button" data-tour="{{ item.key }}">{{ item.name }}</button>{% endfor %}</div></section>
+<section class="panel"><h2>Personalization</h2>
+<p>Chat questions and selected evidence can go to your configured provider. Local guides, demos and explicit commands run in FinOS. Never enter credentials in chat.</p>
+<form class="stack" method="post">{{ csrf() }}
+{% for key,label in [('activity','Record navigation and practice outcomes'),('memory','Remember practice difficulties'),('personalize','Use personal records for relevant questions'),('sharing','Allow selected personal evidence to be sent to the configured model'),('proactive','Suggest a review after repeated errors')] %}
+<label><input type="checkbox" name="{{ key }}" {% if prefs[key] %}checked{% endif %}> {{ label }}</label>
+{% endfor %}
+<label>Learning objective <input name="objective" maxlength="160" value="{{ prefs.objective }}"></label>
+<label>Retain activity and learning patterns <select name="days">{% for d in [7,30,90] %}<option {% if d==prefs.days %}selected{% endif %}>{{ d }}</option>{% endfor %}</select> days</label>
+<button name="op" value="save">Save preferences</button></form>
+<h2>Learning memory</h2>
+{% for item in patterns %}<form method="post" class="stack">{{ csrf() }}<input type="hidden" name="topic" value="{{ item.topic }}">
+<label>{{ item.topic }} · {{ item.occurrences }} occurrences · {{ item.changed }} UTC<input name="evidence" value="{{ item.evidence }}" maxlength="220"></label>
+<button name="op" value="correct">Update or clear to remove</button></form>{% else %}<p>No active patterns.</p>{% endfor %}
+<form class="action-row" method="post">{{ csrf() }}<a href="/agent/export" download="memory.json">Export memory</a>
+<button class="secondary" name="op" value="forget">Erase memory and stop tracking</button></form>
+<p>Erasing clears the objective, patterns and navigation log. Course results, financial records and execution receipts stay intact.</p></section>
+<section class="panel"><h2>Delegate virtual orders</h2>
+<p>For this login only. Type “delegate buy 1 AAPL” in chat to execute immediately. Cash only, no borrowing. Each market fill consumes its full value plus fees from the cumulative limit. Ordinary commands still require confirmation.</p>
+{% if grant %}<p>{{ grant.category }} · ${{ grant.remaining/100 }} remaining · {{ grant.operations }} operations left · sales {{ 'on' if grant.sell else 'off' }} · cancellations {{ 'on' if grant.cancel else 'off' }}</p>
+<form method="post">{{ csrf() }}<button name="op" value="revoke">Revoke access</button></form>
+{% else %}
+<form method="post" class="stack">{{ csrf() }}
+<label>Asset category <select name="category"><option>Stock</option><option>ETF</option></select></label>
+<label>USD limit <input type="number" required name="budget" min="1" max="100000" value="500"></label>
+<label>Operations <input type="number" required name="count" min="1" max="20" value="1"></label>
+<label>Minutes <input type="number" required name="minutes" min="1" max="60" value="5"></label>
+<label><input type="checkbox" name="sell"> Allow selling existing positions</label>
+<label><input type="checkbox" name="cancel"> Allow cancelling open orders in this category</label>
+<button name="op" value="grant">Authorize virtual trading</button></form>{% endif %}</section>
+<section class="panel"><h2>Recent tasks</h2>
+{% for r in runs %}<details><summary>{{ r.created }} UTC · {{ r.intent }} · {{ r.status }}</summary>
+{% if r.receipt.answer %}<p>{{ r.receipt.answer }}</p>{% endif %}
+{% if r.receipt.steps %}<ol>{% for step in r.receipt.steps %}<li>{{ step }}</li>{% endfor %}</ol>{% endif %}
+<p>{{ r.summary.requests|default(0) }} model requests · {{ r.summary.market_calls|default(0) }} market requests · {{ r.summary.elapsed_ms|default(0) }} ms</p>
+{% if r.summary.provider %}<p>{{ r.summary.provider }} · {{ r.summary.model }} · {{ r.summary.reported_tokens|default("Unreported") }} tokens</p>{% endif %}
+{% if r.summary.error %}<p>{{ r.summary.error }}</p>{% endif %}
+{% for tool in r.summary.tools %}<p>{{ tool.name }} · {{ "verified" if tool.success else "unavailable" }} · {{ tool.authorization }}</p>{% endfor %}
+{% if diagnostics %}<code>{{ r.id }} · {{ r.updated }} UTC · {{ r.audit }}</code>{% endif %}</details>{% else %}<p>No tasks yet.</p>{% endfor %}</section>
+</div>
+{% endblock %}

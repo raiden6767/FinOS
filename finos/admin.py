@@ -223,3 +223,24 @@ def register_admin_cli(app):
                     ("role revoked" if revoke else "role granted", str(user["id"]), "Local CLI"),
                 )
         click.echo("Administrator access revoked." if revoke else "Administrator access granted.")
+
+
+@admin.route("/lesson/<slug>", methods=["GET","POST"])
+def supplement(slug):
+    from .lessons import BY_SLUG
+    if slug not in BY_SLUG:
+        abort(404)
+    connection = get_db()
+    if request.method == "POST":
+        fields = [request.form.get(key, "").strip() for key in ("body", "question", "explanation")]
+        with connection:
+            if request.form.get("remove"):
+                connection.execute("DELETE FROM study_notes WHERE slug=?", (slug,))
+            elif all(0 < len(value) <= 3000 for value in fields):
+                connection.execute("INSERT OR REPLACE INTO study_notes(slug,body,question,explanation) VALUES (?,?,?,?)",
+                                   (slug, *fields))
+            else:
+                abort(400, "Complete all three fields with up to 3000 characters each.")
+        return redirect(url_for("learn.lesson", slug=slug), code=303)
+    return render_template("supplement.html", item=BY_SLUG[slug],
+                           note=connection.execute("SELECT * FROM study_notes WHERE slug=?", (slug,)).fetchone())

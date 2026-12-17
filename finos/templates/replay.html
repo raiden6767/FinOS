@@ -15,7 +15,7 @@
   {% if workspace.checkpoint_name %}<span>Read-only checkpoint</span>
   {% elif has_next %}
     <form class="replay-controls" action="{{ url_for('replay.step', workspace_id=workspace.id) }}" method="post" data-replay-step="{{ workspace.id }}">{{ csrf() }}
-      <input type="hidden" name="as_of" value="{{ workspace.as_of }}"><input type="hidden" name="instrument" value="{{ instrument.id }}"><button type="submit">Advance one session</button>
+      <input type="hidden" name="as_of" value="{{ workspace.as_of }}"><input type="hidden" name="instrument" value="{{ instrument.id }}"><button id="replay-advance" type="submit">Advance one session</button>
       <div class="replay-playback" data-playback hidden>
         <label>Playback speed <select data-replay-speed><option value="5000">Every 5 seconds</option><option value="2000">Every 2 seconds</option><option value="1000">Every second</option></select></label>
         <button type="button" class="secondary" data-replay-toggle>Play</button>
@@ -100,7 +100,7 @@
     <p>Fills target the next recorded open. The simulation caps fills at 1% of the prior session’s volume and cancels any remainder. Sale proceeds settle on the instrument’s next recorded session. Fee {{ '%.2f%%' | format(fee_bps / 100) }}.</p>
     {% if workspace.checkpoint_name %}<p>Restore this checkpoint to queue or cancel orders.</p>
     {% elif can_order and not pending %}
-    <form action="{{ url_for('replay.submit', workspace_id=workspace.id) }}" method="post" class="stack">
+    <form id="replay-order" action="{{ url_for('replay.submit', workspace_id=workspace.id) }}" method="post" class="stack">
       {{ csrf() }}<input type="hidden" name="as_of" value="{{ workspace.as_of }}"><input type="hidden" name="order_key" value="{{ order_key }}"><input type="hidden" name="instrument" value="{{ instrument.id }}">
       <label>Side <select name="side"><option value="buy">Buy</option><option value="sell">Sell</option></select></label>
       <label>Shares <input type="number" name="units" min="1" max="99999" step="1" value="1" required></label>
@@ -120,7 +120,7 @@
   </div>
 </section>
 {% endif %}
-<section class="portfolio-section"><h2>Recent replay orders</h2>
+<section id="replay-results" data-date="{{ workspace.as_of }}" data-pending="{{ 1 if pending else 0 }}" class="portfolio-section"><h2>Recent replay orders</h2>
   <div class="terminal table-wrap" role="region" tabindex="0" aria-label="Replay orders">
     <table><thead><tr><th scope="col">Submitted</th><th scope="col">Side</th><th scope="col" class="number">Requested</th><th scope="col" class="number">Filled</th><th scope="col" class="number">Fill price</th><th scope="col" class="number">Fee</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
     <tbody>{% for order in orders %}

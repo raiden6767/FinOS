@@ -49,6 +49,11 @@ def copy_verified(source, destination):
 
 
 def register_backup_cli(app):
+    @app.cli.command("verify-recovery")
+    def recovery_command():
+        verify_recovery(Path(app.config["DATABASE"]))
+        click.echo("Disposable restore verified.")
+
     def run_copy(source, destination):
         try:
             copy_verified(source, destination)
@@ -70,3 +75,16 @@ def register_backup_cli(app):
     def restore_command(backup, destination):
         """Verify BACKUP and recover it into a new database file."""
         run_copy(backup, destination)
+
+
+def verify_recovery(source):
+    """Rehearse backup and restore into disposable copies, never replace the live wallet."""
+    from tempfile import TemporaryDirectory
+    with TemporaryDirectory() as root:
+        snapshot=Path(root)/"snapshot.sqlite3"
+        restored=Path(root)/"restored.sqlite3"
+        copy_verified(source,snapshot)
+        copy_verified(snapshot,restored)
+        with closing(sqlite3.connect(restored.as_uri()+"?mode=ro",uri=True)) as connection:
+            connection.row_factory=sqlite3.Row
+            verify(connection)

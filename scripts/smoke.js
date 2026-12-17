@@ -36,7 +36,7 @@ const check = (ok, what) => { if (!ok) { failed++; console.log("FAIL", what); } 
     await page.click(".session-card button");
     await page.waitForLoadState();
     check((await page.locator(".session-top").first().innerText()) !== before, `${name} Advance market moves the session`);
-    await page.click(".help-open");
+    await page.click("[data-help-open]");
     check(await page.locator("#help-panel").isVisible(), `${name} Help drawer opens`);
     await page.keyboard.press("Escape");
     await page.locator("#help-panel").waitFor({state: "hidden"});

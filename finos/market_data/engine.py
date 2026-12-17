@@ -361,11 +361,15 @@ class MarketDataEngine:
                     continue
                 started = self.clock()
                 try:
+                    from ..agent_runtime import market_request
+                    market_request()
                     result = action(adapter)
-                    if validate is not None:
-                        result = validate(result)
                     if not isinstance(result, dict) or "data" not in result or "meta" not in result:
                         raise ProviderError(name, "provider returned an invalid result envelope")
+                    if result["meta"].get("is_synthetic"):
+                        raise ProviderError(name, "simulated data cannot be used as a sourced result")
+                    if validate is not None:
+                        result = validate(result)
                     result["meta"].setdefault("provider", name)
                     result["meta"]["is_synthetic"] = False
                     result["meta"]["attempted_providers"] = [item["provider"] for item in attempts]
@@ -389,7 +393,6 @@ class MarketDataEngine:
         data = result.get("data") or {}
         if data.get("price") is None:
             raise NoDataError("provider returned no quote price")
-        result["meta"]["is_synthetic"] = False
         return result
 
     def _clean_history(self, start, end, adjusted, asset_class):
@@ -418,7 +421,6 @@ class MarketDataEngine:
                 raise NoDataError("provider returned no bars in the requested range")
             result["data"] = bars
             meta_value["as_of"] = bars[-1]["date"]
-            meta_value["is_synthetic"] = False
             return result
         return validate
 

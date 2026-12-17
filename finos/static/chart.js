@@ -82,9 +82,16 @@ if (chart) {
     if (!width || !height || !context) return;
     bars = data.slice(-(Number(range.value) || data.length));
     const detailed = mode.value === "candles" || mode.value === "ohlc";
-    const ratio = Math.min(window.devicePixelRatio || 1, 3);
-    canvas.width = Math.round(width * ratio);
-    canvas.height = Math.round(height * ratio);
+    const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(4000000 / (width * height)));
+    const w = Math.round(width * ratio), h = Math.round(height * ratio);
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+    if (context.reset) context.reset();
+    else {
+      context.setTransform(1, 0, 0, 1, 0, 0);
+      context.clearRect(0, 0, w, h);
+      context.lineWidth = 1;
+    }
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
 
     const theme = getComputedStyle(canvas);
@@ -92,8 +99,15 @@ if (chart) {
     const top = 16, left = 12, bottom = height - 32;
     const overlays = overlayFields();
     const overlayValues = bars.flatMap(bar => overlays.map(key => bar.indicators[key])).filter(value => value !== null);
-    const high = Math.max(...bars.map(bar => detailed || percentileChart ? bar.high : bar.close), ...overlayValues);
-    const low = Math.min(...bars.map(bar => detailed || percentileChart ? bar.low : bar.close), ...overlayValues);
+    let high = -Infinity, low = Infinity;
+    for (const bar of bars) {
+      high = Math.max(high, detailed || percentileChart ? bar.high : bar.close);
+      low = Math.min(low, detailed || percentileChart ? bar.low : bar.close);
+    }
+    for (const value of overlayValues) {
+      high = Math.max(high, value);
+      low = Math.min(low, value);
+    }
     const padding = Math.max((high - low) * .12, 1);
     context.font = "12px system-ui";
     const labelWidth = Math.max(context.measureText(format(high + padding)).width,
@@ -233,8 +247,7 @@ if (chart) {
   }
 
   function scheduleRender() {
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(render);
+    if (!frame && !document.hidden) frame = requestAnimationFrame(() => { frame=0; render(); });
   }
 
   function inspect(index) {
@@ -272,10 +285,19 @@ if (chart) {
       readout.textContent = "";
       scheduleRender();
     });
+    let pointerFrame=0, pointerX=0;
     canvas.addEventListener("pointermove", event => {
-      if (plot) inspect(Math.floor((event.clientX - canvas.getBoundingClientRect().left - plot.left) / plot.step));
+      pointerX=event.clientX;
+      if (!pointerFrame) pointerFrame=requestAnimationFrame(()=>{
+        pointerFrame=0;
+        if (plot) inspect(Math.floor((pointerX - canvas.getBoundingClientRect().left - plot.left) / plot.step));
+      });
     });
+    document.addEventListener("visibilitychange",scheduleRender);
     canvas.addEventListener("keydown", event => {
+      if (bars && ["Home","End"].includes(event.key)) {
+        event.preventDefault(); inspect(event.key==="Home"?0:bars.length-1); return;
+      }
       if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
       event.preventDefault();
       if (bars) inspect((selected ?? bars.length - 1) + (event.key === "ArrowLeft" ? -1 : 1));

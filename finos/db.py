@@ -60,6 +60,10 @@ MIGRATIONS = (
     (48, ROOT / "migrations" / "048_academy.sql"),
     (49, ROOT / "migrations" / "049_market_data.sql"),
     (50, ROOT / "migrations" / "050_real_world.sql"),
+    (51, ROOT / "migrations" / "051_learning.sql"),
+    (52, ROOT / "migrations" / "052_activity.sql"),
+    (53, ROOT / "migrations" / "053_agent.sql"),
+    (54, ROOT / "migrations/054_practice.sql"),
 )
 
 

@@ -6,63 +6,226 @@
   const hint = document.querySelector(".coach-hint"), turns = [];
   const add = (role, text) => {
     const li = Object.assign(document.createElement("li"), { className: role, textContent: text });
+    if (log.childElementCount >= 60) log.firstElementChild.remove();
     log.append(li); log.scrollTop = log.scrollHeight; return li;
   };
   const call = async (url, fields) => {
     const body = new URLSearchParams({ csrf: dock.dataset.csrf, ...fields });
-    const r = await fetch(url, { method: "POST", body });
-    return r.json().catch(() => ({ error: r.status === 400 ? "This page expired. Reload it and ask again." : `The server returned an unexpected reply (HTTP ${r.status}).` }));
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 100000);
+    try {
+      const r = await fetch(url, { method: "POST", body, signal: controller.signal });
+      return await r.json().catch(() => ({ error: r.status === 400 ? "This page expired. Reload it and ask again." : `The server returned an unexpected reply (HTTP ${r.status}).` }));
+    } catch {
+      return { error: "The tutor connection was interrupted. Try again or use Study partner offline." };
+    } finally { clearTimeout(timer); }
   };
-  const pageFields = () => ({
-    page: location.pathname + location.search,
-    page_title: document.title,
-    page_text: (document.querySelector("main")?.innerText || "").replace(/\s+/g, " ").trim().slice(0, 8000),
-  });
   document.querySelector("[data-coach-open]").addEventListener("click", () => { dock.showModal(); input.focus(); });
-  form.addEventListener("submit", async e => {
-    e.preventDefault();
-    const message = input.value.trim(); if (!message) return;
-    input.value = ""; add("learner", message);
-    const wait = add("tutor wait", "Thinking…"); form.querySelector("button").disabled = true;
-    const data = await call(dock.dataset.chat, { message, history: JSON.stringify(turns), ...pageFields(), targets: JSON.stringify(collect()) });
-    wait.remove(); form.querySelector("button").disabled = false;
-    const text = data.answer || data.error || "No answer.";
-    add(data.answer ? "tutor" : "tutor error", text);
-    if (data.actions?.length) {
-      const row = Object.assign(document.createElement("li"), { className: "coach-actions" });
-      for (const a of data.actions) row.append(Object.assign(document.createElement("a"), { className: "button secondary", href: a.url, textContent: a.label }));
-      log.append(row); log.scrollTop = log.scrollHeight;
+  const make = (tag, props) => Object.assign(document.createElement(tag), props);
+  const dismiss = row => {
+    const button = make("button", { type: "button", className: "secondary", textContent: "Dismiss" });
+    button.onclick = () => row.remove();
+    return button;
+  };
+  const proposal = ({ label, token }) => {
+    const row = add("tutor", label);
+    const confirm = make("form", { method: "post", action: dock.dataset.confirm, className: "coach-actions" });
+    for (const [name, value] of Object.entries({ token, csrf: dock.dataset.csrf })) {
+      confirm.append(make("input", { type: "hidden", name, value }));
     }
-    if (data.answer) turns.push({ role: "learner", text: message }, { role: "tutor", text });
-    input.focus();
-    if (data.steps?.length) { steps = data.steps; dock.close(); show(0); }   // a how-to question becomes a popup walkthrough
-  });
-  
-  const card = document.querySelector(".coach-step"), $ = q => card.querySelector(q);
-  let steps = [], items = [], at = 0, spot = null;
-  const collect = () => {
-    const seen = new Set();
-    items = [...document.querySelectorAll("main h1, main h2, main h3, main label, main summary, main form button, main .metrics > *")]
-      .filter(el => { const r = el.getBoundingClientRect(), t = el.innerText.trim(); return r.width && r.height && t && !seen.has(t) && seen.add(t); }).slice(0, 40);
-    return items.map((el, i) => ({ i, text: el.innerText.trim().replace(/\s+/g, " ").slice(0, 80) }));
+    const submit = make("button", { type: "submit", textContent: "Confirm virtual action" });
+    confirm.append(submit, dismiss(row));
+    confirm.onsubmit = () => { submit.disabled = true; };
+    row.append(confirm);
+    log.scrollTop = log.scrollHeight;
   };
-  const show = n => {
-    at = n; spot?.classList.remove("coach-spot");
-    const s = steps[n]; spot = items[s.target]; spot.classList.add("coach-spot");
-    spot.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-    $(".coach-count").textContent = `Step ${n + 1} of ${steps.length}`; $("h3").textContent = s.title; $(".coach-text").textContent = s.text;
-    $("[data-guide-back]").disabled = n === 0; $("[data-guide-next]").textContent = n === steps.length - 1 ? "Done" : "Next";
-    card.hidden = false; card.focus({ preventScroll: true });
+
+  const $ = selector => document.querySelector(selector);
+  const button = (parent, text, click) => {
+    const b = make("button",{type:"button",className:"secondary",textContent:text,onclick:click});
+    let actions=parent.querySelector(".reply-actions");
+    if (!actions) {
+      actions=make("div",{className:"reply-actions"});
+      parent.append(actions);
+    }
+    actions.append(b);
+    log.scrollTop = log.scrollHeight;
   };
-  const end = () => { spot?.classList.remove("coach-spot"); card.hidden = true; };
-  $("[data-guide-next]").addEventListener("click", () => at === steps.length - 1 ? end() : show(at + 1));
-  $("[data-guide-back]").addEventListener("click", () => show(at - 1));
-  $("[data-guide-end]").addEventListener("click", end);
-  card.addEventListener("keydown", e => { if (e.key === "Escape") end(); });
-  if (dock.dataset.auto === "1") call(dock.dataset.hint, {}).then(data => {
-    if (!data.answer) return;
-    hint.querySelector("p").textContent = data.answer; hint.hidden = false;
-    add("tutor", data.answer); turns.push({ role: "tutor", text: data.answer });
+  const stop = $("[data-stop]");
+  let current;
+  async function task(url, fields) {
+    if (current) return { error:"Finish the current task first." };
+    const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), x=>x.toString(16).padStart(2,"0")).join("");
+    current = id;
+    const row = add("tutor","Starting…");
+    const send=form.querySelector("button[type=submit]");
+    send.disabled=true;
+    send.textContent="Working…";
+    form.setAttribute("aria-busy","true");
+    const endpoint = "/agent/run/"+id;
+    const timer = setInterval(async () => {
+      try {
+        const result = await (await fetch(endpoint)).json();
+        if (current === id) row.textContent = result.status + " · " + result.audit.requests + " model requests";
+      } catch { /* The task may still be registering. */ }
+    },1200);
+    stop.hidden = false;
+    stop.onclick = async () => {
+      const result = await call(endpoint,{});
+      if (current===id) row.textContent = result.status || "Check task status in Tutor controls.";
+    };
+    try { return await call(url,{...fields,task_id:id}); }
+    finally {
+      clearInterval(timer); current=null; stop.hidden=true; row.remove();
+      send.disabled=false; send.textContent="Send"; form.removeAttribute("aria-busy");
+    }
+  }
+  async function demo(key) {
+    if (!dock.open) dock.showModal();
+    const data = await task("/agent/demo/"+encodeURIComponent(key),{});
+    add("tutor",data.error || "Separate demonstration · "+data.status);
+    for (const step of data.result?.steps || []) add("tutor",step);
+  }
+  document.querySelectorAll("[data-question]").forEach(b=>b.onclick=()=>{
+    input.value=b.dataset.question; form.requestSubmit();
   });
-  hint.querySelector("[data-coach-hint-close]").addEventListener("click", () => { hint.hidden = true; });
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const message = input.value.trim();
+    if (!message || current) return;
+    log.querySelectorAll("button").forEach(b=>{ if (b.textContent==="Start walkthrough") b.remove(); });
+    form.reset();
+    add("learner",message);
+    const data = await task(dock.dataset.chat,{message,page:location.pathname,history:JSON.stringify(turns.slice(-2))});
+    const row = add("tutor",data.error || data.answer || data.result?.answer || "Check recent tasks for results.");
+    if (data.error) { row.setAttribute("role", "alert"); return; }
+    if (data.audit?.sources) {
+      const sources=data.audit.sources.map(s=>[s.provider,s.as_of,s.currency].filter(Boolean).join(" "));
+      const usage=data.audit.reported_tokens;
+      if (sources.length || usage) row.append(make("small",{textContent:"\n"+[...sources,usage && usage+" reported tokens"].filter(Boolean).join(" · ")}));
+    }
+    if (dock.dataset.memory==="1" && data.summary) {
+      turns.push(...data.summary);
+      turns.splice(0,Math.max(0,turns.length-6));
+      try { sessionStorage.setItem(storageKey+"-summary",JSON.stringify(turns)); } catch {}
+    }
+    if (data.delegated) {
+      $("[data-access]").textContent="Delegated execution recorded. Check Tutor controls for your remaining grant.";
+      button(row,"Refresh wallet",()=>location.reload());
+    }
+    for (const question of data.choices || []) button(row,question,()=>{input.value=question; form.requestSubmit();});
+    if (data.proposal) proposal(data.proposal);
+    for (const action of data.actions || []) {
+      row.append(document.createTextNode(" "),make("a",{href:action.url,textContent:action.label}));
+    }
+    if (data.guide) button(row,"Start walkthrough",()=>start(data.guide));
+    if (data.demo) button(row,"Run example",()=>demo(data.demo));
+    if (data.automatic) await demo(data.demo);
+  };
+  const card = $(".coach-step"), resume = $("[data-resume]");
+  const storageKey = "finos-guide-"+dock.dataset.tab;
+  let state, target, guide;
+  try {
+    for (let i=sessionStorage.length-1;i>=0;i--) {
+      const key=sessionStorage.key(i);
+      if (key.startsWith("finos-guide-") && !key.startsWith(storageKey)) sessionStorage.removeItem(key);
+    }
+    if (dock.dataset.memory==="1") {
+      const previous=JSON.parse(sessionStorage.getItem(storageKey+"-summary") || "[]");
+      for (const turn of previous.slice(-6)) {
+        if (["learner","tutor"].includes(turn.role) && typeof turn.text==="string") {
+          turns.push(turn);
+          add(turn.role,turn.text);
+        }
+      }
+    }
+  } catch {}
+  try { state = JSON.parse(sessionStorage.getItem(storageKey)); } catch { state=null; }
+  function save() {
+    try {
+      if (state) sessionStorage.setItem(storageKey,JSON.stringify(state));
+      else sessionStorage.removeItem(storageKey);
+    } catch { /* Current page only if storage is unavailable. */ }
+  }
+  function hide() { target?.classList.remove("coach-spot"); card.hidden=true; }
+  function end() { hide(); state=null; save(); resume.hidden=true; }
+  function pause() { hide(); state.paused=true; save(); resume.hidden=false; }
+  async function start(key) {
+    state={key,index:0};
+    await show(true);
+  }
+  async function show(navigate=false) {
+    if (!state) return;
+    resume.hidden=false;
+    if (state.paused) return;
+    try {
+      guide = await (await fetch("/agent/guide/"+encodeURIComponent(state.key))).json();
+    } catch { end(); add("tutor","Guide unavailable. Reopen Tutor controls."); return; }
+    const replay = guide.key==="replay";
+    const result = replay && $("#replay-results");
+    const stress = guide.key==="stress" && $("#stress-book");
+    const exam = guide.key==="exam" && $("#exam-form");
+    if (location.pathname!==guide.url && (!(result || stress || exam) || navigate)) {
+      if (navigate) { save(); if (dock.open) dock.close(); location.assign(guide.url); }
+      else pause();
+      return;
+    }
+    hide();
+    if (dock.open) dock.close();
+    let ids = guide.steps.map(()=>guide.target), steps=guide.steps;
+    const guided = ["stress","exam"].includes(guide.key);
+    if (guided) {
+      ids=guide.key==="stress" ? ["stress-start","stress-actions","stress-book"] : ["exam-start","exam-form","exam-result"];
+      state.index=stress ? (Number(stress.dataset.year)>0?2:1) : exam ? ($("#exam-result")?2:1) : 0;
+    }
+    if (guide.key==="ticket") {
+      ids=["order-kind","order-size","order-send"];
+      steps=["Choose side and order type on this AAPL ticket.","Enter a quantity and any required trigger or limit price.",steps[3]];
+    }
+    if (replay) {
+      ids=["replay-pick","replay-date","replay-create","replay-order","replay-advance","replay-results"];
+      steps=[steps[0],steps[1],"Click Create replay. The guide continues in your new wallet.",
+        "Queue a whole-share order. The next recorded open determines the fill.",
+        "Click Advance one session. Check whether this instrument traded.",
+        "Inspect the order status and fee. Open a receipt for filled shares. Compare the wallet to the benchmark."];
+      if (result) {
+        if (state.path!==location.pathname) { state.path=location.pathname; state.date=result.dataset.date; }
+        state.index = result.dataset.date!==state.date && result.dataset.pending!=="1" ? 5 :
+          result.dataset.pending==="1" ? 4 : 3;
+      } else if (state.index>2) state.index=0;
+    }
+    save();
+    const n=state.index;
+    target=document.getElementById(ids[n]);
+    card.querySelector("h3").textContent=guide.name;
+    $(".coach-count").textContent="Step "+(n+1)+" of "+steps.length;
+    $(".coach-text").textContent=target ? steps[n] : guide.caution;
+    if (!target && replay && !result) $(".coach-text").append(make("a",{href:"/learn/academy/history",textContent:" Open built-in event practice"}));
+    const back=$("[data-guide-back]"),next=$("[data-guide-next]");
+    back.disabled=n===0 || !!result || guided;
+    back.onclick=()=>{ state.index--; show(); };
+    const last=n===steps.length-1 || !target;
+    next.hidden=!!target && ((replay && n>=2 && n<5) || (guided && n<2));
+    next.textContent=last ? "Done":"Next";
+    next.onclick=()=>{ if(last) end(); else { state.index++; show(); } };
+    card.hidden=false;
+    target?.classList.add("coach-spot");
+    target?.scrollIntoView({block:target.offsetHeight>innerHeight/2 ? "start":"center"});
+    card.focus({preventScroll:true});
+  }
+  resume.onclick=()=>{ state.paused=false; show(!$("#replay-results, #stress-book, #exam-form") && location.pathname!==guide?.url); };
+  $("[data-pause]").onclick=pause;
+  $("[data-guide-end]").onclick=end;
+  card.onkeydown=e=>{ if(e.key==="Escape") pause(); };
+  document.querySelectorAll("[data-tour]").forEach(b=>b.onclick=()=>start(b.dataset.tour));
+  document.querySelectorAll("[data-demo]").forEach(b=>b.onclick=()=>demo(b.dataset.demo));
+  show();
+  const tip = text => {
+    if (!text) return;
+    hint.querySelector("p").textContent=text;
+    hint.hidden=false;
+  };
+  try { if (dock.dataset.nudge && !sessionStorage.getItem(storageKey+"-dismiss")) tip(dock.dataset.nudge); } catch {}
+  if (dock.dataset.auto==="1") call(dock.dataset.hint,{}).then(data=>tip(data.error || data.answer));
+  $("[data-coach-hint-close]").onclick=()=>{ hint.hidden=true; try { sessionStorage.setItem(storageKey+"-dismiss","1"); } catch {} };
 })();

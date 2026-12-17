@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block title %}Market crash lab · FinOS{% endblock %}
+{% block content %}
+<div class="section-heading"><h1>Market crash lab</h1><a href="/practice-hub#stress">Saved scenarios</a></div>
+<section class="panel" id="stress-book" data-year="{{ history|length }}">
+<h2>Scenario #{{ row.id }} · {{ history|length }} of 4 years</h2>
+<p>Starting with ${{ row.capital }} and {{ row.allocation }}% invested. The first decline is {{ row.shock }}%. Inflation stays at {{ row.inflation }}% a year. Cash earns zero. This hypothetical exercise excludes taxes, fees and interest.</p>
+{% if history %}<div class="table-wrap"><table><thead><tr><th>Year</th><th>Invested</th><th>Market</th><th>Balance</th><th>Today's dollars</th><th>Hold throughout</th></tr></thead><tbody>
+{% for weight,move,value,real in history %}<tr><th>{{ loop.index }}</th><td>{{ weight }}%</td><td>{{ move }}%</td><td>{{ value|money }}</td><td>{{ real|money }}</td><td>{{ baseline[loop.index0][2]|money }}</td></tr>{% endfor %}
+</tbody></table></div>
+<p>Difference from holding · {{ (history[-1][2]-baseline[-1][2])|money }}. Purchasing power fell by {{ (history[-1][2]-history[-1][3])|money }} relative to the nominal balance.</p>
+<p>A {{ row.shock }}% loss needs a {{ '%.2f'|format(100*row.shock/(100-row.shock)) }}% gain to recover. Selling after a fall avoids further downside but can miss a rebound. Revisit the original risk budget before reacting.</p>{% endif %}
+<form method="post" class="action-row" id="stress-actions">{{ csrf() }}<input type="hidden" name="revision" value="{{ row.revision }}">
+{% if history|length<4 %}{% for action,label in [('hold','Hold one year'),('cash','Move to cash'),('half','Rebalance to 50%'),('invest','Invest 100%'),('run','Hold through the end')] %}<button class="{{ 'secondary' if not loop.first }}" name="action" value="{{ action }}">{{ label }}</button>{% endfor %}{% endif %}
+{% if history %}<button class="secondary" name="action" value="undo">Undo last year</button>{% endif %}</form>
+<p>Each decision advances one year and saves automatically. Undo lets you compare a different decision under identical market conditions.</p></section>
+{% endblock %}

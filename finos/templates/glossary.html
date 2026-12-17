@@ -3,7 +3,7 @@
 {% block content %}
 <div class="section-heading">
   <div>
-    <h1>{{ 'Flashcards' if flashcards else 'Glossary' }}</h1>
+    <h1 id="glossary-list">{{ 'Flashcards' if flashcards else 'Glossary' }}</h1>
     <p>{{ 'Recall a definition, then open the card to check it.' if flashcards else 'Plain-language definitions of the terms used across FinOS.' }}</p>
   </div>
 </div>

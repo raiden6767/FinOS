@@ -3,7 +3,7 @@
 {% block content %}
 <div class="section-heading"><div><h1>Macroeconomic learning laboratory</h1><p>Compare measured FRED, World Bank and US Treasury observations with clearly labeled hypothetical scenarios. Hypothetical assumptions are not forecasts or proven causal effects.</p></div></div>
 <section class="panel"><h2>Adjust hypothetical assumptions</h2>
-<form method="get" class="stack"><input type="hidden" name="run" value="1">
+<form id="macro-assumptions" method="get" class="stack"><input type="hidden" name="run" value="1">
 <div class="three-col">
   <label>Interest-rate change (bps) <input name="rate_change" value="{{ args.get('rate_change', '0') }}"></label>
   <label>Inflation change (pp) <input name="inflation_change" value="{{ args.get('inflation_change', '0') }}"></label>

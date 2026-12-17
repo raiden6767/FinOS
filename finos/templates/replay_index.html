@@ -2,17 +2,17 @@
 {% block title %}Historical replay · FinOS{% endblock %}
 {% block content %}
 <h1>Historical replay</h1>
-<p><a class="button secondary" href="{{ url_for('real_labs.scenarios') }}">Historical learning scenarios</a> · <a class="button secondary" href="/learn/academy/history">Replay a historical event</a> · Built-in Apple data</p>
+<p class="action-row"><a class="button secondary" href="{{ url_for('real_labs.scenarios') }}">Historical learning scenarios</a><a class="button secondary" href="/learn/academy/history">Replay a historical event</a><span>Built-in Apple data</span></p>
 <p>Step through locally imported daily prices and submit virtual trades in a separate wallet.</p>
-<section class="panel">
+<section id="replay-start" class="panel">
   <h2>New workspace</h2>
   {% if instruments %}
     <form class="filters" method="post">{{ csrf() }}
-      <fieldset class="replay-choices"><legend>Instruments (choose up to 10)</legend>
+      <fieldset id="replay-pick" class="replay-choices"><legend>Instruments (choose up to 10)</legend>
         {% for item in instruments %}<label><input type="checkbox" name="instrument_id" value="{{ item.id }}"{% if instruments | length == 1 %} checked{% endif %}> {{ item.symbol }} · {{ item.venue }} · {{ item.name }}</label>{% endfor %}
       </fieldset>
-      <label>Start date <input type="date" name="start_date"></label>
-      <button type="submit">Create replay</button>
+      <label>Start date <input id="replay-date" type="date" name="start_date"></label>
+      <button id="replay-create" type="submit">Create replay</button>
     </form>
     <p>Leave the date blank to start at the first imported session.</p>
   {% else %}

@@ -28,7 +28,7 @@
 {% set next_bar = bars[-1] %}{% set bars = bars[:-1] %}{% set chart_label = symbol ~ ' practice candles' %}
 {% include 'chart_panel.html' %}
 <p>Will the next synthetic close be above or below its open? A pattern alone cannot guarantee the next move.</p>
-<div id="guess" data-open="{{ next_bar.open }}" data-close="{{ next_bar.close }}">
+<div class="action-row" id="guess" data-open="{{ next_bar.open }}" data-close="{{ next_bar.close }}">
 <button>Up</button> <button>Down</button> <button>Flat</button> <output aria-live="polite"></output></div>
 <p><a href="/learn/studio#forecast">Another chart</a> · <a href="/labs/calculators">Size a position</a> · <a href="/labs/">Backtest a rule</a></p>
 </section>
@@ -61,7 +61,7 @@
 <section class="terminal spotlight practice-set" id="practice-coach"><h2>Personal tutor</h2>
 <a href="/learn/tutor">Ask a question</a> · <a href="/settings">Model settings</a>
 {% if available %}<p>Reviews send spot holdings, up to ten recent fills, warnings, the focus lesson and your practice account summary to your configured provider. Quiz generation sends only your focus topic.</p>
-<form action="#practice-coach" method="post">{{ csrf() }}<button name="coach" value="portfolio">Review portfolio</button>
+<form class="action-row" action="#practice-coach" method="post">{{ csrf() }}<button name="coach" value="portfolio">Review portfolio</button>
 <button name="coach" value="strategy">Check my strategy</button> <button name="coach" value="quiz">Generate quiz</button></form>{% endif %}
 {% if answer %}<p class="coach-answer">{{ answer }}</p>{% endif %}
 </section>

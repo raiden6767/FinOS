@@ -7,7 +7,22 @@
   // Refraction: a rounded-box lens map (R/G = push direction, strongest at the rim) drives feDisplacementMap,
   // run once per colour channel with slightly different strength for a prismatic edge.
   // Only Chromium renders url() filters inside backdrop-filter; everything else keeps the blur fallback.
-  if (navigator.userAgentData?.brands?.some(b => b.brand === "Chromium") && CSS.supports("backdrop-filter", "url(#a)")) {
+  const visibility = () => root.classList.toggle("tab-hidden",document.hidden);
+  document.addEventListener("visibilitychange",visibility);
+  visibility();
+  let economical = false;
+  try { economical = localStorage.getItem("finos-economy")==="1"; } catch {}
+  const economy=document.querySelector("[data-economy]");
+  if (economy) {
+    economy.checked=economical;
+    economy.onchange=()=>{
+      root.classList.toggle("light-effects",economy.checked);
+      try { localStorage.setItem("finos-economy",economy.checked?"1":"0"); } catch {}
+    };
+  }
+  const light = economical || (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
+  root.classList.toggle("light-effects", light);
+  if (!still() && !light && !document.body.classList.contains("workspace") && navigator.userAgentData?.brands?.some(b => b.brand === "Chromium") && CSS.supports("backdrop-filter", "url(#a)")) {
     const map = document.querySelector('script[src*="glass.js"]').src.replace(/glass\.js.*/, "lens.png"); // lens map baked by hand: CSP blocks data: URLs
     const lens = (id, k, blur) => `<filter id="${id}" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
       <feImage href="${map}" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="m"/>
@@ -66,9 +81,9 @@
     const io = new IntersectionObserver(es => es.forEach(e => {
       if (e.isIntersecting) { e.target.classList.add("rv-in"); io.unobserve(e.target); }
     }), { rootMargin: "0px 0px -8% 0px" });
-    document.querySelectorAll("main > section, main > .panel, main > .terminal, main .portfolio-section, main .landing-guide").forEach(el => {
-      if (el.getBoundingClientRect().top > innerHeight * .9) { el.classList.add("rv"); io.observe(el); }
-    });
+    const sections = document.querySelectorAll("main > section, main > .panel, main > .terminal, main .portfolio-section, main .landing-guide");
+    [...sections].filter(el => el.getBoundingClientRect().top > innerHeight * .9)
+      .forEach(el => { el.classList.add("rv"); io.observe(el); });
   }
 
   // Landing preview tilts toward the pointer.

@@ -1,11 +1,16 @@
 {% extends 'base.html' %}
 {% block title %}Price alerts · FinOS{% endblock %}
 {% block content %}
+<form class="terminal stack" method="post" action="/alerts/delivery">{{ csrf() }}
+<h2>When a session triggers an alert</h2>
+<label><input type="checkbox" name="desktop" id="desktop-alerts" {% if settings.desktop %}checked{% endif %}> Show a desktop notification in this browser</label><small role="status" id="desktop-status"></small>
+{% if email_ready %}<label><input type="checkbox" name="email" {% if settings.email_enabled %}checked{% endif %}> Send to the installation owner’s configured email address</label>{% else %}<small>Email delivery requires local SMTP settings.</small>{% endif %}
+<button>Save alert preferences</button></form>
 <div class="section-heading"><div><h1>Price alerts</h1><p>Alerts trigger when a session price crosses your level. Currently {{ stages[stage] }}.</p></div></div>
 <div class="overview-grid">
   <section class="terminal spotlight" aria-label="New alert">
     <h2>New alert</h2>
-    <form method="post" class="stack">{{ csrf() }}
+    <form method="post" class="stack" id="alert-ticket">{{ csrf() }}
       <label>Instrument<select name="symbol">{% for a in assets %}<option value="{{ a.symbol }}">{{ a.symbol }} · {{ a.name }} ({{ a.price(stage) | money }})</option>{% endfor %}</select></label>
       <label>Direction<select name="direction"><option value="above">Rises to or above</option><option value="below">Falls to or below</option></select></label>
       <label>Price (USD)<input name="price" inputmode="decimal" required placeholder="e.g. 200.00"></label>

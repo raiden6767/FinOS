@@ -1,0 +1,120 @@
+"""Turn an untrusted tutoring suggestion into one short-lived, user-reviewed action."""
+import re
+import secrets
+
+from flask import current_app, g
+from itsdangerous import URLSafeTimedSerializer
+
+from .content import ASSETS, MARKET_STAGES
+from .db import get_db
+from .fees import execution_fee, total_cents
+from .spot import check_resources, held_units
+
+
+def signer():
+    return URLSafeTimedSerializer(current_app.secret_key, salt="finos-coach-confirm-v1")
+
+
+def command(message):
+    """Explicit commands also work when a model cannot emit structured JSON."""
+    text = message.strip().rstrip(".!").lower()
+    if text in ("undo", "undo advance", "undo last advance", "undo last session advance"):
+        return {"kind": "undo"}
+    if text in ("advance", "advance market", "advance session"):
+        return {"kind": "advance"}
+    watch = re.fullmatch(r"(watch|unwatch) ([a-z0-9.^/-]+)", text)
+    if watch:
+        return {"kind": watch[1], "symbol": watch[2]}
+    cancel = re.fullmatch(r"cancel (?:(paper|synthetic) )?order #?(\d{1,18})", text)
+    if cancel:
+        return {"kind": "cancel", "mode": cancel[1] or "synthetic", "order": cancel[2]}
+    trade = re.fullmatch(r"(?:please )?(?:(paper|synthetic) )?(buy|sell) (\d+(?:\.\d+)?) "
+                         r"(?:(?:units|shares) of )?([a-z0-9.^/-]+)(?: (?:at|limit) \$?(\d+(?:\.\d+)?))?", text)
+    if trade:
+        return {"kind": "trade", "mode": trade[1] or "synthetic", "side": trade[2],
+                "units": trade[3], "symbol": trade[4], "limit": trade[5]}
+    return None
+
+
+def prepare(action):
+    from . import parse_units
+    from .history import cents
+    from .real_trading import REAL_FEE_BPS, parse_price
+
+    uid = g.user["id"]
+    kind = action.get("kind")
+    mode = action.get("mode", "synthetic")
+    if mode not in ("synthetic", "paper"):
+        raise ValueError("Choose synthetic or sourced paper mode.")
+    db = get_db()
+    intent = {"owner": uid, "kind": kind, "mode": mode}
+    if kind in ("watch", "unwatch"):
+        symbol = str(action.get("symbol", "")).strip().upper()
+        if symbol not in ASSETS or not ASSETS[symbol].listed(g.user["stage"]):
+            raise ValueError("Choose a listed synthetic instrument.")
+        intent["symbol"] = symbol
+        label = f"{'Add' if kind == 'watch' else 'Remove'} {symbol} {'to' if kind == 'watch' else 'from'} your watchlist."
+    elif kind == "advance":
+        stage = g.user["stage"]
+        if mode != "synthetic" or stage >= len(MARKET_STAGES)-1 or g.user["session_closed"]:
+            raise ValueError("There is no further synthetic session to advance to today.")
+        intent.update(stage=str(stage), day=g.user["day"])
+        label = (f"Advance to {MARKET_STAGES[stage+1]}. Resting orders may fill and settlements or alerts may trigger. "
+                 "Only quiet advances can be undone.")
+    elif kind == "undo":
+        row = db.execute("SELECT snapshot FROM market_undo WHERE user_id=?", (uid,)).fetchone()
+        if not row or mode != "synthetic":
+            raise ValueError("Only a quiet synthetic advance can be undone. Executed trades stay in the ledger.")
+        intent["snapshot"] = row[0]
+        label = "Undo the last synthetic session advance. This does not reverse trades."
+    elif kind == "cancel":
+        number = str(action.get("order", ""))
+        if not re.fullmatch(r"[1-9][0-9]{0,17}", number):
+            raise ValueError("Specify the open order number.")
+        sql = ("SELECT symbol,side,units_milliunits FROM real_orders" if mode == "paper" else
+               "SELECT symbol,side,units FROM spot_limits")
+        row = db.execute(sql + " WHERE user_id=? AND id=? AND status='open'", (uid, int(number))).fetchone()
+        if not row:
+            raise ValueError("That order is not open in this account.")
+        intent["number"] = int(number)
+        label = f"Cancel {mode} order #{number} · {row[1]} {row[2]/1000:g} {row[0]}"
+    elif kind == "trade":
+        side = action.get("side")
+        symbol = str(action.get("symbol", "")).strip().upper()
+        raw = str(action.get("units", ""))
+        units = parse_units(raw)
+        if side not in ("buy", "sell") or not re.fullmatch(r"[A-Z0-9.^/-]{1,32}", symbol):
+            raise ValueError("Specify buy or sell, a quantity and a symbol.")
+        limit = str(action.get("limit") or "")
+        intent.update(symbol=symbol, side=side, units=raw, limit_price=limit,
+                      order_type="limit" if limit else "market", order_id=secrets.token_hex(16))
+        if mode == "paper":
+            if not limit:
+                raise ValueError("Specify a USD limit price for a sourced paper order, for example paper buy 1 AAPL at 180.")
+            price = parse_price(limit)
+            label = (f"Sourced paper · {side} {raw} {symbol} at a USD {limit} limit. "
+                     f"Gross at limit USD {price * units / 1e9:,.2f}. Fee {REAL_FEE_BPS} bps. "
+                     "May remain open or convert virtual cash.")
+        else:
+            asset = ASSETS.get(symbol)
+            stage = g.user["stage"]
+            if not asset or not asset.listed(stage) or g.user["session_closed"]:
+                raise ValueError("Choose a listed symbol in an open synthetic session.")
+            if asset.kind == "Fund" and limit:
+                raise ValueError("Funds use market orders only.")
+            price = cents(limit) if limit else asset.price(stage)
+            gross = total_cents(price, units)
+            if gross < 1:
+                raise ValueError("Order value must be at least one cent.")
+            fee = execution_fee(gross, current_app.config["SPOT_FEE_BPS"])
+            check_resources(db, g.user, uid, symbol, side, units, gross+fee, held_units(db, uid, symbol))
+            intent.update(stage=str(stage), day=g.user["day"], confirm="1", reference=price)
+            detail = "Limit may remain open." if limit else "Market price may move. Reject if over 2% worse."
+            large = " Above 25% of cash." if side == "buy" and gross * 4 > g.user["cash"] else ""
+            label = (f"Synthetic · {side} {raw} {symbol} · {intent['order_type']} at ${price/100:,.2f}. "
+                     f"Estimated gross ${gross/100:,.2f}, fee ${fee/100:,.2f}. {detail}{large}")
+    else:
+        raise ValueError("That change is unavailable.")
+    if mode == "synthetic" and kind in ("trade", "advance", "watch", "unwatch"):
+        intent["revision"] = db.execute("SELECT MAX(id) FROM spot_equity_snapshots WHERE user_id=?", (uid,)).fetchone()[0]
+    return {"label": label, "token": signer().dumps(intent)}

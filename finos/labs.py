@@ -162,6 +162,9 @@ def calculator(key):
             results = definition.compute(*parsed)
         except ValueError as exc:
             error = str(exc)
+            from .orchestrator import remember
+            with get_db() as db:
+                remember(db,g.user["id"],"calculator/"+key,error)
     return render_template("calculators.html", definition=definition, values=values,
                            results=results, error=error), 422 if error else 200
 

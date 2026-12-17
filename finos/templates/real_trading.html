@@ -31,8 +31,9 @@
     <div><dt>Price</dt><dd>{{ '%.6f'|format(quote.data.price) }} {{ quote.data.currency }}</dd></div>
     <div><dt>Name</dt><dd>{{ quote.data.name or quote.data.symbol }}</dd></div>
     <div><dt>Provider</dt><dd>{{ quote.meta.provider }}</dd></div>
-    <div><dt>As of</dt><dd>{{ quote.meta.as_of or quote.meta.fetched_at }}</dd></div>
+    <div><dt>As of</dt><dd>{{ quote.meta.as_of or 'Unavailable' }}</dd></div>
     <div><dt>Status</dt><dd>{{ quote.freshness.freshness_label }} · {{ quote.meta.market_status }}</dd></div>
+    <div><dt>Exchange schedule now</dt><dd>{{ quote.schedule }} · Excludes unscheduled halts</dd></div>
     <div><dt>Stale</dt><dd>{{ 'Yes — orders rejected' if quote.freshness.stale else 'No' }}</dd></div>
     <div><dt>Fetched at</dt><dd>{{ quote.meta.fetched_at }}</dd></div>
     <div><dt>Source terms</dt><dd>{{ quote.meta.attribution }} {{ quote.meta.license }}</dd></div>
@@ -65,11 +66,11 @@
   </form>
 </section>
 
-<section class="metrics" aria-label="Paper account totals">
+<dl class="metrics" aria-label="Paper account totals">
   <div><dt>Virtual account value (converted to USD)</dt><dd>{{ summary.total_usd_minor | currency_amount('USD') }}</dd></div>
   <div><dt>Starting virtual balance</dt><dd>{{ starting_usd_minor | currency_amount('USD') }}</dd></div>
   <div><dt>Open orders</dt><dd>{{ summary.orders | selectattr('status', 'equalto', 'open') | list | length }}</dd></div>
-</section>
+</dl>
 
 <section class="panel">
   <h2>Virtual multi-currency wallets</h2>

@@ -45,9 +45,9 @@ The **Market event simulator** applies a fictional rate hike or earnings miss to
 
 ### Optional AI tutor
 
-The tutor can explain a lesson, review a portfolio challenge result, or interpret a synthetic spot receipt. The app calculates results locally before asking a model to explain them. Each request includes the learner's own bounded practice context: profile and progress, synthetic portfolio, holdings, derivatives, orders, recent fills, journal entries, and the current page's visible text and route facts where relevant. Receipt explanations use the recorded fill, order submission, FIFO lots, journal plans, and settlement status. Credentials, account identifiers, and API keys are never sent; synthetic price history is not sent with a receipt explanation.
+The tutor uses local calculations and a scoped evidence selection for each request. It can run isolated examples and guide historical replay. See [agent architecture](AGENT.md) for tools, delegated virtual orders, privacy controls and limits.
 
-The tutor is optional. Settings supports a personal API key or local server. An account key is stored in plain text in the local SQLite file. Protect backups and avoid using real credentials in demos. A personal model takes priority over the server defaults. Requests can occur through chat, explicit reviews and the optional automatic coaching feature.
+Hosted or local models are optional. Personal credentials use authenticated encryption, with the vault key stored separately from SQLite. A personal configuration takes priority over server defaults. Chat, explicit reviews and opt-in after-trade hints can contact the configured provider.
 
 | Configuration | Values |
 | --- | --- |

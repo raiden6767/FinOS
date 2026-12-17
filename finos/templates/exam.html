@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block title %}Final assessment · FinOS{% endblock %}
+{% block content %}
+<div class="section-heading"><h1>Final assessment</h1><a href="/practice-hub">Practice plan</a></div>
+<p>One question per topic. Results update your practice recommendations. Lesson certificates use your lesson grades.</p>
+{% if marks %}<section class="panel" id="exam-result"><h2>{{ marks.values()|sum }} / {{ marks|length }} correct</h2>
+<div class="action-row"><a class="button" href="/practice-hub">See mastery report</a><a class="button secondary" href="/practice-hub/exam">Try again</a></div></section>{% endif %}
+{% if attempts %}<details><summary>Previous assessments</summary>{% for id,day,n,total in attempts %}<p><a href="?report={{ id }}">{{ day }} · {{ n }}/{{ total }}</a></p>{% endfor %}</details>{% endif %}
+<form method="post" class="stack" id="exam-form">{{ csrf() }}<input type="hidden" name="attempt" value="{{ token }}">
+{% for slug,title,q in questions %}
+<fieldset class="panel"><legend>{{ loop.index }} · {{ title }}</legend><p>{{ q[0] }}</p>
+{% if marks %}<strong>{{ 'Correct' if marks[slug] else 'Review' }} · {{ q[1][q[2]] }}</strong><p>{{ q[3] }}</p><a href="/learn/{{ slug }}">Revisit lesson</a>
+{% else %}{% for opt in q[1] %}<label class="check"><input type="radio" name="{{ slug }}" value="{{ loop.index0 }}" required>{{ opt }}</label>{% endfor %}{% endif %}</fieldset>
+{% endfor %}{% if not marks %}<button>Grade assessment</button>{% endif %}</form>
+{% endblock %}

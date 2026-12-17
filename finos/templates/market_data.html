@@ -8,7 +8,7 @@
 </div>
 <section class="panel">
   <h2>Query a provider</h2>
-  <form method="get" class="stack">
+  <form id="source-request" method="get" class="stack">
     <label>Feature
       <select name="feature">
         {% for feature in features %}<option value="{{ feature }}"{% if args.get('feature', 'quote') == feature %} selected{% endif %}>{{ feature | replace('_', ' ') | capitalize }}</option>{% endfor %}

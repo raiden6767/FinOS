@@ -83,6 +83,8 @@ def lesson(slug):
                 "ON CONFLICT(user_id, slug) DO UPDATE SET best = MAX(best, excluded.best), "
                 "total = excluded.total, attempts = attempts + 1, updated_at = CURRENT_TIMESTAMP",
                 (g.user["id"], slug, score, len(quiz)))
+            from .practice_hub import record
+            record(connection,"lesson",slug,score,len(quiz),token_hex(16))
             for index, (pick, correct, question) in enumerate(zip(picks, marks, quiz)):
                 if not correct and pick in {str(i) for i in range(len(question[1]))}:
                     remember_miss(connection, g.user["id"], f"lesson/{slug}/{index}")
@@ -95,6 +97,7 @@ def lesson(slug):
         "shorts": "bonds", "orders": "volatility", "portfolio-review": "dividends", "alerts": "news-events",
     }
     return render_template("lesson.html", item=item, result=result, nxt=nxt,
+                           note=get_db().execute("SELECT * FROM study_notes WHERE slug=?", (slug,)).fetchone(),
                            best=progress(g.user["id"]).get(slug), real_topic=real_topics.get(slug))
 
 
@@ -221,20 +224,12 @@ def ask_tutor():
             context = {"question": question}
             if item:
                 context.update(lesson=item[1], sections=item[7])
-                brief = lesson_brief(item[0])
-                if brief:
-                    context.update(lesson_slug=brief["slug"], lesson_level=brief["level"],
-                                   lesson_minutes=brief["minutes"], lesson_intro=brief["intro"],
-                                   quiz=brief["quiz"], lesson_progress=brief["progress"])
-            context.update(learner_context())
-            if not item:
-                focus_slug = context.get("account", {}).get("learner", {}).get("study_focus_slug")
-                if focus_slug:
-                    context["study_focus_lesson"] = lesson_brief(focus_slug)
+                context.update(lesson_slug=item[0], lesson_level=item[2],
+                               lesson_minutes=item[3], lesson_intro=item[6])
             try:
                 answer = tutor.explain_with_tools("Explain the learner’s question.", context)
-            except tutor.TutorUnavailable:
-                error, status = tutor.UNAVAILABLE_MESSAGE, 503
+            except tutor.TutorUnavailable as exc:
+                error, status = exc.reason, exc.status
     return render_template(
         "tutor.html", available=available, topic=topic, lessons=LESSONS, question=question,
         answer=answer, error=error, max_length=tutor.MAX_QUESTION_LENGTH,
@@ -265,9 +260,9 @@ def portfolio_challenge():
                 try:
                     challenge_facts = tutor.challenge_context(challenge, result, benchmark, STARTING_CENTS)
                     challenge_facts.update(learner_context())
-                    ai_answer = tutor.explain("Explain this portfolio challenge result.", challenge_facts)
-                except tutor.TutorUnavailable:
-                    ai_error = tutor.UNAVAILABLE_MESSAGE
+                    ai_answer = tutor.explain_with_tools("Explain this portfolio challenge result.", challenge_facts)
+                except tutor.TutorUnavailable as exc:
+                    ai_error, ai_status = exc.reason, exc.status
             elif action == "reflect":
                 valid_drivers = {key for key, _ in ASSETS} | {"none"}
                 if selected not in valid_drivers:
@@ -288,7 +283,7 @@ def portfolio_challenge():
         starting=STARTING_CENTS, reflection=reflection, selected=selected,
         ai_enabled=ai_enabled, ai_answer=ai_answer, ai_error=ai_error,
         revised=revised, recovery=recovery,
-    ), 400 if error else 503 if ai_error else 200
+    ), 400 if error else ai_status if ai_error else 200
 
 
 @learn.get("/glossary")
@@ -330,6 +325,7 @@ def studio():
     focus = topics[0] if topics else "portfolio-review"
     rng = SystemRandom()
     results = []
+    ai_status = 200
     answer = None
     if request.method == "POST":
         if "coach" in request.form:
@@ -349,9 +345,9 @@ def studio():
                 context.update(warnings=[message for _slug, message in warnings],
                                practice_focus=brief, **learner_context())
             try:
-                answer = tutor.explain(tasks[task], context)
-            except tutor.TutorUnavailable:
-                answer = tutor.UNAVAILABLE_MESSAGE
+                answer = tutor.explain_with_tools(tasks[task], context)
+            except tutor.TutorUnavailable as exc:
+                answer, ai_status = exc.reason, exc.status
         else:
             attempt = session.pop("exam", None)
             if not attempt or request.form.get("attempt") != attempt[0]:
@@ -375,4 +371,43 @@ def studio():
                            holdings=holdings, trades=trades, warnings=warnings, focus=BY_SLUG[focus],
                            available=tutor.enabled(), answer=answer, symbol=symbol, bars=bars,
                            passed=sum(r["best"]*10 >= r["total"]*7 for r in done.values()),
-                           count=len(LESSONS))
+                           count=len(LESSONS)), ai_status
+
+
+@learn.route("/study", methods=["GET", "POST"])
+def study():
+    """Retrieve authored material locally. Keep practice independent of graded attempts."""
+    from .knowledge import words, CONCEPTS
+
+    query = request.values.get("q", "").strip()[:180]
+    terms = words(query)
+    picks = recommended(g.user["id"], progress(g.user["id"]))
+    concept = max(CONCEPTS, key=lambda name: len(words(name) & terms), default=None)
+    if concept and not words(concept) & terms:
+        concept = None
+
+    def score(item):
+        return 4 * len(words(item[1]) & terms) + len(words(str(item[6:8])) & terms)
+
+    ranked = sorted(LESSONS, key=score, reverse=True)
+    matched = [item for item in ranked if score(item)]
+    suggested = picks[0][0] if picks else ranked[0]
+    item = BY_SLUG.get(request.values.get("topic")) or (matched[0] if matched else suggested)
+    sections = sorted(item[7], key=lambda pair: len(words(" ".join(pair)) & terms), reverse=True)
+    index = request.values.get("index", 0, type=int) % len(item[8])
+    question, choices, correct, why = item[8][index]
+    answer = request.form.get("answer", type=int)
+    if request.method == "POST":
+        if answer not in range(len(choices)):
+            abort(400)
+        if answer != correct:
+            with get_db() as connection:
+                remember_miss(connection, g.user["id"], f"lesson/{item[0]}/{index}")
+    holdings, trades, warnings = review(get_db(), g.user["id"], g.user["stage"])
+    due = get_db().execute("SELECT COUNT(*) FROM review_cards WHERE user_id=? AND due_on<=DATE('now')",
+                           (g.user["id"],)).fetchone()[0]
+    return render_template("study.html", query=query, due=due, warnings=warnings,
+                           last=trades[0] if trades else None, item=item, section=sections[0], matched=matched[:3],
+                           concept=concept, definition=CONCEPTS.get(concept), question=question, choices=choices,
+                           answer=answer, correct=correct, why=why, index=index, picks=picks,
+                           note=get_db().execute("SELECT * FROM study_notes WHERE slug=?", (item[0],)).fetchone())

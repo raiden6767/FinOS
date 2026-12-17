@@ -35,27 +35,31 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   document.querySelectorAll("[data-palette-open]").forEach(b => b.addEventListener("click", () => document.dispatchEvent(new Event("palette:open"))));
   document.querySelectorAll("[data-heat]").forEach(el => el.style.setProperty("--i", el.dataset.heat));
-  const fmt = cents => "$" + (cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+  const fmt = cents => currency.format(cents / 100);
   let symbols = [];
   const last = {};
 
   let pending = false;
   async function poll() {
-    if (pending) return;
+    if (pending || document.hidden) return;
     pending = true;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
     try {
-      const response = await fetch("/api/quotes", { headers: { Accept: "application/json" } });
+      const response = await fetch("/api/quotes", { signal: controller.signal, headers: { Accept: "application/json" } });
       if (!response.ok) return;
       const { quotes } = await response.json();
+      if (document.hidden) return;
       symbols = Object.keys(quotes);
       document.querySelectorAll("[data-live]").forEach(el => {
         const q = quotes[el.dataset.live];
         if (!q) return;
-        el.textContent = fmt(q.price);
         const prev = last[el.dataset.live];
+        if (prev === q.price) return;
+        el.textContent = fmt(q.price);
         if (prev !== undefined && prev !== q.price) {
           el.classList.remove("tick-up", "tick-down");
-          void el.offsetWidth;
           el.classList.add(q.price > prev ? "tick-up" : "tick-down");
           clearTimeout(el._tick);
           el._tick = setTimeout(() => el.classList.remove("tick-up", "tick-down"), 900); // flash, then settle back
@@ -71,11 +75,13 @@ document.addEventListener("DOMContentLoaded", () => {
         svg.querySelector("polyline").setAttribute("points", points.map((v, i) =>
           `${(i * 200 / 59).toFixed(1)},${(38 - (v - lo) * 34 / span).toFixed(1)}`).join(" "));
       });
-    } catch (_) { /* offline: keep static prices */ } finally { pending = false; }
+    } catch (_) { /* offline: keep static prices */ } finally { clearTimeout(timer); pending = false; }
   }
   if (document.body.dataset.auth) {
     poll();
-    setInterval(() => { if (!document.hidden) poll(); }, document.body.classList.contains("learning") ? 15000 : 2500);
+    const active = document.querySelector("main [data-live-line], main :not(.tape, .tape *)[data-live]");
+    setInterval(poll, active ? 2500 : 15000);
+    document.addEventListener("visibilitychange", poll);
   }
 
   // Command palette

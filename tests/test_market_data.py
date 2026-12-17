@@ -124,6 +124,21 @@ class StubProvider(Provider):
 
 
 class EngineTests(unittest.TestCase):
+    def test_synthetic_result_is_rejected_before_cache(self):
+        first = StubProvider("twelve_data")
+        original = first.quote
+
+        def simulated(*args):
+            value = original(*args)
+            value["meta"]["is_synthetic"] = True
+            return value
+
+        first.quote = simulated
+        engine = MarketDataEngine(providers={"twelve_data": first, "finnhub": StubProvider("finnhub")},
+                                  persist_health=False)
+        for _ in range(2):
+            self.assertEqual(engine.quote("AAPL")["meta"]["provider"], "finnhub")
+
     def test_fallback_cache_health_and_metadata(self):
         first = StubProvider("twelve_data", fail_quote=True)
         second = StubProvider("finnhub", price=321.5, currency="USD")
@@ -592,6 +607,7 @@ class ProviderParserTests(unittest.TestCase):
         self.assertEqual(yahoo_quote["meta"]["market_status"], "delayed")
         yahoo_history = yahoo.history("AAPL", "2024-01-01", "2024-01-05", adjusted=True)
         self.assertEqual(len(yahoo_history["data"]), 2)
+        self.assertEqual(yahoo_history["meta"]["currency"], "USD")
         self.assertTrue(yahoo_history["meta"]["adjusted"])
         self.assertEqual(yahoo.financials("AAPL", "income")["data"]["statements"][0]["items"]["Total Revenue"], 100.0)
         self.assertEqual(yahoo.dividends("AAPL")["data"][0]["amount"], 0.25)

@@ -93,7 +93,7 @@
       bar.append(makeButton("Read answer",()=>{
         speechSynthesis.cancel();
         speechSynthesis.speak(new SpeechSynthesisUtterance([...coach.querySelectorAll("li.tutor")].at(-1).textContent));
-      }),makeButton("Stop",()=>speechSynthesis.cancel()));
+      }),makeButton("Stop audio",()=>speechSynthesis.cancel()));
       coach.addEventListener("close",()=>speechSynthesis.cancel());
     }
   }

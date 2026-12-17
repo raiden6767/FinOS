@@ -132,3 +132,13 @@
 - Historical datasets, broad market coverage and redistribution permissions remain open. No live feeds, brokerage connection or custody are in scope.
 - The inherited wallet starts at USD 10,000. The proposed INR default, broader asset coverage and AI provider remain open.
 - The local CSV tools support instrument identities and daily USD equity/ETF bars. Adjustment-aware replay and rollback of identity imports remain open. Importing an identity does not make it tradable. Historical tests use isolated fixtures, and the repo bundles no historical price dataset.
+
+## Integrated tutor update
+
+- [x] Replace eager dock account snapshots and positional form control capture with scoped evidence, server guides and allowlisted read tools.
+- [x] Add migration 53, encrypted model credentials, memory controls, bounded request loops and account-owned task receipts.
+- [x] Implement isolated demonstration recipes, an interactive historical replay guide and expiring authorization for explicit synthetic trading commands.
+- [x] Add assessment and crash lab walkthroughs, topic tracking, daily exercises and local HTTP provider tests. See [technical handover](docs/AGENT.md).
+- [x] Add migration 54, resumable stress scenarios, practice report history, account export and token cost estimates.
+- [x] Add disposable recovery rehearsal, Windows CI launcher job, chart keyboard controls and browser regression checks.
+- [ ] Verify real hosted and local model behavior, interactive Windows startup and prolonged performance on physical low-power hardware.

@@ -1,0 +1,8 @@
+{% extends 'base.html' %}
+{% block title %}Extra practice · FinOS{% endblock %}
+{% block content %}
+<h1>{{ item[1] }}</h1><p>This supplement appears for everyone on this installation. Quiz scoring stays unchanged.</p>
+<form method="post" class="terminal stack">{{ csrf() }}
+{% for key in ['body','question','explanation'] %}<label>{{ key|capitalize }}<textarea name="{{ key }}" maxlength="3000" required>{{ note[key] if note else '' }}</textarea></label>{% endfor %}
+<button>Save supplement</button>{% if note %}<button formnovalidate name="remove" value="1">Remove supplement</button>{% endif %}</form>
+{% endblock %}

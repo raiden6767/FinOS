@@ -1,0 +1,2 @@
+{% if note %}<h3>Extra practice</h3><p>{{ note.body }}</p><details><summary>{{ note.question }}</summary><p>{{ note.explanation }}</p></details>{% endif %}
+{% if g.user.is_admin %}<a href="{{ url_for('admin.supplement', slug=item[0]) }}">Edit extra practice</a>{% endif %}

@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}Synthetic orders · FinOS{% endblock %}
 {% block content %}
-<div class="section-heading market-heading"><h1>Synthetic orders</h1><a class="button" href="{{ url_for('markets') }}">Browse markets</a></div>
+<div class="section-heading market-heading"><h1 id="orders-list">Synthetic orders</h1><a class="button" href="{{ url_for('markets') }}">Browse markets</a></div>
 <p>Limit and stop orders reserve cash or settled shares. The scenario checks its displayed quote when a stage advances.</p>
 <form class="filters" method="get">
   <label>Status<select name="status">

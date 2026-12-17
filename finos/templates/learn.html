@@ -1,6 +1,8 @@
 {% extends 'base.html' %}
 {% block title %}Learn · FinOS{% endblock %}
 {% block content %}
+<div class="action-row"><a class="button" href="/practice-hub">Practice plan and final assessment</a>
+<a class="button secondary" href="/learn/study">Study partner · Ask and practice offline</a></div>
 <p><a href="/learn/workshop/plan">Personal study plan and workshops</a> · <a href="{{ url_for('real_labs.lessons') }}">Real-data lessons</a> · <a href="{{ url_for('real_labs.strategies') }}">Real-data strategy lab</a> · <a href="{{ url_for('real_labs.macro_lab') }}">Macro lab</a> · <a href="{{ url_for('real_labs.fundamentals') }}">Fundamentals lab</a> · <a href="{{ url_for('real_labs.portfolio_lab') }}">Portfolio lab</a> · <a href="{{ url_for('real_labs.exercises') }}">Market exercises</a> · <a href="{{ url_for('real_labs.india') }}">India lab</a></p>
 <div class="section-heading learn-heading">
   <div><h1>Learn</h1><p>Build investing and trading skills one decision at a time.</p></div>

@@ -59,3 +59,26 @@ def live_price(asset, stage, now):
     wobble = (math.sin(now / 7 + phase) + 0.5 * math.sin(now / 2.3 + 2 * phase)) / 1.5
     base = asset.price(stage)
     return max(1, round(base * (1 + AMPLITUDE.get(asset.kind, 0.0015) * wobble)))
+
+
+INTERVALS = {"1m": 60, "5m": 300, "15m": 900}
+
+
+def chart_bars(asset, stage, timeframe, now):
+    """Reconstruct 60 UTC buckets on this stage's synthetic curve, including the forming bar."""
+    from datetime import datetime, timezone
+
+    if timeframe == "1D":
+        return daily_bars(asset, stage)
+    width = INTERVALS[timeframe]
+    end = int(now)
+    bucket = end - end % width
+    bars = []
+    for start in range(bucket - 59 * width, bucket + 1, width):
+        stop = min(end, start + width - 1)
+        values = [asset.price(stage)] if asset.kind == "Fund" else [
+            live_price(asset, stage, tick) for tick in range(start, stop + 1)
+        ]
+        bars.append(dict(date=datetime.fromtimestamp(start, timezone.utc).isoformat(),
+                         open=values[0], low=min(values), high=max(values), close=values[-1]))
+    return bars

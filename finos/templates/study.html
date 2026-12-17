@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% block title %}Study partner · FinOS{% endblock %}
+{% block content %}
+<div class="section-heading"><div><h1>Study partner</h1><p>Search the course on this device. No API key required.</p></div></div>
+<form class="terminal stack" method="get">
+<label>What would you like to understand? <input name="q" maxlength="180" value="{{ query }}" placeholder="How does a limit order work?"></label>
+<button>Find an explanation</button>
+</form>
+{% if query and not matched and not concept %}<p>No matching topic found. Try a shorter finance term or continue with this lesson.</p>{% endif %}
+{% if concept %}<section class="terminal"><h2>{{ concept }}</h2><p>{{ definition }}</p></section>{% endif %}
+<div class="overview-grid">
+<section class="terminal spotlight wide-2">
+<h2>{{ item[1] }}</h2><h3>{{ section[0] }}</h3><p>{{ section[1] }}</p>
+{% include '_study_note.html' %}
+<p><a href="{{ url_for('learn.lesson',slug=item[0]) }}">Read the full lesson</a> · <a href="{{ url_for(item[4]) }}">{{ item[5] }}</a></p>
+{% for result in matched if result != item %}<p><a href="{{ url_for('learn.study',topic=result[0],q=query) }}">{{ result[1] }}</a></p>{% endfor %}
+</section>
+<section class="terminal spotlight wide-2" id="check"><h2>Check your understanding</h2>
+<p>Untimed and ungraded. Missed questions return for review.</p>
+<form class="stack" action="{{ url_for('learn.study') }}#check" method="post">{{ csrf() }}
+<input type="hidden" name="q" value="{{ query }}"><input type="hidden" name="topic" value="{{ item[0] }}"><input type="hidden" name="index" value="{{ index }}">
+<fieldset><legend>{{ question }}</legend>
+{% for choice in choices %}<label><input type="radio" name="answer" value="{{ loop.index0 }}" required {% if answer == loop.index0 %}checked{% endif %}> {{ choice }}</label>{% endfor %}</fieldset>
+<button>Check answer</button></form>
+{% if answer is not none %}<p role="status"><strong>{{ 'Correct.' if answer == correct else 'Review this answer.' }} {{ choices[correct] }}</strong> {{ why }}</p>
+{% if item[8]|length > 1 %}<a href="{{ url_for('learn.study',topic=item[0],index=index+1,q=query) }}#check">Next question</a>{% endif %}{% endif %}
+</section></div>
+{% if last %}
+<section class="terminal spotlight">
+<h2>Explain my last practice trade</h2>
+<p>Synthetic · {{ last.symbol }} · {{ last.side|capitalize }}</p>
+{% if last.side == 'sell' and last.pnl is not none %}
+<p>Gross proceeds of {{ last.total|money }} minus a {{ last.fee|money }} sale fee left {{ (last.total-last.fee)|money }}.
+The oldest units you sold cost {{ last.basis|money }} including entry fees. Subtracting that cost gives a realized result of <strong>{{ last.pnl|money }}</strong>.</p>
+<p>What would your result have been without the sale fee? <a href="/learn/study?topic=pnl">Practice profit and loss</a></p>
+{% else %}
+<p>The purchase used {{ last.total|money }} plus {{ last.fee|money }} in fees. Your total cost was <strong>{{ (last.total+last.fee)|money }}</strong>. To break even, sale proceeds after fees must cover that cost.</p>
+<p>Estimate the sale price you would need if the exit also had a fee. <a href="/learn/studio#log">Compare with your trade history</a></p>
+{% endif %}
+{% for slug, warning in warnings %}<p>{{ warning }} <a href="{{ url_for('learn.study',topic=slug) }}">Practice this skill</a></p>{% endfor %}
+</section>{% endif %}
+<h2>Your next steps</h2>
+<p><a href="/learn/review">Spaced review · {{ due }} due today</a> · <a href="{{ url_for('learn.ask_tutor',lesson=item[0]) }}">Ask the optional AI tutor about this lesson</a></p>
+{% for lesson, reason in picks %}<p>{{ reason }} · <a href="{{ url_for('learn.study',topic=lesson[0]) }}">{{ lesson[1] }}</a></p>{% endfor %}
+<a href="/learn/workshop/plan">Personal study plan</a>
+{% endblock %}

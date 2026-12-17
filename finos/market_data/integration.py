@@ -36,9 +36,9 @@ def dataset_rows(result, symbol, venue, asset_class, retrieved_on, max_rows=20_0
     meta = result.get("meta") or {}
     if meta.get("is_synthetic"):
         raise InvalidRequest("Synthetic data cannot be imported as real provider history.")
-    kind = REPLAY_CLASSES.get(str(asset_class or "equity").lower())
+    kind = "crypto" if str(asset_class).lower() == "crypto" and str(venue).upper() == "CRYPTO" else REPLAY_CLASSES.get(str(asset_class or "equity").lower())
     if kind is None:
-        raise InvalidRequest("Replay/backtest imports currently accept USD equity or ETF identities.")
+        raise InvalidRequest("Replay/backtest imports currently accept USD equity, ETF, or crypto (venue CRYPTO) identities.")
     if (meta.get("currency") or "").upper() != "USD":
         raise InvalidRequest("Replay/backtest imports require USD bars; convert the series to USD first.")
     try:
@@ -181,9 +181,9 @@ def fetch_and_import(connection, engine, symbol, venue, asset_class="equity", *,
                      retrieved_on=None, adjusted=False, provider=None, target_currency="USD",
                      source_url=None, permission_note=None, dry_run=False, audit=None):
     """Fetch daily provider history, convert to USD when needed, and import for replay/backtests."""
-    kind = REPLAY_CLASSES.get(str(asset_class or "equity").lower())
+    kind = "crypto" if str(asset_class).lower() == "crypto" and str(venue).upper() == "CRYPTO" else REPLAY_CLASSES.get(str(asset_class or "equity").lower())
     if kind is None:
-        raise InvalidRequest("Replay/backtest imports currently accept USD equity or ETF identities.")
+        raise InvalidRequest("Replay/backtest imports currently accept USD equity, ETF, or crypto (venue CRYPTO) identities.")
     result = engine.history(symbol, start, end, interval="1d", adjusted=adjusted,
                             asset_class=kind, provider=provider)
     result = convert_history_currency(engine, result, target_currency)

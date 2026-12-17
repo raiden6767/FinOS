@@ -47,7 +47,7 @@ html { scrollbar-color: var(--line-strong) transparent; scrollbar-width: thin; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 10px; border: 2px solid var(--background); }
 ::selection { background: var(--accent); color: var(--accent-ink); }
-@view-transition { navigation: auto; }
+/* Page entry uses CSS animation, avoiding duplicate compositor snapshots on fast navigation. */
 
 body {
   margin: 0;

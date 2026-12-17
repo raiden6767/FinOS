@@ -7,6 +7,13 @@ from ..base import InvalidRequest, NoDataError, ProviderError, ProviderUnavailab
 from .base import Provider, as_float, iso_from_unix, normalize_symbol
 
 
+def _ticker_currency(ticker):
+    try:
+        return ticker.fast_info.get("currency") or ticker.info.get("currency")
+    except Exception:  # Missing metadata must never silently imply USD.
+        return None
+
+
 def _scalar(value):
     if value is None:
         return None
@@ -73,10 +80,8 @@ class YahooProvider(Provider):
         return yfinance
 
     def probe(self):
-        ticker = self._yf().Ticker("AAPL")
-        info = getattr(ticker, "fast_info", None)
-        ok = info is not None
-        return self.result({"ok": ok}, market_status="delayed", currency="USD")
+        # fast_info is lazy and can exist even with no connectivity.
+        return self.quote("AAPL")
 
     def quote(self, symbol, asset_class=None, currency=None):
         symbol = normalize_symbol(symbol)
@@ -87,12 +92,13 @@ class YahooProvider(Provider):
         except Exception:  # noqa: BLE001
             fast = {}
         info = {}
-        if not fast:
+        if not fast.get("last_price_timestamp") or not fast.get("currency"):
             try:
                 info = dict(ticker.info or {})
             except Exception:  # noqa: BLE001
                 info = {}
-        price = as_float(_scalar(fast.get("last_price") or info.get("regularMarketPrice") or info.get("currentPrice")))
+        price = as_float(_scalar(info.get("regularMarketPrice") or info.get("currentPrice")
+                                 or fast.get("last_price") or fast.get("lastPrice")))
         if price is None:
             try:
                 history = ticker.history(period="5d", interval="1d", auto_adjust=False)
@@ -108,14 +114,14 @@ class YahooProvider(Provider):
         previous = as_float(_scalar(fast.get("previous_close") or info.get("previousClose")))
         change = price - previous if previous is not None else None
         percent = (change / previous * 100) if previous else None
-        stamp = iso_from_unix(_scalar(fast.get("last_price_timestamp") or info.get("regularMarketTime")))
+        stamp = iso_from_unix(_scalar(info.get("regularMarketTime") or fast.get("last_price_timestamp")))
         market_cap = as_float(_scalar(fast.get("market_cap") or info.get("marketCap")))
         shares_outstanding = as_float(_scalar(fast.get("shares") or info.get("sharesOutstanding")))
         return self.result({
             "symbol": info.get("symbol") or symbol,
             "name": info.get("shortName") or info.get("longName"),
             "price": price,
-            "currency": info.get("currency") or currency or "USD",
+            "currency": info.get("currency") or fast.get("currency") or currency,
             "market_cap": market_cap,
             "shares_outstanding": shares_outstanding,
             "sector": info.get("sector"),
@@ -131,9 +137,9 @@ class YahooProvider(Provider):
             "bid": as_float(_scalar(info.get("bid"))),
             "ask": as_float(_scalar(info.get("ask"))),
             "timestamp": stamp,
-        }, currency=info.get("currency") or currency or "USD", as_of=stamp,
+        }, currency=info.get("currency") or fast.get("currency") or currency, as_of=stamp,
             realtime=False, delayed=True, market_status="delayed",
-            exchange=info.get("exchange"), adjustment_note="Quotes may be delayed by the exchange or Yahoo.")
+            exchange=info.get("exchange") or fast.get("exchange"), adjustment_note="Quotes may be delayed by the exchange or Yahoo.")
 
     def history(self, symbol, start, end, interval="1d", adjusted=True, asset_class=None):
         symbol = normalize_symbol(symbol)
@@ -167,7 +173,7 @@ class YahooProvider(Provider):
         if not bars:
             self.no_data(f"history for {symbol}")
         bars.sort(key=lambda item: item["date"])
-        return self.result(bars, currency=None, as_of=bars[-1]["date"], market_status="historical",
+        return self.result(bars, currency=_ticker_currency(ticker), as_of=bars[-1]["date"], market_status="historical",
                            adjusted=bool(adjusted), interval=interval,
                            adjustment_note=("Adjusted for splits and dividends by yfinance." if adjusted
                                             else "Unadjusted OHLCV from Yahoo Finance."))
@@ -217,12 +223,14 @@ class YahooProvider(Provider):
 
     def dividends(self, symbol):
         symbol = normalize_symbol(symbol)
-        series = self._yf().Ticker(symbol).dividends
-        items = [{"date": day, "amount": amount, "currency": "USD"} for day, amount in _series_items(series)]
+        ticker = self._yf().Ticker(symbol)
+        series = ticker.dividends
+        currency = _ticker_currency(ticker)
+        items = [{"date": day, "amount": amount, "currency": currency} for day, amount in _series_items(series)]
         if not items:
             self.no_data(f"dividends for {symbol}")
         items.sort(key=lambda item: item["date"])
-        return self.result(items, currency="USD", as_of=items[-1]["date"],
+        return self.result(items, currency=currency, as_of=items[-1]["date"],
                            market_status="historical", adjusted=False)
 
     def splits(self, symbol):

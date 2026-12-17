@@ -14,9 +14,10 @@ from flask import (
 from werkzeug.exceptions import HTTPException
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from .activity import record_activity
 from .admin import admin, register_admin_cli
 from .backup import register_backup_cli
-from .book import book_levels, execute_depth_order
+from .book import affordable_units, book_levels, execute_depth_order
 from .catalog import MAX_BYTES as IMPORT_MAX_BYTES, register_cli, search_catalog
 from .content import ASSETS, MARKET_STAGES, set_market_day
 from .db import close_db, get_db as db, migrate
@@ -26,11 +27,11 @@ from .history import cents, register_history_cli
 from .indicators import METRICS, OVERLAYS, calculate
 from .inventory import spot_costs
 from .ledger import journal_cash, net_funding, post_cash, register_ledger_cli
-from .market_series import daily_bars, live_price, session_change
+from .market_series import INTERVALS, chart_bars, daily_bars, live_price, session_change
 from .advanced import activate_brackets, advanced, extras
 from .derivs import derivs, extra_equity, risk_summary, settle_derivatives
 from .insights import insights
-from .pro import check_alerts, pro
+from .pro import check_alerts, deliver_alerts, pro
 from .ipo import allocate_ipos, ipo
 from .help import BASICS, for_endpoint
 from .account import account, new_recovery_code
@@ -39,7 +40,7 @@ from .journal import journal
 from .learn import learn
 from .lessons import LESSONS
 from . import tutor
-from .ai_context import fill_details, learner_context
+from .ai_context import fill_details, learner_context, trade_alternative
 from .coach import coach
 from .labs import labs
 from .replay import replay
@@ -134,6 +135,8 @@ def create_app(config=None):
     app.teardown_appcontext(close_db)
     with app.app_context():
         migrate(db())
+        from .vault import upgrade
+        upgrade(db())
         if db().execute("PRAGMA quick_check").fetchone()[0] != "ok":
             raise RuntimeError("FinOS database integrity check failed. Restore a verified backup.")
     register_cli(app)
@@ -154,10 +157,17 @@ def create_app(config=None):
     app.register_blueprint(derivs)
     register_ledger_cli(app)
     register_backup_cli(app)
+    if os.environ.get("FINOS_VERIFY_RECOVERY") == "1":
+        from .backup import verify_recovery
+        verify_recovery(Path(app.config["DATABASE"]))
     register_admin_cli(app)
     register_market_data_cli(app)
     app.register_blueprint(admin)
     app.register_blueprint(coach)
+    from .agent import agent
+    app.register_blueprint(agent)
+    from .practice_hub import hub
+    app.register_blueprint(hub)
     app.register_blueprint(market_data_bp)
     app.register_blueprint(real_trading)
     app.register_blueprint(real_labs)
@@ -186,6 +196,8 @@ def create_app(config=None):
     @app.teardown_request
     def reset_market_day(_error):
         set_market_day(0)        # never let one account's trading day leak into later work on this thread
+
+    app.after_request(record_activity)
 
     @app.after_request
     def add_security_headers(response):
@@ -400,7 +412,12 @@ def create_app(config=None):
         if not watching and sort in ("gainers", "losers"):
             direction = -1 if sort == "gainers" else 1
             selected.sort(key=lambda asset: (direction * changes.get(asset.symbol, 0), asset.symbol))
-        return render_template("markets.html", assets=selected, query=query, kind=kind, sort=sort,
+        size = 40
+        pages = 1 if watching else max(1, (len(selected) + size - 1) // size)
+        page = min(pages, max(1, request.args.get("page", 1, type=int)))
+        if not watching:
+            selected = selected[(page - 1) * size:page * size]
+        return render_template("markets.html", assets=selected, page=page, pages=pages, query=query, kind=kind, sort=sort,
                                stage=MARKET_STAGES[stage], changes=changes, watching=watching, watched=watched,
                                first_run=not db().execute("SELECT 1 FROM trades WHERE user_id = ?", (g.user["id"],)).fetchone())
 
@@ -442,10 +459,11 @@ def create_app(config=None):
         asset = ASSETS.get(symbol)
         if asset is None or not asset.listed(g.user["stage"]):
             return jsonify(request_id=request_id, error={"code": "unknown_instrument", "message": "Instrument not found."}), 404
-        if request.args.get("tf", "1D") != "1D":
-            return jsonify(request_id=request_id, error={"code": "unsupported_timeframe", "message": "Available timeframe: 1D."}), 400
-        bars = daily_bars(asset, g.user["stage"])
-        return jsonify(request_id=request_id, data=bars, mode="synthetic", timeframe="1D",
+        tf = request.args.get("tf", "1D")
+        if tf != "1D" and tf not in INTERVALS:
+            return jsonify(request_id=request_id, error={"code": "unsupported_timeframe", "message": "Choose 1D, 1m, 5m or 15m."}), 400
+        bars = chart_bars(asset, g.user["stage"], tf, time.time())
+        return jsonify(request_id=request_id, data=bars, mode="synthetic", timeframe=tf,
                        as_of=bars[-1]["date"], currency="USD", price_units="cents")
 
     @app.get("/markets/<symbol>")
@@ -466,9 +484,12 @@ def create_app(config=None):
             sellable = sellable_units(connection, user_id, symbol, held)
             watched = symbol in watched_symbols(connection, user_id)
         stage = wallet["stage"]
-        bars = daily_bars(asset, stage)
+        tf = request.args.get("tf", "1D")
+        if tf != "1D" and tf not in INTERVALS:
+            abort(400)
+        bars = chart_bars(asset, stage, tf, time.time())
         return render_template(
-            "ticket.html", asset=asset, price=asset.price(stage),
+            "ticket.html", tf=tf, asset=asset, price=asset.price(stage),
             holding=held, sellable=sellable, available=available, stage=stage, closed=wallet["session_closed"],
             delayed=app.config["SPOT_SCHEDULED_SETTLEMENT"] and asset.settles_next_session,
             order_id=secrets.token_hex(16), bars=calculate(bars), stage_name=MARKET_STAGES[stage], fee_bps=fee_bps,
@@ -478,13 +499,14 @@ def create_app(config=None):
 
     @app.post("/markets/<symbol>")
     @signed_in
-    def trade(symbol):
+    def trade(symbol, proposal=None):
+        fields = proposal if proposal is not None else request.form
         asset = ASSETS.get(symbol)
         if asset is None or not asset.listed(g.user["stage"]):
             abort(404)
-        side = request.form.get("side")
-        order_type = request.form.get("order_type", "market")
-        order_id = request.form.get("order_id", "")
+        side = fields.get("side")
+        order_type = fields.get("order_type", "market")
+        order_id = fields.get("order_id", "")
         if asset.kind == "Fund" and order_type != "market":
             flash("Mutual funds trade once a session at net asset value. Use a market order.", "error")
             return redirect(url_for("ticket", symbol=symbol), code=303)
@@ -494,16 +516,16 @@ def create_app(config=None):
         user_id = g.user["id"]
         connection = db()
         try:
-            units = parse_units(request.form.get("units", "").strip())
+            units = parse_units(fields.get("units", "").strip())
             limit_price = None
             stop_price = None
             if order_type != "market":
                 try:
                     if order_type in ("stop_market", "stop_limit"):
-                        stop_price = cents(request.form.get("stop_price", "").strip())
+                        stop_price = cents(fields.get("stop_price", "").strip())
                         if not stop_price:
                             raise ValueError
-                    limit_price = stop_price if order_type == "stop_market" else cents(request.form.get("limit_price", "").strip())
+                    limit_price = stop_price if order_type == "stop_market" else cents(fields.get("limit_price", "").strip())
                 except ValueError as error:
                     raise ValueError("Enter positive USD prices with up to two decimal places.") from error
             with connection:
@@ -520,8 +542,14 @@ def create_app(config=None):
                 wallet = spot_wallet(connection, user_id)
                 if wallet["session_closed"]:
                     raise ValueError("Trading has closed for this synthetic session.")
-                if request.form.get("stage") != str(wallet["stage"]):
+                if fields.get("stage") != str(wallet["stage"]):
                     raise ValueError("The practice market moved. Review the new quote and try again.")
+                if proposal and proposal["revision"] != connection.execute(
+                        "SELECT MAX(id) FROM spot_equity_snapshots WHERE user_id=?", (user_id,)).fetchone()[0]:
+                    raise ValueError("Your portfolio changed. Ask for a fresh proposal.")
+                if proposal and proposal["day"] != connection.execute(
+                        "SELECT day FROM users WHERE id=?", (user_id,)).fetchone()[0]:
+                    raise ValueError("The practice day changed. Request a fresh order.")
                 price = asset.price(wallet["stage"])
                 if limit_price is None and app.config["LIVE_FILLS"] and asset.kind != "Fund":
                     price = live_price(asset, wallet["stage"], time.time())
@@ -529,13 +557,28 @@ def create_app(config=None):
                     impact = min(100, total_cents(price, units) // 200_000)
                     price = price * (10_000 + impact if side == "buy" else 10_000 - impact) // 10_000
                 delayed = app.config["SPOT_SCHEDULED_SETTLEMENT"]
-                if side == "buy" and not request.form.get("confirm") and total_cents(limit_price or price, units) * 4 > wallet["cash"]:
+                if proposal and not limit_price:
+                    reference = proposal["reference"]
+                    if (side == "buy" and price * 100 > reference * 102 or
+                            side == "sell" and price * 100 < reference * 98):
+                        raise ValueError("The simulated fill moved outside the approved range.")
+                requested = units
+                if limit_price is None and fields.get("partial") == "yes":
+                    if side == "buy":
+                        budget = available_cash(connection, user_id, wallet["cash"])
+                        units = affordable_units(price, units, budget, fee_bps)
+                    else:
+                        held = held_units(connection, user_id, symbol)
+                        units = min(units, sellable_units(connection, user_id, symbol, held))
+                    if not units or not total_cents(price, units):
+                        raise ValueError("No executable quantity. Check available cash or sellable holdings.")
+                if side == "buy" and not fields.get("confirm") and total_cents(limit_price or price, units) * 4 > wallet["cash"]:
                     raise ValueError("This order is over 25% of your cash. Tick the large-order confirmation box and submit again.")
                 if limit_price is None:
                     execute_fill(connection, wallet, user_id, order_id, asset, side, units, price, fee_bps, delayed,
                                  immediate_order_type="market")
-                    if side == "buy" and request.form.get("bracket_take") and request.form.get("bracket_stop"):
-                        take, stop = cents(request.form["bracket_take"]), cents(request.form["bracket_stop"])
+                    if side == "buy" and fields.get("bracket_take") and fields.get("bracket_stop"):
+                        take, stop = cents(fields["bracket_take"]), cents(fields["bracket_stop"])
                         if not stop < price < take:
                             raise ValueError("Bracket exits need a stop below the fill price and a take-profit above it.")
                         connection.execute("INSERT INTO bracket_pending (user_id, symbol, units, take, stop) VALUES (?, ?, ?, ?, ?)",
@@ -543,7 +586,7 @@ def create_app(config=None):
                         for note in activate_brackets(connection, user_id, wallet["stage"]):
                             flash(note, "success")
                 else:
-                    tif = request.form.get("tif", "gtc")
+                    tif = fields.get("tif", "gtc")
                     if tif not in ("gtc", "day", "ioc"):
                         raise ValueError("Choose a valid time in force.")
                     fill_id = submit_order(connection, wallet, user_id, order_id, asset, side, units,
@@ -556,6 +599,9 @@ def create_app(config=None):
                         return redirect(url_for("spot_orders"), code=303)
                 mark_equity(connection, user_id, "fill")
         except ValueError as error:
+            from .orchestrator import remember
+            with connection:
+                remember(connection,user_id,"order rejection",str(error))
             flash(str(error), "error")
             return redirect(url_for("ticket", symbol=symbol), code=303)
         note = ""
@@ -596,6 +642,8 @@ def create_app(config=None):
                 "stage": wallet["stage"],
                 "stage_name": MARKET_STAGES[wallet["stage"]],
             }
+        if requested > units:
+            note += f" Partial fill. Requested {quantity(requested)}, cancelled {quantity(requested - units)}."
         flash(f"{side.capitalize()} filled for {quantity(units)} {symbol} at {money(price)} per unit.{note}", "success")
         return redirect(url_for("portfolio"), code=303)
 
@@ -813,19 +861,19 @@ def create_app(config=None):
             }
             facts.update(learner_context())
             try:
-                ai_answer = tutor.explain(
+                ai_answer = tutor.explain_with_tools(
                     "Explain this synthetic spot receipt. Cover fees, cash, settlement, and FIFO if present. "
                     "Use only the supplied order, lot, journal and account records. Do not invent missing "
                     "order triggers or price history.",
                     facts,
                 )
-            except tutor.TutorUnavailable:
-                ai_error = tutor.UNAVAILABLE_MESSAGE
+            except tutor.TutorUnavailable as exc:
+                ai_error, ai_status = exc.reason, exc.status
         return render_template(
-            "fill.html", fill=fill, journal=journal, allocations=allocations, settlement=settlement,
+            "fill.html", alternative=trade_alternative(fill["total"],fill["side"],review["gain"] if review else None), fill=fill, journal=journal, allocations=allocations, settlement=settlement,
             stages=MARKET_STAGES, review=review, ai_enabled=ai_enabled, ai_answer=ai_answer,
             ai_error=ai_error, submission=submission, plans=plans,
-        ), 503 if ai_error else 200
+        ), ai_status if ai_error else 200
 
     @app.get("/portfolio")
     @signed_in
@@ -872,7 +920,12 @@ def create_app(config=None):
         derivative_rows_ = open_positions(db(), user_id, wallet["stage"])
         extra_collateral = short_collateral(db(), user_id)
         return render_template(
-            "portfolio.html", wallet=wallet, holdings=holdings, holdings_total=holdings_total,
+            "portfolio.html", wallet=wallet,
+            undo=db().execute("SELECT snapshot FROM market_undo WHERE user_id=?", (g.user["id"],)).fetchone(),
+            dividends=db().execute(
+                "SELECT i.symbol,p.amount,p.credited_on,p.workspace_id FROM replay_dividend_payments p "
+                "JOIN replay_workspaces w ON w.id=p.workspace_id JOIN instruments i ON i.id=w.instrument_id "
+                "WHERE w.user_id=? ORDER BY p.id DESC LIMIT 20", (g.user["id"],)).fetchall(), holdings=holdings, holdings_total=holdings_total,
             derivative_rows=derivative_rows_,
             equity=equity, change=equity - basis, trades=trades, stages=MARKET_STAGES,
             realized=realized, unrealized=unrealized,
@@ -915,14 +968,23 @@ def create_app(config=None):
 
     @app.post("/portfolio/advance")
     @signed_in
-    def advance():
-        stage = request.form.get("stage", "")
+    def advance(proposal=None):
+        stage = proposal["stage"] if proposal else request.form.get("stage", "")
         if stage not in {str(index) for index in range(len(MARKET_STAGES) - 1)}:
             abort(400, "Choose the next practice market stage from your portfolio.")
         connection = db()
         with connection:
+            connection.execute("BEGIN IMMEDIATE")
+            current = connection.execute("SELECT day, stage, session_closed FROM users WHERE id=?", (g.user["id"],)).fetchone()
+            if (current["stage"] != int(stage) or current["session_closed"] or
+                    (proposal and (proposal["day"] != current["day"] or proposal["revision"] != connection.execute(
+                        "SELECT MAX(id) FROM spot_equity_snapshots WHERE user_id=?", (g.user["id"],)).fetchone()[0]))):
+                flash("The session changed. Review the portfolio before advancing.", "error")
+                return redirect(url_for("portfolio"), code=303)
+            connection.execute("DELETE FROM market_undo WHERE user_id=?", (g.user["id"],))
+            before = connection.total_changes
             moved = connection.execute(
-                "UPDATE users SET stage = stage + 1 WHERE id = ? AND stage = ?",
+                "UPDATE users SET stage = stage + 1 WHERE id = ? AND stage = ? AND session_closed=0",
                 (g.user["id"], int(stage)),
             ).rowcount
             if moved:
@@ -933,8 +995,29 @@ def create_app(config=None):
                 notes = settle_derivatives(connection, g.user["id"], int(stage) + 1)
                 fills = match_spot_orders(connection, g.user["id"], int(stage) + 1, app.config["SPOT_SCHEDULED_SETTLEMENT"])
                 mark_equity(connection, g.user["id"], "advance")
+                if connection.total_changes - before == 2:
+                    connection.execute(
+                        "INSERT INTO market_undo SELECT id,day,stage,last_insert_rowid() FROM users WHERE id=?",
+                        (g.user["id"],))
         if moved:
+            deliver_alerts(triggered)
             flash(f"The market moved. Resting orders filled: {fills}." + (f" IPO allocations received: {listed}." if listed else "") + (f" Alerts triggered: {', '.join(triggered)}." if triggered else "") + (f" {'; '.join(notes + bracket_notes)}." if notes or bracket_notes else ""), "success")
+        return redirect(url_for("portfolio"), code=303)
+
+    @app.post("/portfolio/undo")
+    @signed_in
+    def undo_stage(snapshot=None):
+        connection = db()
+        uid = g.user["id"]
+        with connection:
+            connection.execute("BEGIN IMMEDIATE")
+            changed = connection.execute(
+                "UPDATE users SET stage=stage-1 WHERE id=? AND session_closed=0 AND stage>0 AND EXISTS "
+                "(SELECT 1 FROM market_undo m WHERE m.user_id=users.id AND m.stage=users.stage "
+                "AND m.day=users.day AND m.snapshot=?)", (uid, snapshot or request.form.get("snapshot"))).rowcount
+            if changed:
+                mark_equity(connection, uid, "advance")
+        flash("Returned to the previous session." if changed else "This move can no longer be undone.")
         return redirect(url_for("portfolio"), code=303)
 
     @app.post("/portfolio/close-session")
@@ -974,6 +1057,7 @@ def create_app(config=None):
                 fills = match_spot_orders(connection, g.user["id"], 0, app.config["SPOT_SCHEDULED_SETTLEMENT"])
                 mark_equity(connection, g.user["id"], "advance")
         if moved:
+            deliver_alerts(triggered)
             flash(f"Day {day + 1} is open. Prices start from yesterday's close." + (f" Resting orders filled: {fills}." if fills else "")
                   + (f" Alerts triggered: {', '.join(triggered)}." if triggered else "") + (f" {'; '.join(bracket_notes)}." if bracket_notes else ""), "success")
         return redirect(url_for("portfolio"), code=303)

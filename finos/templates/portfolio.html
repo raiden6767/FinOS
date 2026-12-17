@@ -3,6 +3,8 @@
 {% block content %}
 <p><a href="/learn/workshop/review">Performance calendar</a> · <a href="/learn/workshop/career">Blind portfolios</a></p>
 <div class="section-heading"><h1>Portfolio</h1><div class="watch-actions"><a class="button secondary" href="{{ url_for('spot_orders') }}">Orders</a><a class="button secondary" href="{{ url_for('journal.index') }}">Trading journal</a><a class="button secondary" href="{{ url_for('reports.index') }}">Reports</a><a class="button" href="{{ url_for('markets') }}">Browse markets</a></div></div>
+{% if undo %}<form method="post" action="/portfolio/undo">{{ csrf() }}<input type="hidden" name="snapshot" value="{{ undo.snapshot }}"><button class="button secondary">Undo last session advance</button></form>{% endif %}
+{% if dividends %}<section class="terminal"><h2>Recent replay dividends</h2><p>Separate historical wallets. Only credited payments appear.</p>{% for d in dividends %}<p>{{ d.credited_on }} · Replay {{ d.workspace_id }} · {{ d.symbol }} · {{ d.amount|money }}</p>{% endfor %}</section>{% endif %}
 <dl class="metrics stats">
   <div class="stat"><dt class="stat-title">Portfolio value</dt><dd class="stat-value">{{ equity | money }}</dd><dd class="stat-note">{{ '+' if change > 0 else '' }}<span data-pnl="{{ change }}">{{ change | money }}</span> since opening</dd></div>
   <div class="stat"><dt class="stat-title">Buying power</dt><dd class="stat-value">{{ (wallet.cash - unsettled_cash - held_cash) | money }}</dd>{% if unsettled_cash %}<dd class="stat-note">{{ unsettled_cash | money }} unsettled proceeds</dd>{% endif %}{% if held_cash %}<dd class="stat-note">{{ held_cash | money }} reserved for orders</dd>{% endif %}</div>

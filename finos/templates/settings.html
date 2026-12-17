@@ -2,7 +2,8 @@
 {% block title %}Settings · FinOS{% endblock %}
 {% block content %}
 <p><a href="/learn/workshop/system">Database health, backups and recovery</a> · <a href="/learn/workshop/plan">Learning profile</a> · <a href="{{ url_for('market_data.providers') }}">Market data provider settings</a></p>
-<div class="section-heading"><div><h1>Settings</h1><p>Manage your login and your data. Each change asks for your current password.</p></div></div>
+<div class="section-heading"><div><h1>Settings</h1>
+<label class="check"><input type="checkbox" data-economy> Reduce glass effects on this computer</label><p>Manage your login and your data. Each change asks for your current password.</p></div></div>
 <div class="overview-grid">
   <section class="terminal spotlight" aria-label="Change password"><h2>Change password</h2>
     <form method="post" class="stack">{{ csrf() }}<input type="hidden" name="action" value="password">
@@ -14,16 +15,20 @@
     <form method="post" class="stack">{{ csrf() }}<input type="hidden" name="action" value="recovery">
       <label>Current password <input type="password" name="password" autocomplete="current-password" required maxlength="128"></label>
       <button class="secondary" type="submit">Make a new recovery code</button></form></section>
-  <section class="terminal spotlight" aria-label="AI tutor"><h2>AI tutor</h2>
-    <p class="muted">{{ 'Using your own key' ~ (' ending in ' ~ ai_hint if ai_hint else '') ~ '.' if ai_own else 'Add your own API key to turn the tutor on.' }} It is saved to your account only and never shown again. Leave the base URL empty for OpenAI; for LM Studio use <code>http://127.0.0.1:1234/v1</code> and no key.</p>
+  <section id="model-settings" class="terminal spotlight" aria-label="AI tutor"><h2>AI tutor</h2><a href="/agent">Memory, data sharing and permissions</a>
+    <p class="muted">{{ 'Using your saved configuration' ~ '.' if ai_own else 'Add your own API key to turn the tutor on.' }} It is saved to your account only and never shown again. Leave the base URL empty for OpenAI; for LM Studio use <code>http://127.0.0.1:1234/v1</code> and no key.</p>
     <form method="post" class="stack">{{ csrf() }}
       <label>API key <input type="password" name="tutor_key" autocomplete="off" maxlength="300" placeholder="{{ 'Leave blank to keep the saved key' if ai_hint else 'sk-…' }}"></label>
+      <p class="muted">For DeepSeek use <code>https://api.deepseek.com</code> and model <code>deepseek-flash</code>. DeepSeek also accepts <code>deepseek-v4-flash</code> as an alias. Enter the key above and save before testing.</p>
       <label>Base URL (optional) <input name="tutor_base_url" value="{{ ai_base }}" autocomplete="off" maxlength="300" placeholder="https://openrouter.ai/api/v1"></label>
       <label>Model (optional) <input name="tutor_model" value="{{ ai_model }}" autocomplete="off" maxlength="300" placeholder="gpt-4.1-mini"></label>
       <label class="check"><input type="checkbox" name="coach" value="1"{{ ' checked' if coach_on }}> Coach me after each trade</label>
       <div class="watch-actions"><button type="submit" name="action" value="ai">Save</button>
         {% if ai_hint %}<button class="secondary" type="submit" name="action" value="ai_clear_key" formnovalidate>Clear key only</button>{% endif %}
-        {% if ai_own %}<button class="secondary" type="submit" name="action" value="ai_remove" formnovalidate>Remove all AI settings</button>{% endif %}</div></form></section>
+        {% if ai_own %}<button class="secondary" type="submit" name="action" value="ai_remove" formnovalidate>Remove all AI settings</button>{% endif %}</div></form>
+    <p>General questions omit account and page data. Personal reviews can include relevant balances, trades, journal excerpts or study results. It can review older records and a local timeline of practice page visits and submissions. The timeline excludes passwords, form contents and Settings. Keep secrets out of notes. Saved keys are stored in your local database.</p>
+    <form class="action-row" method="post">{{ csrf() }}<button class="secondary" name="action" value="ai_check">Test saved connection</button> Checks model access, JSON and tool calls using several synthetic requests without account data. Provider fees may apply.</form>
+  </section>
   <section class="terminal spotlight" aria-label="Your data"><h2>Your data</h2>
     <p class="muted">Download your trades, positions, shorts, options, alerts, journal and lesson progress as JSON. Trades are also available as <a href="{{ url_for('export_trades') }}" download>CSV</a>.</p>
     <p><a class="button secondary" href="{{ url_for('account.export_all') }}" download>Download all my data</a></p></section>

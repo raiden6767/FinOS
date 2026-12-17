@@ -2,7 +2,7 @@
 {% block title %}IPO calendar · FinOS{% endblock %}
 {% block content %}
 <div class="section-heading">
-  <div><h1>IPO calendar</h1><p>Subscribe before listing. Cash is held at the offer price; allocations are partial and settle when the stock lists. Available to subscribe: <strong>{{ available | money }}</strong></p></div>
+  <div><h1 id="ipo-calendar">IPO calendar</h1><p>Subscribe before listing. Cash is held at the offer price; allocations are partial and settle when the stock lists. Available to subscribe: <strong>{{ available | money }}</strong></p></div>
 </div>
 <div class="ipo-grid">
 {% for asset in offerings %}

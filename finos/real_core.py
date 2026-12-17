@@ -1,6 +1,6 @@
 """Shared deterministic math and validation for real-data FinOS features."""
 
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from math import sqrt
 from statistics import fmean, pstdev
 
@@ -16,8 +16,11 @@ MAX_QUOTE_AGE_SECONDS = 7 * 24 * 3600
 def price_micro(value):
     if value is None:
         raise ValueError("Price is unavailable.")
-    number = Decimal(str(value))
-    if number <= 0:
+    try:
+        number = Decimal(str(value))
+    except InvalidOperation as exc:
+        raise ValueError("Invalid quote price.") from exc
+    if not number.is_finite() or number < Decimal("0.000001") or number >= 10**12:
         raise ValueError("Price must be positive.")
     return int((number * PRICE_SCALE).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 

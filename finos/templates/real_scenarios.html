@@ -3,6 +3,7 @@
 {% block content %}
 <div class="section-heading"><div><h1>Historical market replay scenarios</h1><p>Only scenarios with sufficient imported licensed historical bars are enabled. Future prices, later news and subsequent disclosures are never shown before their simulated date.</p></div>
 <a class="button secondary" href="{{ url_for('replay.index') }}">All replay workspaces</a></div>
+<p>To load the two bundled Apple windows for authorized use, run <code>python -m flask --app finos import-apple-practice --permission-note "your basis for use"</code> locally.</p>
 <section class="panel"><h2>Available and locked scenarios</h2>
 {% for card in cards %}
 <article class="terminal">
@@ -17,9 +18,7 @@
     <button type="submit">Start replay workspace at {{ card.start }}</button>
   </form>
   {% else %}<p class="notice error" role="note">Locked: {{ card.reason }} Import instrument identities and licensed history with the admin/CLI workflows or <code>flask fetch-history</code>.</p>{% endif %}
-  <details><summary>Historical event notes ({{ card.events_count }}) — shown only up to the replay date</summary>
-    <ul>{% for event in card.events %}<li><strong>{{ event.date }} · {{ event.title }}</strong> ({{ event.category }})<br>{{ event.description }}<br><small>Source: {{ event.source }} · {{ event.certainty }}</small></li>{% endfor %}</ul>
-  </details>
+  <p>{{ card.events_count }} historical notes unlock as you advance.</p>
 </article>
 {% endfor %}
 </section>

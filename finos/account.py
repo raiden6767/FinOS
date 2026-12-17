@@ -7,6 +7,7 @@ from flask import Blueprint, flash, g, redirect, render_template, request, sessi
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from . import tutor
+from .vault import reveal, seal
 from .db import get_db
 
 account = Blueprint("account", __name__)
@@ -31,17 +32,26 @@ def settings():
     connection, user = get_db(), g.user
     if request.method == "POST":
         action = request.form.get("action")
+        if action == "ai_check":
+            try:
+                flash(tutor.check_connection(), "success")
+            except tutor.TutorUnavailable as error:
+                flash(error.reason or "Save a valid tutor configuration first.", "error")
+            return redirect(url_for("account.settings"), code=303)
         if action in ("ai", "ai_remove", "ai_clear_key"):
             if action == "ai":
                 key, base, model = (request.form.get(k, "").strip()[:300] for k in ("tutor_key", "tutor_base_url", "tutor_model"))
-                key = key or (user["tutor_key"] if base == user["tutor_base_url"] else "")  # blank keeps the saved key only for the same server
+                if model.lower().startswith("deepseek-") and not base:
+                    flash("Enter https://api.deepseek.com as the DeepSeek base URL and supply its API key.", "error")
+                    return redirect(url_for("account.settings"), code=303)
+                key = key or (reveal(user) if base == user["tutor_base_url"] else "")  # blank keeps the saved key only for the same server
                 coach_on = 1 if request.form.get("coach") else 0
-                if (key or base) and tutor.build(base, model, key) is None:
+                if key is None or ((key or base) and tutor.build(base, model, key) is None):
                     flash("Enter a valid API key, or an HTTPS base URL (http only for localhost) with a model name.", "error")
                     return redirect(url_for("account.settings"), code=303)
                 with connection:
-                    connection.execute("UPDATE users SET tutor_key = ?, tutor_base_url = ?, tutor_model = ?, tutor_coach = ? WHERE id = ?",
-                                       (key, base, model, coach_on, user["id"]))
+                    connection.execute("UPDATE users SET tutor_key = ?, key_protected=1, tutor_base_url = ?, tutor_model = ?, tutor_coach = ? WHERE id = ?",
+                                       (seal(user["id"], key), base, model, coach_on, user["id"]))
                 flash("AI tutor settings saved.", "success")
             elif action == "ai_clear_key":
                 with connection:
@@ -79,7 +89,7 @@ def settings():
             return redirect(url_for("home"), code=303)
         return redirect(url_for("account.settings"), code=303)
     own = bool(user["tutor_key"] or user["tutor_base_url"])
-    return render_template("settings.html", has_code=bool(user["recovery_hash"]), ai_own=own, ai_hint=user["tutor_key"][-4:] if user["tutor_key"] else "",
+    return render_template("settings.html", has_code=bool(user["recovery_hash"]), ai_own=own, ai_hint=bool(user["tutor_key"]),
                            ai_base=user["tutor_base_url"], ai_model=user["tutor_model"], coach_on=bool(user["tutor_coach"]))
 
 
@@ -98,6 +108,8 @@ def export_all():
             "journal": rows("SELECT title, thesis, intended_risk, exit_plan, notes, review, tags FROM trading_journal WHERE user_id = ?"),
             "lessons": rows("SELECT slug, best, total, attempts FROM lesson_progress WHERE user_id = ?"),
             "skills": rows("SELECT activity, attempts, mastered FROM skill_progress WHERE user_id = ? ORDER BY activity"),
+            "practice_scores": rows("SELECT day,kind,topic,score,total FROM proficiency WHERE user_id=? ORDER BY id"),
+            "stress_scenarios": rows("SELECT created,capital,allocation,shock,inflation,decisions FROM stress_sessions WHERE user_id=? ORDER BY id"),
             "spaced_review": rows("SELECT question, due_on, streak, attempts FROM review_cards WHERE user_id = ?"),
             "classroom_submissions": [
                 {"id": row["id"], "submitted_at_utc": row["submitted_at"], **json.loads(row["details"])}

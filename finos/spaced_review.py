@@ -20,6 +20,10 @@ def question_for(key):
 
 
 def remember_miss(connection, user_id, key):
+    from .orchestrator import remember
+    question = question_for(key)
+    if question:
+        remember(connection,user_id,key,question[3])
     connection.execute(
         "INSERT INTO review_cards (user_id, question) VALUES (?, ?) "
         "ON CONFLICT(user_id, question) DO UPDATE SET streak = 0, due_on = DATE('now')",
@@ -36,6 +40,8 @@ def grade_due_card(connection, user_id, key, correct):
         ).fetchone()
         if card is None:
             return None
+        if not correct:
+            remember_miss(connection,user_id,key)
         streak = min(card["streak"] + 1, len(INTERVALS)) if correct else 0
         delay = INTERVALS[streak - 1] if correct else 1
         due_on = connection.execute("SELECT DATE('now', ?)", (f"+{delay} days",)).fetchone()[0]

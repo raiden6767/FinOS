@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}Chart wall · FinOS{% endblock %}
 {% block content %}
-<div class="section-heading"><div><h1>Chart wall</h1><p>Watch up to nine instruments side by side. Defaults to your watchlist.</p></div></div>
+<div class="section-heading"><div><h1 id="chart-wall">Chart wall</h1><p>Watch up to nine instruments side by side. Defaults to your watchlist.</p></div></div>
 <details class="wall-pick"><summary>Choose instruments</summary>
   <form method="get" class="wall-form">
     <div class="wall-options">{% for a in assets %}<label class="tag"><input class="sr-only" type="checkbox" name="s" value="{{ a.symbol }}"{% if a.symbol in picked %} checked{% endif %}><span>{{ a.symbol }}</span></label>{% endfor %}</div>

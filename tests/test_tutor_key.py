@@ -9,9 +9,9 @@ class TutorKeyTest(FinOSTest):
     def test_key_is_per_account_and_never_shown(self):
         self.register()
         self.save(tutor_key="sk-secret-1234", tutor_base_url="", tutor_model="")
-        self.assertEqual(self.rows("SELECT tutor_key FROM users"), [("sk-secret-1234",)])
+        self.assertTrue(self.rows("SELECT tutor_key FROM users")[0][0].startswith("vault1:"))
         page = self.client.get("/settings").get_data(as_text=True)
-        self.assertIn("ending in 1234", page)
+        self.assertNotIn("ending in 1234", page)
         self.assertNotIn("sk-secret-1234", page)
         self.assertIn("Ask", self.client.get("/learn/tutor").get_data(as_text=True))
 
@@ -40,12 +40,12 @@ class TutorKeyTest(FinOSTest):
             self.assertEqual(self.post("/tutor/hint").get_json(), {"answer": ""})      # one hint per trade
             reply = self.post("/tutor/chat", message="What is risk?", history="[]", page="/portfolio").get_json()
             self.assertEqual(reply, {"answer": "Diversify.", "steps": [], "actions": []})
-            self.assertIn("conversation_so_far", ask.call_args[0][1])
-        self.assertEqual(self.post("/tutor/chat", message="x" * 700).status_code, 400)
+            self.assertNotIn("conversation_so_far", ask.call_args[0][1])
+        self.assertEqual(self.post("/tutor/chat", message="x" * (tutor.MAX_QUESTION_LENGTH + 1)).status_code, 400)
         page = self.client.get("/portfolio").get_data(as_text=True)
         self.assertIn("data-coach-open", page)
 
-    def test_how_to_question_returns_only_real_steps(self):
+    def test_model_cannot_target_dom_positions(self):
         from unittest import mock
         self.register()
         self.save(tutor_key="k", tutor_base_url="", tutor_model="")
@@ -53,11 +53,11 @@ class TutorKeyTest(FinOSTest):
         with mock.patch.object(tutor, "explain", return_value=reply):
             data = self.post("/tutor/chat", message="How do I buy?", history="[]", page="/markets/AAPL",
                              targets='[{"i":0,"text":"Order ticket"},{"i":1,"text":"Cash"}]').get_json()
-            self.assertEqual(data, {"answer": "Here is how.", "steps": [{"target": 1, "title": "Cash", "text": "Your buying power."}], "actions": []})
+            self.assertEqual(data, {"answer": "Here is how.", "steps": [], "actions": []})
         with mock.patch.object(tutor, "explain", return_value="Plain text, not JSON."):
-            self.assertEqual(self.post("/tutor/chat", message="Hi").get_json(), {"answer": "Plain text, not JSON.", "steps": [], "actions": []})
+            self.assertIn("Hello", self.post("/tutor/chat", message="Hi").get_json()["answer"])
 
-    def test_api_requests_get_complete_safe_account_and_page_context(self):
+    def test_api_requests_get_only_selected_position_context(self):
         import json
         from unittest import mock
         self.register()
@@ -71,14 +71,10 @@ class TutorKeyTest(FinOSTest):
             )
             self.assertEqual(reply.status_code, 200)
             context = ask.call_args.args[1]
-            self.assertEqual(context["page_context"]["instrument"]["symbol"], "AAPL")
-            self.assertIn("recent_bars", context["page_context"]["instrument"])
-            self.assertEqual(context["page_context"]["instrument"]["held_milliunits"], 1000)
-            account = context["account"]["account"]
-            self.assertEqual(account["portfolio"]["holdings"][0]["symbol"], "AAPL")
-            self.assertEqual(account["portfolio"]["recent_fills"][0]["fee_cents"], 0)
-            self.assertIn("learner", account)
-            self.assertIn("learning", account)
+            self.assertEqual(context["evidence"]["symbol"],"AAPL")
+            self.assertEqual(context["evidence"]["held_milliunits"],1000)
+            self.assertNotIn("account",context)
+            self.assertNotIn("page_text",context)
             serialized = json.dumps(context)
             for secret in ("user_id", "password_hash", "sk-secret-1234", "tutor_key", "recovery_hash"):
                 self.assertNotIn(secret, serialized)
@@ -91,13 +87,13 @@ class TutorKeyTest(FinOSTest):
             fill_context = ask.call_args.args[1]
             self.assertEqual(fill_context["fee_cents"], 0)
             self.assertEqual(fill_context["fifo_lots"], [])
-            self.assertIn("account", fill_context)
+            self.assertNotIn("account", fill_context)
 
     def test_no_password_needed_blank_key_keeps_saved_one(self):
         self.register()
         self.save(tutor_key="sk-secret-1234", tutor_base_url="", tutor_model="", coach="1")
         self.save(tutor_key="", tutor_base_url="", tutor_model="")           # edit other fields: key stays
-        self.assertEqual(self.rows("SELECT tutor_key, tutor_coach FROM users"), [("sk-secret-1234", 0)])
+        self.assertEqual(self.rows("SELECT key_protected, tutor_coach FROM users"), [(1, 0)])
         self.post("/settings", action="ai_remove")
         self.assertEqual(self.rows("SELECT tutor_key, tutor_base_url FROM users"), [("", "")])
 
@@ -105,7 +101,7 @@ class TutorKeyTest(FinOSTest):
         self.register()
         self.save(tutor_key="sk-secret-1234", tutor_base_url="https://api.example.com/v1", tutor_model="m")
         self.save(tutor_key="", tutor_base_url="https://api.example.com/v1", tutor_model="m2")
-        self.assertEqual(self.rows("SELECT tutor_key FROM users"), [("sk-secret-1234",)])
+        self.assertTrue(self.rows("SELECT tutor_key FROM users")[0][0].startswith("vault1:"))
         self.save(tutor_key="", tutor_base_url="http://127.0.0.1:1234/v1", tutor_model="m")
         self.assertEqual(self.rows("SELECT tutor_key FROM users"), [("",)])
 
@@ -138,23 +134,14 @@ def test_session_survives_restart_and_is_permanent(tmp_path):
 
 
 class TutorContextTest(FinOSTest):
-    def test_tutor_gets_app_guide_and_market_data(self):
+    def test_tutor_gets_only_relevant_guide_locally(self):
         from unittest import mock
         self.register()
-        self.post("/settings", action="ai", tutor_key="sk-secret-1234", tutor_base_url="", tutor_model="")
-        seen = {}
-        with mock.patch.object(tutor, "explain", side_effect=lambda task, ctx, j=False: seen.update(ctx) or "{}"):
-            self.post("/tutor/chat", message="Should I buy AAPL? How do limit orders work?", page="/markets/AAPL")
-        self.assertIn("paper-trading", seen["app_guide"]["about_finos"])
-        self.assertEqual(seen["app_guide"]["current_page"]["page"], "Trade ticket")
-        self.assertIn("limit", " ".join(m["text"] for m in seen["app_guide"]["best_matches_for_question"]).lower())
-        self.assertIn("Options", seen["app_guide"]["everything_the_app_can_do"])
-        stock = seen["market"]["instruments_asked_about"][0]
-        self.assertEqual(stock["symbol"], "AAPL")
-        self.assertEqual(len(stock["last_20_daily_closes_usd"]), 20)
-        self.assertIn("rsi", stock["indicators"])
-        self.assertTrue(seen["market"]["headlines"] is not None)
-
+        with mock.patch.object(tutor,"explain") as model:
+            reply = self.post("/tutor/chat",message="Should I buy AAPL? How do limit orders work?",page="/markets/AAPL").get_json()
+        model.assert_not_called()
+        self.assertEqual(reply["guide"],"ticket")
+        self.assertIn("buy limit",reply["answer"])
 
     def test_knowledge_search_finds_features_beyond_the_current_page(self):
         from finos import knowledge
@@ -163,7 +150,7 @@ class TutorContextTest(FinOSTest):
             hits = knowledge.search(question)
             self.assertTrue(hits and needle in " ".join(h["text"] + h["source"] for h in hits).lower(), question)
 
-    def test_tutor_sees_the_learners_own_activity_and_the_instrument_list(self):
+    def test_tutor_sees_selected_fill_without_full_catalog(self):
         from unittest import mock
         self.register()
         self.post("/markets/AAPL", side="buy", units="2", **self.order("AAPL"))
@@ -172,13 +159,12 @@ class TutorContextTest(FinOSTest):
         seen = {}
         with mock.patch.object(tutor, "explain", side_effect=lambda task, ctx, j=False: seen.update(ctx) or "{}"):
             self.post("/tutor/chat", message="Why did my last trade make money? Which stocks are tech?", page="/portfolio")
-        mine = seen["my_activity"]
-        self.assertEqual([t["side"] for t in mine["recent_trades"]], ["sell", "buy"])
-        self.assertEqual(mine["holdings"][0]["symbol"], "AAPL")
-        self.assertIn("realized_pnl_usd", mine)
-        self.assertIn("First trade", mine["goals"])
-        self.assertEqual(mine["goals"]["First trade"], "done")
-        self.assertTrue(any(row[0] == "AAPL" for row in seen["all_instruments_symbol_type_sector_price_change_pct"]))
+        mine = seen["evidence"]["last_fill"]
+        self.assertEqual(mine["side"],"sell")
+        self.assertEqual(mine["symbol"],"AAPL")
+        self.assertEqual(mine["realized_gain_cents"],0)
+        self.assertNotIn("my_activity",seen)
+        self.assertNotIn("all_instruments_symbol_type_sector_price_change_pct",seen)
 
     def test_search_copes_with_paraphrases(self):
         from finos import knowledge

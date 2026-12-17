@@ -280,6 +280,7 @@ def play(page):
     if event not in EVENTS:
         abort(404)
     focus = weakness(state)
+    ai_status = 200
     answer = None
     if request.method=="POST":
         form = request.form
@@ -289,10 +290,10 @@ def play(page):
             context = dict(topic=BY_SLUG[focus][1], correct_and_missed=state.get("scores",{}).get(focus,[0,0]),
                            focus_lesson=lesson_brief(focus), **learner_context())
             try:
-                answer = tutor.explain("Coach this weakness with one example and a new practice question. "
+                answer = tutor.explain_with_tools("Coach this weakness with one example and a new practice question. "
                                        "The counts are correct attempts followed by mistakes.",context)
-            except tutor.TutorUnavailable:
-                answer = tutor.UNAVAILABLE_MESSAGE
+            except tutor.TutorUnavailable as exc:
+                answer, ai_status = exc.reason, exc.status
         else:
             try:
                 if page in ("india","history"):
@@ -335,4 +336,4 @@ def play(page):
     milestones = [(level, goal, key, target, points(state,key)) for level,goal,key,target in MISSIONS]
     return render_template("academy.html",page=page,state=state,revision=revision,focus=BY_SLUG[focus],
                            day=day.isoformat(),streak=current_streak(state,day),events=EVENTS,event=event,
-                           missions=milestones,level=sum(n>=target for _,_,_,target,n in milestones),**data)
+                           missions=milestones,level=sum(n>=target for _,_,_,target,n in milestones),**data), ai_status

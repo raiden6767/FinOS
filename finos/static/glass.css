@@ -534,3 +534,85 @@ label.check { gap: .75rem; }
 
 .coach-actions { display: flex; flex-wrap: wrap; gap: .5rem; padding: 0; background: none; border: 0; list-style: none; }
 .coach-actions .button { min-height: 2rem; padding: .3rem .75rem; font-size: .8rem; }
+
+/* Keep the glass highlights static behind long-running trading screens. */
+.workspace .bar::after, .workspace .beam::before,
+.workspace .aurora::before, .workspace .aurora::after,
+.workspace .aurora i, .workspace .aurora i:nth-child(4)::after,
+.light-effects .aurora i, .light-effects .aurora::before, .light-effects .aurora::after {
+  animation: none;
+  will-change: auto;
+}
+.light-effects :is(.terminal, .panel, .metrics, .bar, .tape) {
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+/* A composited indicator avoids repainting a shadow throughout every idle session. */
+.workspace .live-dot { animation-name: live-opacity; }
+@keyframes live-opacity { 50% { opacity: .6; } }
+.workspace table [data-live] { transition: none; }
+
+/* Keep status and controls reachable while a long tutor reply scrolls. */
+.coach > header { flex-wrap: wrap; gap: .5rem; }
+.coach > .coach-actions button { min-height: 2rem; padding: .35rem .65rem; font-size: .8rem; }
+.coach [data-access] { font-size: .82rem; margin-block: .75rem; }
+.coach-log li > button, .coach-log li > a { display: inline-flex; margin: .45rem .3rem 0 0; }
+.coach-log li > button { font-size: .84rem; padding: .45rem .7rem; min-height: 2rem; }
+.coach-step .lp-cta { flex-wrap: wrap; }
+
+/* Give adjacent controls the same separation when a row wraps. */
+.workspace :is(.action-row, #chart-view, .watch-actions) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .625rem;
+}
+.workspace .action-row { margin-block: 1rem; }
+.workspace .action-row > :is(button, .button) { max-width: 100%; white-space: normal; }
+.workspace #chart-view { margin-block: .65rem; }
+.workspace #model-settings > .stack { margin-top: 1rem; }
+.agent-center > .panel { margin-block: 1.25rem; }
+.agent-center .coach-actions { gap: .625rem; }
+.agent-center .coach-actions + h2, .agent-center form + h2 { margin-top: 1.65rem; }
+.agent-center .stack + .stack, .agent-center details + details { margin-top: .75rem; }
+.agent-center details { overflow-wrap: anywhere; }
+.agent-center summary { cursor: pointer; padding-block: .45rem; }
+.agent-center h1 { margin-bottom: .65rem; }
+
+/* Keep assistance visible without covering chart tools, tickets or lesson actions. */
+.side-assistance { display: contents; }
+@media (min-width: 821px) {
+  .side-assistance { display: flex; gap: .625rem; }
+  .side-assistance .help-open {
+    position: static;
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 2.5rem;
+    justify-content: center;
+    padding: .3rem .5rem;
+    gap: .35rem;
+    font-size: .86rem;
+  }
+  .side-assistance .help-open span[aria-hidden] { width: 1.5rem; height: 1.5rem; }
+}
+
+.practice-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,23rem),1fr)); gap:1.25rem; margin-block:1.25rem; align-items:start; }
+.practice-grid > *, #exam-form fieldset { min-width:0; }
+.practice-grid fieldset, #exam-form legend { max-width:100%; overflow-wrap:anywhere; }
+.practice-grid .check, #exam-form .check { display:flex; align-items:baseline; gap:.65rem; padding:.45rem; }
+.practice-grid input[type=radio], #exam-form input[type=radio] { flex:none; }
+#exam-form, #exam-form fieldset, .workspace main > .panel + .panel { margin-top:1rem; }
+:where(.workspace) :is(button,a,input,select,textarea,summary,canvas):focus-visible { outline: 2px solid #b3d9ff; outline-offset:3px; }
+.tab-hidden :is(.aurora *, .tape-track, .live-dot), .light-effects .tape-track { animation-play-state: paused !important; }
+.light-effects .workspace :is(.panel,.terminal,.metrics,.bar,.tape) { backdrop-filter:none; background-color:#11141ee6; }
+.coach[open] { display:flex; flex-direction:column; gap:.6rem; }
+.coach[open] .coach-log { min-height:9rem; flex:1; max-height:none; align-content:start; }
+.coach-log .tutor { line-height:1.55; }
+.coach-log .tutor small { color:var(--muted); font-variant-numeric:tabular-nums; }
+
+.coach-step { max-height:45vh; overflow-y:auto; }
+.coach-log .reply-actions { display:flex; flex-wrap:wrap; gap:.6rem; margin-top:.65rem; }
+.coach-log .reply-actions:empty { display:none; }
+.coach-log .reply-actions button { margin:0; padding:.45rem .7rem; font-size:.84rem; min-height:2.15rem; }
+.coach-form input { min-width:0; }
+.coach-form input:placeholder-shown:user-invalid { border-color:var(--line); animation:none; }

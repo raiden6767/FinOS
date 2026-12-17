@@ -219,6 +219,7 @@ def view(page):
     if slot not in ("A","B","C"):
         abort(404)
     data={}
+    ai_status = 200
     answer=None
     try:
         if page=="plan":
@@ -273,7 +274,7 @@ def view(page):
                                    skills=state.get("skills",{}))
                     if action=="roadmap":
                         task="Build a practical timed study plan for today. Adapt to the recorded mistakes, goal, difficulty and time available."
-                answer=tutor.explain(task,context)
+                answer=tutor.explain_with_tools(task,context)
             else:
                 if request.form.get("revision")!=str(revision):
                     abort(409,"Refresh before saving.")
@@ -305,8 +306,8 @@ def view(page):
                     abort(400)
                 save(state,revision)
                 return redirect(url_for(".view",page=page,slot=slot) if page=="career" else request.path,303)
-    except tutor.TutorUnavailable:
-        answer=tutor.UNAVAILABLE_MESSAGE
+    except tutor.TutorUnavailable as exc:
+        answer, ai_status = exc.reason, exc.status
     except (sqlite3.Error,OSError):
         abort(409,"Database operation failed. Check file permissions and snapshot integrity.")
     except ValueError as exc:
@@ -324,4 +325,4 @@ def view(page):
                     reveal=SERIES[run["start"]+20]["Date"] if run["step"]==15 else None)
     return render_template("workshop.html",page=page,pages=PAGES,state=state,revision=revision,focus=focus,
                            slot=slot,levels=LEVELS,goals=GOALS,capital_levels=CAPITAL,mood_options=MOODS,
-                           available=tutor.enabled(),answer=answer,day=today(),**data)
+                           available=tutor.enabled(),answer=answer,day=today(),**data), ai_status

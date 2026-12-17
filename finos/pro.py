@@ -1,11 +1,12 @@
 """Price alerts, analytics, account statement and the paper-trading leaderboard."""
 
+import os
 import math
 import re
 from collections import defaultdict
 from decimal import Decimal, InvalidOperation
 
-from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, g, redirect, render_template, request, session, url_for
 
 from .content import ASSETS, MARKET_STAGES, market_day
 from .db import get_db
@@ -62,7 +63,9 @@ def alerts():
         return redirect(url_for("pro.alerts"), code=303)
     rows = connection.execute("SELECT * FROM price_alerts WHERE user_id = ? ORDER BY status, id DESC", (user_id,)).fetchall()
     stage = g.user["stage"]
-    return render_template("alerts.html", alerts=rows, assets=[a for a in ASSETS.values() if a.listed(stage)],
+    return render_template("alerts.html", alerts=rows, email_ready=email_ready(),
+                           settings=connection.execute("SELECT * FROM alert_delivery WHERE user_id=?", (user_id,)).fetchone(),
+                           assets=[a for a in ASSETS.values() if a.listed(stage)],
                            stage=stage, stages=MARKET_STAGES)
 
 
@@ -145,3 +148,48 @@ def leaderboard():
                      "stage": f"Day {user['day'] + 1} · {MARKET_STAGES[user['stage']]}" if user["day"] else MARKET_STAGES[user["stage"]]})
     rows.sort(key=lambda r: -r["equity"])
     return render_template("leaderboard.html", rows=rows[:25], me=g.user["id"], total=len(rows))
+
+
+def email_ready():
+    return all(os.environ.get("FINOS_SMTP_" + key) for key in ("HOST", "FROM", "TO"))
+
+
+@pro.post("/alerts/delivery")
+def delivery():
+    if not signed_in():
+        return redirect(url_for("login"))
+    with get_db() as connection:
+        connection.execute("INSERT OR REPLACE INTO alert_delivery(user_id,email_enabled,desktop) VALUES(?,?,?)",
+                           (g.user["id"], email_ready() and "email" in request.form, "desktop" in request.form))
+    flash("Alert preferences saved.", "success")
+    return redirect(url_for("pro.alerts"), code=303)
+
+
+def deliver_alerts(triggered):
+    """Run only after commit so transport errors cannot roll back the market."""
+    if not triggered:
+        return
+    settings = get_db().execute("SELECT * FROM alert_delivery WHERE user_id=?", (g.user["id"],)).fetchone()
+    if not settings:
+        return
+    if settings["desktop"]:
+        session["price_notice"] = ", ".join(triggered[:5])
+    if not settings["email_enabled"] or not email_ready():
+        return
+    import smtplib
+    import ssl
+    from email.message import EmailMessage
+
+    try:
+        message = EmailMessage()
+        message["Subject"] = "FinOS practice price alert"
+        message["From"] = os.environ["FINOS_SMTP_FROM"]
+        message["To"] = os.environ["FINOS_SMTP_TO"]
+        message.set_content("Synthetic market only.\n" + "\n".join(triggered))
+        with smtplib.SMTP(os.environ["FINOS_SMTP_HOST"], int(os.getenv("FINOS_SMTP_PORT", "587")), timeout=5) as smtp:
+            smtp.starttls(context=ssl.create_default_context())
+            if os.getenv("FINOS_SMTP_USER"):
+                smtp.login(os.environ["FINOS_SMTP_USER"], os.getenv("FINOS_SMTP_PASSWORD", ""))
+            smtp.send_message(message)
+    except (OSError, ValueError, OverflowError, RuntimeError):
+        flash("Market advanced. Email delivery failed. Check SMTP settings.", "error")

@@ -1,9 +1,11 @@
 {% extends 'base.html' %}
 {% block title %}AI tutor · Learn · FinOS{% endblock %}
 {% block content %}
+<div class="action-row"><a class="button secondary" href="/agent">Guides, demonstrations and tutor controls</a>
+<a class="button secondary" href="/learn/study">Study partner · Ask and practice offline</a></div>
 <div class="section-heading"><div>
   <h1>AI tutor</h1>
-  <p>Ask for a worked example, review a trading concept, or get a simpler explanation of a lesson.</p>
+  <p>Ask any finance question, work through a calculation, or review your recorded FinOS activity.</p>
 </div></div>
 <section class="terminal spotlight">
   {% if available %}
@@ -11,7 +13,7 @@
     {{ csrf() }}
     <label>Lesson context
       <select name="lesson">
-        <option value="">General trading question</option>
+        <option value="">General finance question</option>
         {% for lesson in lessons %}
         <option value="{{ lesson[0] }}"{% if topic == lesson[0] %} selected{% endif %}>{{ lesson[1] }}</option>
         {% endfor %}
@@ -24,7 +26,7 @@
     <div><button type="submit">Ask the tutor</button></div>
   </form>
   {% else %}
-  <p>The AI tutor is off. Configure a hosted API key or a local model endpoint in the environment that starts FinOS, then restart the app.</p>
+  <p>The AI tutor is off. Choose a hosted API key or local model endpoint in <a href="{{ url_for('account.settings') }}">Settings</a>.</p>
   {% endif %}
   {% if error %}<p role="alert">{{ error }}</p>{% endif %}
   {% if answer %}

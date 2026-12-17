@@ -115,7 +115,7 @@ class FinOSTest(unittest.TestCase):
         self.assertEqual(candle_api["mode"], "synthetic")
         self.assertEqual(candle_api["as_of"], "2025-01-02")
         self.assertEqual(candle_api["data"][-1]["close"], ASSETS["AAPL"].price(1))
-        self.assertEqual(self.client.get("/api/market/AAPL/candles?tf=1m").status_code, 400)
+        self.assertEqual(self.client.get("/api/market/AAPL/candles?tf=2m").status_code, 400)
         self.post("/portfolio/advance", stage="0")
         self.assertEqual(self.rows("SELECT stage FROM users"), [(1,)])
         value = 1_000_000 + 2 * (ASSETS["AAPL"].price(1) - ASSETS["AAPL"].price(0))

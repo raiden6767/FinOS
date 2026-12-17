@@ -1,5 +1,7 @@
 # FinOS
 
+**Start learning** in Learn → Study partner. Search for a topic, try an ungraded question and review missed answers. After a synthetic spot trade, return to see how fees affect your result. This works offline without an AI key. See the [local learning and replay guide](HANDOVER.md#local-learning-workflow) for historical practice, alert delivery and simulation controls.
+
 [Project guide](docs/PROJECT_GUIDE.md) · [University project proposal](docs/PROJECT_PROPOSAL.md)
 
 [Workshop guide and audit](docs/WORKSHOPS.md) · [Project report](docs/submission/FinOS_Project_Report.pdf) ? [Market data engine](docs/MARKET_DATA.md)
@@ -74,7 +76,7 @@ See [PRD.md](PRD.md) for the original requirements and [IMPLEMENTATION.md](IMPLE
 4. Advance from Opening to Rally, Pullback, and Recovery. In Recovery, review how your portfolio changed, how many trades you filled, and how much of your portfolio is in its largest holding. You can keep practicing at Recovery prices.
 5. Return to **Learn** and check your understanding. FinOS saves completed quizzes.
 
-Every quote is synthetic. The sample prices move through a fixed offline scenario and round to $10 increments so fractional trades are exact to the cent. Synthetic market orders support 0.001-unit increments and fill at the displayed quote. Limit orders can wait for a later stage. The app uses real instrument identifiers for recognition, with virtual funds and no connections to live feeds or brokers. This release covers market and limit buy and sell orders and guided basics. Options cover calls, puts, straddles, strangles and vertical debit and credit spreads (credit spreads hold their full width as collateral); you can also write calls and puts (calls hold 150% of share value, puts are cash-secured, losses are capped at cash), and the optional AI tutor can explain simulated fills and portfolio challenge results.
+In synthetic mode, the sample prices move through a fixed offline scenario and round to $10 increments so fractional trades are exact to the cent. Synthetic market orders support 0.001-unit increments and fill at the displayed quote. Limit orders can wait for a later stage. The app uses real instrument identifiers for recognition, with virtual funds and no connections to live feeds or brokers. This release covers market and limit buy and sell orders and guided basics. Options cover calls, puts, straddles, strangles and vertical debit and credit spreads (credit spreads hold their full width as collateral); you can also write calls and puts (calls hold 150% of share value, puts are cash-secured, losses are capped at cash), and the optional AI tutor can explain simulated fills and portfolio challenge results.
 
 Each opening virtual balance and fill posts an immutable, balanced USD cash journal. The portfolio reconciles the wallet against the journal before displaying totals. Existing wallets get an opening entry inferred from their balance and fill history and one entry for each recorded fill. Synthetic spot sales consume the oldest purchase lots first (FIFO). The portfolio shows remaining cost basis and unrealized P&L alongside realized P&L from settled sales. FinOS allocates whole-cent amounts across partial fills without losing the final cent. Existing fills are backfilled during migration. The historical replay wallet still uses its separate accounting model.
 
@@ -117,11 +119,15 @@ Open a simulated spot receipt to see **Trade autopsy**, covering accepted orders
 
 ### Optional AI tutor
 
-Each learner can also paste their own key under **Settings → AI tutor**. It is stored on that account only and never displayed again (the database holds it as plain text, so protect the database file). Environment variables below remain the server-wide fallback.
+Open **Tutor → Tutor controls** at `/agent` for local demonstrations, walkthroughs, memory and trading permissions. Try “Show me how a stop-loss order works” or “How do I use historical replay?” These work without an API key. Historical replay needs imported daily prices. The separate next-open demonstration uses bundled observations.
 
-Open **Learn → AI tutor** to ask a question with optional lesson context. On a portfolio challenge result or synthetic spot receipt, choose **Explain with AI**. FinOS calculates the figures locally and sends the relevant data to the configured model server only when requested. The page-aware tutor dock and every AI action include the signed-in learner's bounded practice context (learning profile and progress, synthetic portfolio, holdings, derivatives, orders, recent fills, journal entries, and relevant page text/route facts). Credentials, account identifiers and API keys are excluded, and quiz generation sends only the focus topic.
+For open-ended questions, add a compatible model in **Settings → AI tutor**. Per-account keys are encrypted. Back up the generated `.finos-vault` file separately from the SQLite database, or provision `FINOS_VAULT_KEY` before saving keys. Old database copies may still contain plaintext. Rotate any previously exposed credentials. See the [agent architecture and verification notes](docs/AGENT.md).
+
+Open **Learn → AI tutor** for a lesson question. On a portfolio challenge or synthetic receipt, choose **Explain with AI**. For trade reviews and actions, use the **Tutor** dock. See [commands and data access](#ask-the-tutor-to-review-or-act).
 
 **OpenAI:** Set `FINOS_OPENAI_API_KEY` in the environment that starts Flask. The default model is `gpt-4.1-mini`. Set `FINOS_OPENAI_MODEL` to use another model that supports the Responses API.
+
+**DeepSeek Flash** uses the base URL `https://api.deepseek.com` and the model ID `deepseek-flash`. [DeepSeek documents](https://api-docs.deepseek.com/) that `deepseek-v4-flash` now routes to the current Flash model. Use a DeepSeek API key in Settings. The optional `/v1` prefix and a full chat-completions URL are accepted. A blank base URL selects OpenAI, so always supply the provider URL. Model access depends on your account.
 
 **Another hosted provider:** Set `FINOS_TUTOR_BASE_URL` to the provider’s HTTPS OpenAI-compatible API base URL, `FINOS_TUTOR_MODEL` to its model ID, and `FINOS_TUTOR_API_KEY` to that provider’s key. For example, the base URL for OpenRouter is `https://openrouter.ai/api/v1`. FinOS appends `/chat/completions` and sends the key as a bearer token. Use the provider’s compatible endpoint or a gateway that provides this API. On Bash, to enter a key without echoing it or recording it in command history:
 
@@ -143,6 +149,32 @@ env -u FINOS_TUTOR_API_KEY \
 For LM Studio or another OpenAI-compatible server, use its API base URL and model ID. The endpoint must be reachable from the machine or container running Flask. HTTP is supported on loopback. Other servers require HTTPS. A custom base URL uses only `FINOS_TUTOR_API_KEY`, if set, and never reuses `FINOS_OPENAI_API_KEY`.
 
 Restart FinOS after changing the configuration. Hosted calls can incur charges. The configuration is shared by signed-in users of that FinOS server. Lessons, quizzes, simulations, and built-in feedback work without a model configured.
+
+### Ask the tutor to review or act
+
+Under **Settings → AI tutor**, save the provider, then select **Test saved connection**. This makes several synthetic requests without learner records. A successful completion verifies access to the configured endpoint and model. The check reports whether JSON worked and whether the model called a harmless test function and used its result. An unverified capability means the check did not demonstrate it. Hosted requests can cost money. Saving a key in Settings takes effect immediately. Restart the app after changing environment variables.
+
+Try “What went wrong in my last trade? Compare my journal plan and the effect of fees.” The dock selects relevant records and can request additional pages of evidence using scoped read tools. Replay uses its simulated date. Model training data may still include later events.
+
+| Example in the tutor dock | What you can review |
+| --- | --- |
+| Buy 1 AAPL | Synthetic market buy, estimated amount and fee |
+| Sell 0.5 AAPL at 210 | Synthetic sell limit for owned units |
+| Paper buy 1 AAPL at 180 | Sourced paper order with a USD limit |
+| Cancel order 3 | Open synthetic order number 3 |
+| Cancel paper order 3 | Open sourced paper order number 3 |
+| Watch AAPL or Unwatch AAPL | Add or remove a watchlist entry |
+| Advance market | Move to the next synthetic session, including any resulting fills |
+| Undo advance | Reverse an eligible quiet session advance |
+| Delegate buy 1 AAPL | Immediate synthetic market buy within an active grant |
+
+The exact commands above for trades, cancellations, watchlists and session changes run through a local parser. Natural-language requests use the configured model. **Confirm virtual action** submits a signed proposal that expires after two minutes. Quantities, ownership, market state, and balances are checked by FinOS. Synthetic market orders reject price moves more than 2% against the displayed reference. Limit orders may stay open. Filled trades cannot be erased. A sale to close an existing position is a new transaction with its own costs.
+
+Only grant access for immediate virtual execution if you want it. Under **Tutor controls**, choose Stock or ETF, cumulative USD limit, operation count and minutes. Sales and cancellations require separate checkboxes. Type `delegate buy 1 AAPL` to execute without another confirmation. **Revoke access** stops future executions. Review the receipt under Recent tasks. Other forms remain under your control.
+
+**Privacy.** The configured model receives your question and selected context. Personal evidence sharing, personalization, practice tracking, memory and proactive suggestions have separate controls. The dock sends no DOM text, form fields or hidden tokens. With memory on, up to three short exchanges remain in the tab. Follow-ups may include the last pair. Optional automatic coaching sends a trade summary when sharing and personalization are enabled. Never type credentials into chat, objectives or journals. Clearing learning memory preserves financial records, course results and execution receipts.
+
+You can ask general finance and coursework questions without selecting a lesson. For example, ask “How do I calculate the weighted average cost of capital?” or “How does refinancing change total interest?” Models with tool support can retrieve saved replay orders, dividends, Monte Carlo summaries, backtests, campaign results, options, alerts, settlements, assignment reflections and journal entries. Ask for trade totals by symbol, mode and UTC date range. Realized results include fees and remain grouped by currency.
 
 ## Market discovery
 
@@ -171,7 +203,7 @@ FinOS now connects the market data engine directly to education and practice. Th
 - **Macro and fundamental labs** at `/real-labs/macro` and `/real-labs/fundamentals`: FRED/World Bank/Treasury observations plus clearly hypothetical scenario assumptions; company statement analysis, ratio comparisons and DCF sensitivity using Twelve Data/Finnhub/Yahoo/SEC data.
 - **Portfolio lab** at `/real-labs/portfolio`: multi-asset allocations, correlation, risk contribution, rebalancing, benchmark comparison, hypothetical stress shocks and seeded Monte Carlo projections.
 - **Dynamic exercises** at `/real-labs/exercises`: frozen, reproducible exercises generated from real observations with deterministic answers, owner isolation and competency tracking. **India lab** at `/real-labs/india`: NSE/BSE symbols, MFAPI NAV/SIP in INR, FX conversion and session-hour education.
-- **AI tutor read-only tools**: quotes, history, financials, comparisons, macro series, news, portfolio risk, saved backtests and read-only exercise generation, with source/timestamp grounding and refusal of unknown or write actions.
+- **AI tutor read-only tools**: quotes, history, financials, comparisons, macro series, news, portfolio risk, saved backtests and read-only exercise generation, plus account-scoped activity history and fill reviews. User-confirmed actions use separate app handlers.
 
 See [docs/REAL_WORLD_LEARNING.md](docs/REAL_WORLD_LEARNING.md) for modes, assumptions, data validation, quota controls and limitations.
 
@@ -416,3 +448,13 @@ The repository retains the earlier React island source under `frontend/src`. To 
 ## Trading campaign
 
 Open **Learn → Trading campaign**. Complete five missions, revisit mistakes with My mentor and answer a new daily question at midnight UTC. See [the campaign guide](docs/CAMPAIGN.md) for data sources, exercise rules and simulation limits. The free local exercises work without configuring an AI provider.
+
+## Daily practice and assessment
+
+Open **Learn → Practice plan and final assessment**. The plan prioritizes weak lessons, introduces unseen topics and tracks the three most recent checks per subject. Each UTC day includes one recommended lesson question, one compound-interest calculation and one decision-making scenario. The 22-question final assessment draws one question from each existing lesson. Review explanations, revisit missed material and compare recent reports. This practice score does not change course certificate rules.
+
+**Market crash lab** starts a separate four-year hypothetical portfolio. Set opening capital, initial exposure, the first decline and annual inflation. Change the allocation, hold to the end or undo a year. Reopen one of the last ten scenarios from the practice plan. The lab compares purchasing power with the starting allocation held throughout. No trades are placed in the main wallet.
+
+**Tutor controls → Model usage and diagnostics** shows the last 30 days of tasks grouped by endpoint hostname and model. Enter your provider's blended rate in USD per million tokens to estimate the cost of reported usage. Missing token counts are flagged. Settings also offers a lower-effects mode for slower computers. Charts support Home, End and the arrow keys.
+
+Run `python -m flask --app finos verify-recovery` to verify a disposable backup and restore without overwriting your database. Set `FINOS_VERIFY_RECOVERY=1` to perform that rehearsal automatically at startup. This needs temporary space for two database copies and does not replace a persistent backup.

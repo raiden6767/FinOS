@@ -2,6 +2,26 @@
 
 SCENARIOS = (
     {
+        "slug": "apple-summer-2015", "title": "Apple · Summer 2015",
+        "start": "2015-06-01", "end": "2015-09-11", "min_bars": 73,
+        "description": "Before advancing, write down your loss limit. Compare peak drawdown with your estimate.",
+        "instruments": [{"symbol": "AAPL", "venue": "XNAS", "asset_class": "equity", "label": "Apple"}],
+        "benchmark": "Buy and hold Apple", "events": [
+            {"date": "2015-07-22", "title": "Apple reports fiscal third quarter results",
+             "category": "earnings", "description": "Results released July 21 are public. Compare the next open with the previous close.",
+             "source": "Apple Newsroom, July 21, 2015", "certainty": "verified fact"}],
+    },
+    {
+        "slug": "apple-spring-2016", "title": "Apple · Spring 2016",
+        "start": "2016-04-01", "end": "2016-07-15", "min_bars": 74,
+        "description": "Estimate how much cash to keep in reserve. Track the cost of staying out during a recovery.",
+        "instruments": [{"symbol": "AAPL", "venue": "XNAS", "asset_class": "equity", "label": "Apple"}],
+        "benchmark": "Buy and hold Apple", "events": [
+            {"date": "2016-06-24", "title": "UK referendum result announced",
+             "category": "macro", "description": "The UK voted to leave the EU. A price move alone cannot prove causation.",
+             "source": "UK Electoral Commission, EU referendum results", "certainty": "verified fact"}],
+    },
+    {
         "slug": "2008-global-financial-crisis",
         "title": "2008 global financial crisis",
         "start": "2008-09-02",

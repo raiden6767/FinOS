@@ -7,6 +7,7 @@
 <p>Synthetic spot receipt #{{ fill.id }} · Filled {{ fill.executed_at }} UTC</p>
 <section class="panel">
   <h2>Execution details</h2>
+  <details><summary>Compare a different decision</summary><p>{{ alternative }}</p><a href="/practice-hub#stress">Try a larger market decline</a></details>
   <dl class="receipt-grid">
     <div><dt>Quantity</dt><dd>{{ fill.units | quantity }}</dd></div>
     <div><dt>Fill price</dt><dd>{{ fill.price | money }}</dd></div>
