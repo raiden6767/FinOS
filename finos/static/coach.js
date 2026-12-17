@@ -136,10 +136,8 @@
     }
   }
   const depth = dock.querySelector("[data-depth]");
-  try { depth.value = localStorage.getItem("finos-depth") || "auto"; } catch {}
-  depth.onchange = () => {
-    try { localStorage.setItem("finos-depth", depth.value); } catch {}
-  };
+  depth.value = document.documentElement.dataset.depthDefault || "auto";
+
   function practiceCheck(check) {
     const row = add("tutor",check.prompt);
     check.choices.forEach((choice, pick) => button(row, choice, async () => {
@@ -169,7 +167,7 @@
       event.preventDefault();
       if (current || !draft.value.trim()) return;
       panel.open=false;
-      teach({...fields,reasoning:draft.value.trim()});
+      teach({...fields,reasoning:draft.value.trim(),reference:fields.subject==="drill" ? row.firstChild.textContent.slice(0,500) : ""});
     };
     panel.append(make("summary",{textContent:"Explain it in my own words"}),review);
     panel.ontoggle = () => {
@@ -183,7 +181,7 @@
   async function teach(fields, style=depth.value) {
     if (current) return;
     if (!dock.open) dock.showModal();
-    const title = fields.term || (["quiz","desk","lab"].includes(fields.subject) ? "Review my answer" :
+    const title = fields.subject==="drill" ? "Give me a new practice question" : fields.term || (["quiz","desk","lab"].includes(fields.subject) ? "Review my answer" :
       fields.subject === "lesson" ? "Teach this lesson" : "Teach this page");
     add("learner", fields.reasoning || title);
     const result = await task("/tutor/teach",{...fields,style});
@@ -199,12 +197,13 @@
       turns.push({role:"learner",text:title},{role:"tutor",text:result.answer.slice(0,240)});
       turns.splice(0,Math.max(0,turns.length-6));
     }
-    if (result.source==="AI tutor") {
+    if (result.source==="Saved explanation") button(row,"New explanation",()=>teach({...fields,fresh:"1"},style));
+    if (result.source!=="Offline notes") {
       if (result.style!=="simple") button(row,"Make it simpler",()=>teach(fields,"simple"));
       if (result.style!=="analyst") button(row,"Go deeper",()=>teach(fields,"analyst"));
     }
     if (result.check) button(row,"Check my understanding",()=>practiceCheck(result.check));
-    if (result.source==="AI tutor") teachBack(row,fields);
+    if (result.source!=="Offline notes") teachBack(row,fields);
     if (result.lesson) {
       const links=make("div",{className:"reply-actions"});
       links.append(make("a",{href:result.lesson,textContent:"Read lesson"}),make("a",{href:result.practice,textContent:"Try it in FinOS"}));

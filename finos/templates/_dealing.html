@@ -1,0 +1,25 @@
+<section class="panel"><small>INR · ISOLATED CLASSROOM SIMULATION</small>
+<h2>Estimate a trade from entry to exit</h2>
+<p>Set your own hypothetical stock prices. Derivatives use 25 units per lot. Futures move one for one and use an illustrative 15% initial margin. Losses can exceed this deposit. Long options have a strike equal to entry and cost 4% of entry rounded to the nearest rupee, minimum ₹1. They settle at intrinsic value.</p>
+<form method="post">{{ token() }}<div class="school-grid">
+<label>Venue<select name="venue"><option>NSE</option><option>BSE</option></select></label>
+<label>Practice company<select name="symbol">{% for symbol,name in companies.items() %}<option value="{{ symbol }}">{{ symbol }} · {{ name }}</option>{% endfor %}</select></label>
+<label>Product<select name="kind">{% for name in ['Delivery','Intraday','Future','Call','Put'] %}<option>{{ name }}</option>{% endfor %}</select></label>
+{% for k,label,value,lo,hi in [('qty','Shares or lots',1,1,1000),('entry','Underlying at entry (₹)',1000,1,100000),('exit','Underlying at exit (₹)',1050,1,100000),('tax','Assumed income tax on gains (%)',20,0,40)] %}
+<label>{{ label }}<input name="{{ k }}" type="number" value="{{ value }}" min="{{ lo }}" max="{{ hi }}" required></label>
+{% endfor %}</div><button>Simulate round trip</button></form>
+<details><summary>Classroom rates and assumptions</summary>
+<p>Delivery brokerage is zero. Otherwise 0.03% per side capped at ₹20. Exchange fees use 0.003% for NSE or 0.004% for BSE. Transaction tax uses 0.1% on both delivery legs, or a sell-side rate of 0.025% intraday, 0.02% futures or 0.125% options. Stamp duty on the purchase is 0.015% delivery or 0.003% otherwise. Regulatory fee is 0.0001% of turnover. GST is 18% of brokerage, exchange and regulatory fees.</p>
+<p>These are illustrative schedules. Income tax applies only to positive net gains per trade. Actual contract sizes, eligibility, expiry, margin, exemptions and tax treatment vary. Do not use these estimates for filing.</p></details>
+</section>
+{% if state.trades %}{% set trade=state.trades[0] %}
+<section class="panel" id="deal-result"><small>{{ trade.venue }} · {{ trade.symbol }} · {{ trade.kind }} · {{ trade.units }} UNITS</small>
+<h2>Net ₹{{ trade.net }}</h2>
+<p>Exposure ₹{{ trade.notional }} · {{ 'margin' if trade.kind=='Future' else 'capital paid' }} ₹{{ trade.capital }} · return on capital {{ trade.return_pct }}%</p>
+{% if trade.kind in ('Put','Call') %}<p>Strike ₹{{ trade.entry }} · premium per unit ₹{{ trade.premium }} · expiry payoff ₹{{ trade.sell }}</p>{% endif %}
+<p>Underlying ₹{{ trade.entry }} → ₹{{ trade.exit }} · entry value ₹{{ trade.buy }} · exit value ₹{{ trade.sell }} · gross ₹{{ trade.gross }}</p>
+{% for name,fee in trade.charges.items() %}<p>{{ name }} · ₹{{ fee }}</p>{% endfor %}
+<button class="secondary" data-teach="page">Explain my receipt</button>
+<h3>Last ten simulations</h3>{% for t in state.trades %}<p>{{ t.venue }} · {{ t.symbol }} · {{ t.kind }} · {{ t.units }} units · net ₹{{ t.net }}</p>{% endfor %}
+</section>{% endif %}
+<a href="/learn/workshop/india">Explore the Nifty option chain and exchange calendar</a> · <a href="/learn/academy/india">Trade the INR practice portfolio</a>

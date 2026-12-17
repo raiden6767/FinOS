@@ -1,0 +1,32 @@
+html[data-size="115"] {font-size:115%}
+html[data-size="130"] {font-size:130%}
+html[data-size="150"] {font-size:150%}
+.school-nav {display:flex;gap:.45rem;flex-wrap:wrap;margin:1.15rem 0 1.5rem}
+.school-nav a {padding:.55rem .86rem;background:var(--surface);border:1px solid var(--line-strong);color:var(--ink);border-radius:.65rem;font-size:.88rem;text-decoration:none;}
+.school-nav a:hover,.school-nav a[aria-current] {color:var(--accent);background:var(--accent-soft);border-color:var(--accent)}
+.school-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(22rem,100%),1fr));gap:1rem;margin-block:1rem;align-items:start}
+.workspace .school .panel {margin:0;padding:clamp(1rem,2.2vw,2rem);min-width:0;overflow-wrap:anywhere}
+.workspace .school > section.panel {margin-block:1.25rem}
+.workspace .school .panel > :is(form,p,small,h2,h3) {margin-inline:0;padding-inline:0;}
+.school small,.school output {color:var(--accent);font-weight:600;letter-spacing:.04em;}
+.school h2 {font:500 clamp(1.6rem,2.4vw,2.45rem)/1.12 var(--editorial);letter-spacing:-.03em;margin-block:.75rem;}
+.school p {max-width:74ch;line-height:1.6;color:var(--muted);}
+.school h3 {font-size:1.08rem;margin:1rem 0 .5rem}
+.school :is(h3 a,strong,legend) {color:var(--ink)}
+.school fieldset {border:1px solid var(--line-strong);border-radius:.85rem;padding:1rem;min-width:0}
+.school fieldset label {margin:.45rem 0;}
+.school progress {width:100%;accent-color:var(--accent);}
+.school input[type=range] {width:100%;accent-color:var(--accent)}
+.school details {margin-block:1rem}
+.school summary {cursor:pointer;color:var(--accent)}
+.school .action-row {display:flex;align-items:end;flex-wrap:wrap;gap:.65rem;margin-block:1rem;}
+.school .action-row > label,.school .school-grid > label {min-width:0;max-width:100%}
+.school .panel :is(select,textarea,input:not([type=radio])) {min-width:0;width:100%;max-width:100%}
+.school textarea {resize:vertical;padding:1rem;}
+.school article {padding-top:1rem;}
+.school [hidden] {display:none!important}
+.school svg {display:block;width:100%;margin-top:1rem;}
+.school polyline {fill:none;stroke-width:3;stroke-linejoin:round}
+.school .exam-reply {white-space:pre-line;color:var(--ink)}
+#coach .teaching-bar .voice-link {font-size:.8rem;}
+@media(max-width:1150px){.school .section-heading {flex-wrap:wrap}}

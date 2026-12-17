@@ -417,6 +417,11 @@ def explain(
             "or invented quotes, controls, actions or results. Say when facts are missing. Use plain words "
             "and label hypothetical numbers. Use the learner’s language."
         )
+    if probe is None and has_request_context() and g.get("user"):
+        from .school import LANGUAGES, settings
+        lang=settings()["lang"]
+        if lang in LANGUAGES and lang!="auto":
+            system_text += f" Explain in {LANGUAGES[lang]}. Preserve JSON keys, ticker symbols and tool arguments."
     if as_json:
         system_text += JSON_RULE
     headers = {

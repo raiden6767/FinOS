@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-size="{{ reading.size }}" data-pace="{{ reading.pace }}" data-speech="{{ reading.lang }}" data-depth-default="{{ reading.depth }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -19,6 +19,7 @@
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='icon-192.png') }}">
 {% if g.user %}<link rel="stylesheet" href="/static/workshop.css"><link rel="stylesheet" href="/static/tutor.css"><script defer src="/static/workshop.js"></script>{% endif %}
   <link rel="stylesheet" href="/static/dusk.css">
+  <link rel="stylesheet" href="/static/school.css">
 </head>
 <body class="{% if g.user %}workspace{% endif %}{% if request.blueprint and request.blueprint.startswith('learn') %} learning{% endif %} {% block page_class %}{% endblock %}"{% if g.user %} data-auth="1"{% endif %}>
 {% if g.user %}<script defer src="/static/notifications.js" data-notice="{{ session.pop('price_notice', '') }}"></script>{% endif %}
@@ -104,7 +105,7 @@
     </header>
     <div class="teaching-bar">
       <button type="button" class="secondary" data-teach="page">Teach this page</button>
-      <label>Depth <select data-depth aria-label="Explanation depth">
+      <a class="voice-link" href="/learn/lab/access">Reading &amp; voice</a><label>Depth <select data-depth aria-label="Explanation depth">
         <option value="auto">Adaptive</option><option value="simple">First steps</option>
         <option value="guided">Step by step</option><option value="analyst">Analyst</option>
       </select></label>

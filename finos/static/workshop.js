@@ -100,7 +100,7 @@
     if(Speech){
       bar.append(audioButton("Dictate","M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 10a7 7 0 0 0 14 0M12 17v5M9 22h6",()=>{
         if(!confirm("Your browser may send audio to its speech service. Start dictation?"))return;
-        const rec=new Speech();rec.onresult=e=>{coach.querySelector("[name=message]").value=e.results[0][0].transcript.slice(0,600);};
+        const rec=new Speech();if(document.documentElement.dataset.speech!=="auto")rec.lang=document.documentElement.dataset.speech;rec.onresult=e=>{coach.querySelector("[name=message]").value=e.results[0][0].transcript.slice(0,600);};
         rec.onerror=()=>alert("Dictation unavailable. Type your question instead.");rec.start();
       }));
     }
@@ -111,6 +111,8 @@
         const spoken=answer.cloneNode(true);
         spoken.querySelectorAll("details,small").forEach(node=>node.remove());
         const speech=new SpeechSynthesisUtterance(spoken.textContent);
+        speech.rate=Number(document.documentElement.dataset.pace)||1;
+        if(document.documentElement.dataset.speech!=="auto") speech.lang=document.documentElement.dataset.speech;
         speech.onend=speech.onerror=()=>{read.hidden=false;stop.hidden=true;};
         read.hidden=true;
         stop.hidden=false;

@@ -1,0 +1,32 @@
+{% if not state or state.done %}
+<section class="panel"><small>CHOOSE A CHALLENGE</small><h2>Time machine or breaking news?</h2>
+<p>Begin with 1,000 virtual currency units. Choose how much to invest before each reveal. Uninvested cash earns zero. Each round rebalances at the displayed close without costs or dividends.</p>
+<form method="post" class="action-row">{{ token() }}<input type="hidden" name="op" value="start">
+{% for key,name in [('2008','2008 · Credit crisis'),('2020','2020 · Pandemic'),('2022','2022 · Rate hikes'),('news','Breaking news')] %}<button name="scenario" value="{{ key }}">{{ name }}</button>{% endfor %}</form></section>
+{% endif %}
+{% if state %}
+<div class="school-grid">
+<section class="panel"><small>{{ state.date }} · {{ 'FICTIONAL STOCK' if state.key=='news' else 'S&P 500' }}</small>
+<h2>{{ '₹' if state.key=='news' else '' }}{{ '%.2f'|format(state.price) }} {{ 'points' if state.key!='news' else '' }}</h2>
+<p>{{ state.event }}</p>
+{% if state.records %}<p><strong>{{ '%+.2f'|format(state.records[-1].move) }}% move</strong> · Your change {{ '%+.2f'|format(state.records[-1].pnl/100) }}</p><p>{{ state.why }}</p>{% endif %}
+{% if not state.done %}
+<form method="post" class="stack">{{ token() }}
+<label>Exposure for the next interval<select name="weight" required><option value="">Choose a weight</option>{% for w in [0,25,50,75,100] %}<option value="{{ w }}">{{ w }}% invested · {{ 100-w }}% cash</option>{% endfor %}</select></label>
+<label>How do you feel?<select name="mood">{% for m in moods %}<option>{{ m }}</option>{% endfor %}</select></label>
+<button>Commit and reveal</button></form>
+{% else %}<h3>Round complete</h3><p>Which decision would you repeat using only what you knew then?</p>{% endif %}
+</section>
+<section class="panel"><small>STRATEGY STANDINGS</small>
+{% for name,value in state.balances|dictsort(by='value',reverse=true) %}<h3>{{ name }} · {{ '%.2f'|format(value/100) }}</h3>
+<progress value="{{ value }}" max="{{ state.balances.values()|max }}" aria-label="{{ name }} relative value"></progress>{% endfor %}
+<p>Steady invests 50%. Momentum invests fully after a rise and holds cash otherwise. Contrarian does the reverse. Both start at 50% and see only prior moves.</p>
+<p>Adaptive learns from the rounds so far. After a rise or fall, it counts how often the next move went up in similar situations. It starts with one imagined rise and one fall to avoid betting everything on one observation.</p>
+{% if state.records %}<p>Last adaptive exposure · {{ state.records[-1].weights[-1] }}%</p>{% endif %}<p>All strategies choose before the next price is revealed.</p>
+{% for note in notes %}<p>{{ note }}</p>{% endfor %}
+<button class="secondary" data-teach="page">Coach this decision</button>
+</section></div>
+{% if state.records %}<section class="panel"><h2>Decision log</h2>
+{% for row in state.records|reverse %}<p>{{ row.date }} · {{ row.mood }} · {{ row.weight }}% invested · {{ '%+.2f'|format(row.pnl/100) }} change</p>{% endfor %}</section>{% endif %}
+{% endif %}
+<p class="muted">Historical rounds use selected S&amp;P 500 closing levels at unequal intervals and summarized headlines. Breaking news uses invented events and randomized shocks. Future prices stay hidden until the next decision.</p>

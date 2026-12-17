@@ -21,11 +21,13 @@ from .portfolio_challenge import (
     ASSETS, BENCHMARK, CHALLENGES, STARTING_CENTS, allocation_result, parse_weights, recovery_result,
 )
 from .practice import SCENARIOS
+from .school import school
 
 learn = Blueprint("learn", __name__, url_prefix="/learn")
 learn.register_blueprint(classroom)
 learn.register_blueprint(academy)
 learn.register_blueprint(workshop)
+learn.register_blueprint(school)
 
 
 @learn.before_request

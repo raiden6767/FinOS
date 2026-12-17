@@ -1,0 +1,7 @@
+CREATE TABLE learning_lab (
+ user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ page TEXT NOT NULL,
+ version INTEGER NOT NULL DEFAULT 0,
+ payload TEXT NOT NULL DEFAULT '{}',
+ PRIMARY KEY(user_id,page)
+);

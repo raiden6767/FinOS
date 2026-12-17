@@ -114,6 +114,11 @@ def page_info(endpoint):
     """Keep the model tool registry separate from the universal reading guide."""
     from .capabilities import GUIDES
 
+    if endpoint == "learn.school.lab":
+        from flask import request
+        from .school import PAGES
+        title, purpose = PAGES.get((request.view_args or {}).get("page"),("Learning labs", "Practice a skill."))
+        return title,purpose,["Make a prediction before you act.", "Review the result. Ask Teach this page for an explanation."],[]
     if endpoint == "learn.lesson":
         from flask import request
         from .lessons import BY_SLUG

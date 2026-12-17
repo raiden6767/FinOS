@@ -1,0 +1,326 @@
+"""Personal learning path, independent trials and practice analytics."""
+
+import itertools
+import json
+from secrets import token_hex
+
+from flask import (
+    Blueprint,
+    abort,
+    flash,
+    g,
+    redirect,
+    render_template,
+    request,
+    url_for,
+)
+
+from . import sim_school as sim
+from .content import ASSETS, REGIONS
+from .db import get_db
+from .lessons import BY_SLUG, COURSE_ORDER
+from .orchestrator import preferences
+from .practice_hub import ranks, record
+from .spaced_review import remember_miss
+
+school = Blueprint("school", __name__, url_prefix="/lab")
+PAGES = {
+    "roadmap": (
+        "My roadmap",
+        "Find your starting point. Missed skills come first and recent results change your route.",
+    ),
+    "review": (
+        "Mistake detective",
+        "Look for repeated errors and test what you remember after a break.",
+    ),
+    "exam": (
+        "Oral exam",
+        "Explain your thinking, defend it under a changed assumption and get feedback.",
+    ),
+    "visual": ("Visual lab", "Move one number at a time and see what changes."),
+    "story": (
+        "From stand to IPO",
+        "Run a lemonade business through six decisions. Watch cash and ownership change separately.",
+    ),
+    "arena": (
+        "Market arena",
+        "Choose your exposure before each reveal. Compete against three rule-based investors.",
+    ),
+    "india": (
+        "India dealing desk",
+        "Test a round trip in rupees, including delivery, intraday, futures and options.",
+    ),
+    "access": (
+        "Reading & voice",
+        "Choose how the tutor explains things and how the workspace reads.",
+    ),
+}
+PLACING = (
+    "investment-basics",
+    "compounding",
+    "orders",
+    "risk",
+    "company-analysis",
+    "options",
+)
+INDIAN = {s: ASSETS[s].name for s, v in REGIONS.items() if v == "India"}
+LANGUAGES = {
+    "auto": "Match my question",
+    "en": "English",
+    "hi": "Hindi",
+    "ml": "Malayalam",
+    "ta": "Tamil",
+    "es": "Spanish",
+    "fr": "French",
+    "de": "German",
+    "ar": "Arabic",
+    "bn": "Bengali",
+    "te": "Telugu",
+    "ja": "Japanese",
+    "zh": "Chinese",
+}
+DEFAULTS = {"lang": "auto", "size": "100", "pace": "1", "depth": "auto"}
+
+
+def read(page):
+    row = (
+        get_db()
+        .execute(
+            "SELECT version,payload FROM learning_lab WHERE user_id=? AND page=?",
+            (g.user["id"], page),
+        )
+        .fetchone()
+    )
+    return (json.loads(row["payload"]), row["version"]) if row else ({}, 0)
+
+
+def settings():
+    if not g.get("user"):
+        return DEFAULTS
+    if "reading" not in g:
+        g.reading = {**DEFAULTS, **read("access")[0]}
+    return g.reading
+
+
+def save(db, page, state, version):
+    uid = g.user["id"]
+    db.execute(
+        "INSERT OR IGNORE INTO learning_lab(user_id,page) VALUES(?,?)", (uid, page)
+    )
+    if not db.execute(
+        "UPDATE learning_lab SET payload=?,version=version+1 WHERE user_id=? AND page=? AND version=?",
+        (json.dumps(state), uid, page, version),
+    ).rowcount:
+        abort(409, "A newer decision is saved. Reload this page.")
+
+
+def placement(db, form):
+    answers = []
+    attempt = token_hex(16)
+    for slug in PLACING:
+        quiz = BY_SLUG[slug][8][0]
+        choice = int(form.get(slug, "-1"))
+        if choice not in range(len(quiz[1])):
+            raise ValueError
+        correct = choice == quiz[2]
+        answers.append(correct)
+        record(db, "coach", slug, int(correct), 1, attempt)
+        if not correct:
+            remember_miss(db, g.user["id"], f"lesson/{slug}/0")
+    return {"answers": answers}
+
+
+def roadmap():
+    stats = {t["slug"]: t for t in ranks()}
+    priority = {"Review": 0, "New": 1, "Practice": 2, "Secure": 3}
+    return sorted(
+        (stats[s] for s in COURSE_ORDER),
+        key=lambda t: (priority[t["status"]], t["avg"] or 0),
+    )
+
+
+def trade_signals():
+    """Observable patterns in recent spot trades. No inferred diagnosis."""
+    rows = (
+        get_db()
+        .execute(
+            """SELECT t.id,t.symbol,t.side,t.total,t.price,t.units,t.fee,
+        (SELECT SUM(proceeds-cost) FROM spot_lot_matches WHERE sell_id=t.id) AS gain
+        FROM trades t WHERE t.user_id=? ORDER BY t.id DESC LIMIT 40""",
+            (g.user["id"],),
+        )
+        .fetchall()
+    )
+    signals = []
+    for b, a in itertools.pairwise(rows):
+        if b["side"] == "buy" and a["side"] == "sell" and a["gain"] is not None:
+            if a["gain"] < 0 and b["total"] > a["total"]:
+                signals.append(
+                    (
+                        b["id"],
+                        "Possible revenge trading",
+                        "A larger purchase followed a losing exit. Check whether the size was planned before the loss.",
+                    )
+                )
+            elif a["gain"] > 0 and b["total"] >= 2 * a["total"]:
+                signals.append(
+                    (
+                        b["id"],
+                        "Confidence check",
+                        "Your next purchase was at least twice the value of a winning exit. Recalculate risk independently.",
+                    )
+                )
+        if (
+            a["symbol"] == b["symbol"]
+            and a["side"] == "buy"
+            and b["side"] == "sell"
+            and b["price"] * 100 <= a["price"] * 95
+        ):
+            signals.append(
+                (
+                    b["id"],
+                    "Exit discipline",
+                    "You sold after a price drop of at least 5% from your preceding buy. Was it a planned stop or a reaction to fear?",
+                )
+            )
+    return signals[:5]
+
+
+def analytics():
+    db, uid = get_db(), g.user["id"]
+    misses = db.execute(
+        """SELECT topic,COUNT(*) AS n FROM proficiency
+        WHERE user_id=? AND kind IN ('lesson','daily','exam','coach') AND score*10<total*7
+        GROUP BY topic ORDER BY n DESC, MAX(id) DESC LIMIT 8""",
+        (uid,),
+    ).fetchall()
+    cards = db.execute(
+        """SELECT question,streak,attempts,due_on,due_on<=date('now') AS due
+        FROM review_cards WHERE user_id=? ORDER BY due_on,question""",
+        (uid,),
+    ).fetchall()
+    return {
+        "misses": [(BY_SLUG[r[0]], r[1]) for r in misses if r[0] in BY_SLUG],
+        "cards": cards,
+        "retained": sum(c["streak"] >= 2 for c in cards),
+        "due": sum(c["due"] for c in cards),
+        "signals": trade_signals(),
+    }
+
+
+def change(page, state, form, db):
+    action = form.get("op")
+    if page == "roadmap":
+        return placement(db, form)
+    if page == "access":
+        allowed = {
+            "lang": LANGUAGES,
+            "size": ("100", "115", "130", "150"),
+            "pace": ("0.65", "0.8", "1", "1.2", "1.5"),
+            "depth": ("auto", "simple", "guided", "analyst"),
+        }
+        if any(form.get(k) not in values for k, values in allowed.items()):
+            raise ValueError
+        return {k: form[k] for k in allowed}
+    if page == "story":
+        if action == "restart" and len(state.get("steps", [])) == len(sim.STORY):
+            return {}
+        sim.story_step(state, int(form.get("choice", "-1")))
+    elif page == "arena":
+        if action == "start":
+            return sim.start_arena(form.get("scenario"))
+        sim.advance(state, int(form.get("weight", "-1")), form.get("mood"))
+    elif page == "india":
+        symbol = form.get("symbol")
+        if symbol not in INDIAN:
+            raise ValueError
+        result = sim.india_trade(
+            form.get("venue"),
+            form.get("kind"),
+            *[int(form.get(k, "-1")) for k in ("entry", "qty", "exit", "tax")],
+        )
+        result["symbol"] = symbol
+        return {"trades": [result, *state.get("trades", [])][:10]}
+    else:
+        raise ValueError
+    return state
+
+
+@school.route("/<page>", methods=["GET", "POST"])
+def lab(page):
+    if page not in PAGES:
+        abort(404)
+    state, version = read(page)
+    if request.method == "POST":
+        if request.form.get("version", type=int) != version:
+            abort(409, "A newer decision is saved. Reload this page.")
+        try:
+            with get_db() as db:
+                save(db, page, change(page, state, request.form, db), version)
+        except ValueError:
+            flash("Check the choices and number ranges, then try again.", "error")
+        return redirect(url_for(".lab", page=page), 303)
+    data = {}
+    if page == "roadmap":
+        data.update(
+            route=roadmap(),
+            placement=[BY_SLUG[k] for k in PLACING],
+            repeat=request.args.get("retake") == "1",
+        )
+    if page == "review":
+        data.update(analytics())
+    if page == "story":
+        count = len(state.get("steps", []))
+        data.update(chapter=sim.STORY[count] if count < len(sim.STORY) else None)
+    if page == "arena":
+        data.update(moods=sim.MOODS, notes=sim.behavior(state.get("records", [])))
+    if page == "exam":
+        topic = request.args.get("topic", roadmap()[0]["slug"])
+        if topic not in BY_SLUG:
+            abort(404)
+        data.update(item=BY_SLUG[topic], topics=BY_SLUG.values())
+    return render_template(
+        "school.html",
+        page=page,
+        pages=PAGES,
+        state=state,
+        version=version,
+        companies=INDIAN,
+        languages=LANGUAGES,
+        **data,
+    )
+
+
+def brief(page):
+    title, description = PAGES[page]
+    parts = [description]
+    prefs = preferences()
+    if not prefs["sharing"] or not prefs["personalize"]:
+        return title, parts
+    state, _ = read(page)
+    if page == "arena" and state:
+        parts.append(
+            f"Observed point: {state['date']} at {state['price']}. {state['event']}. No later data or hints."
+        )
+        if state["records"]:
+            r = state["records"][-1]
+            parts.append(f"Last exposure {r['weight']}%, return of asset {r['move']}%.")
+    if page == "india" and state:
+        parts.append(
+            "Fictional INR classroom rates. Latest round trip only: "
+            + json.dumps(state["trades"][0])
+        )
+    if page == "story" and state:
+        parts.append(
+            f"Cash INR {state['cash']}, founder holds 100 of {state['shares']} shares. Last decision: {state['steps'][-1]}"
+        )
+    if page == "roadmap":
+        parts.extend(t["name"] + " · " + t["status"] for t in roadmap()[:3])
+    if page == "review":
+        observations = analytics()
+        parts.extend(note for _, _, note in observations["signals"][:2])
+        parts.extend(
+            t["name"] + " · " + str(n) + " misses"
+            for t, n in observations["misses"][:3]
+        )
+    return title, parts

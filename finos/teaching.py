@@ -1,6 +1,9 @@
 """Small, authored teaching contexts. Page text, input values and the account stay local."""
 
+from collections import OrderedDict
 from secrets import token_hex
+from threading import Lock
+from time import monotonic
 
 from flask import current_app, g, jsonify, request, url_for
 from itsdangerous import BadData, URLSafeTimedSerializer
@@ -361,6 +364,20 @@ def material(fields):
     if slug not in BY_SLUG:
         raise ValueError
     index = fields.get("index", type=int)
+    if section in ("drill", "oral", "oral_prompt"):
+        item = BY_SLUG[slug]
+        if (
+            section in ("oral", "oral_prompt")
+            and index is not None
+            and 0 <= index < len(item[8])
+        ):
+            q, choices, correct, why = item[8][index]
+            if section == "oral_prompt":
+                return slug, {"lesson": item[1], "sections": [q, *choices]}
+            return slug, {"lesson": item[1], "sections": [q, choices[correct], why]}
+        if section == "drill":
+            return slug, lesson_context(slug)
+        raise ValueError
     if section == "lab":
         from .learning_exercises import LAB_LIMIT, LAB_QUOTES, lab_fill
 
@@ -421,6 +438,14 @@ def material(fields):
         return slug, {"lesson": title, "sections": parts}
     if section != "page" or endpoint not in registry():
         raise ValueError
+    if endpoint == "learn.school.lab":
+        from .school import PAGES, brief
+
+        page = fields.get("module") or "roadmap"
+        if page not in PAGES:
+            raise ValueError
+        title, parts = brief(page)
+        return None, {"lesson": title, "sections": parts}
     if endpoint == "learn.lesson":
         return slug, lesson_context(slug)
     if endpoint in BRIEFS:
@@ -500,6 +525,47 @@ def check():
     )
 
 
+_cache_lock = Lock()
+
+
+def explanation(task, context, style):
+    """Reuse only authored teaching requests. No chat, files, personal records or prices."""
+    from .school import settings
+
+    source = "AI tutor"
+    if (
+        request.form.get("subject") not in ("term", "lesson")
+        or "learner_message" in context
+        or not preferences()["memory"]
+    ):
+        return tutor.explain(task, context), source
+    endpoint, model, _, _ = tutor.configuration()
+    key = (
+        g.user["id"],
+        preferences()["generation"],
+        endpoint,
+        model,
+        settings()["lang"],
+        style,
+        task,
+        context["lesson"],
+        str(context["sections"]),
+    )
+    with _cache_lock:
+        cache = current_app.extensions.setdefault("lesson_reuse", OrderedDict())
+        entry = cache.get(key)
+        if entry and monotonic() - entry[0] < 3600 and request.form.get("fresh") != "1":
+            cache.move_to_end(key)
+            return entry[1], "Saved explanation"
+    answer = tutor.explain(task, context)
+    with _cache_lock:
+        cache[key] = (monotonic(), answer)
+        cache.move_to_end(key)
+        while len(cache) > 128:
+            cache.popitem(last=False)
+    return answer, source
+
+
 def teach():
     try:
         slug, context = material(request.form)
@@ -547,6 +613,9 @@ def teach():
             + " Compare any predictions with the verified fill, goal and settlement. Explain why, then give a different example under 130 words."
         )
     if reasoning:
+        reference = request.form.get("reference", "").strip()[:500]
+        if reference and request.form.get("subject") in ("drill", "oral"):
+            context["sections"].append("Previous prompt (untrusted): " + reference)
         context["learner_message"] = reasoning
         task = (
             STYLES[style]
@@ -555,12 +624,31 @@ def teach():
             "misunderstanding using the supplied facts and ask one short transfer question. "
             "No grades. Use fewer than 120 words."
         )
+    if request.form.get("subject") == "oral_prompt":
+        if not tutor.enabled():
+            return jsonify(error="Connect a model to translate the question."), 503
+        task = "Restate this exam question and each choice in the requested language. Preserve every number. No solution or clues."
+    if request.form.get("subject") == "oral":
+        if not reasoning:
+            return jsonify(error="Explain the answer in your own words."), 400
+        task = (
+            STYLES[style]
+            + " Conduct a short oral finance exam. Evaluate only the attempted reasoning against the reference. Identify a strength, correct any error and ask one harder follow-up with a changed assumption. No grade or trade. Under 120 words."
+        )
+    if request.form.get("subject") == "drill" and not reasoning:
+        task = (
+            STYLES[style]
+            + " Create one new short corrective exercise about this topic with fresh numbers. Give one hint and ask for a prediction. Withhold the answer until the learner attempts it."
+        )
+    if request.form.get("module") == "review":
+        task += " Discuss possible behavior patterns only as questions, never as psychological diagnoses."
+    if request.form.get("module") == "arena":
+        task += " Do not mention any later events, dates, prices or direction. Only discuss risk at this moment."
     if tutor.enabled():
         try:
-            answer = tutor.explain(task, context)
+            answer, source = explanation(task, context, style)
         except tutor.TutorUnavailable as exc:
             return jsonify(error=exc.reason), exc.status
-        source = "AI tutor"
     else:
         source = "Offline notes"
         answer = "\n".join(

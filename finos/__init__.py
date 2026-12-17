@@ -214,11 +214,12 @@ def create_app(config=None):
 
     @app.context_processor
     def page_help():
+        from .school import settings
         info = page_info(request.endpoint)
         fallback = ("Page guide", "Use this screen to work through the task below.",
                     ["Read the instructions and check the units or dates shown.",
                      "Review your inputs before submitting. Use the handbook for unfamiliar words."], [])
-        return {"help_page": info or fallback, "infer_help": not info, "help_basics": BASICS}
+        return {"reading": settings(), "help_page": info or fallback, "infer_help": not info, "help_basics": BASICS}
 
     @app.context_processor
     def market_chrome():
@@ -984,6 +985,7 @@ def create_app(config=None):
                 connection.execute("UPDATE lesson_progress SET user_id = ? WHERE user_id = ?", (new_id, old["id"]))
                 connection.execute("UPDATE skill_progress SET user_id = ? WHERE user_id = ?", (new_id, old["id"]))
                 connection.execute("UPDATE academy_state SET user_id = ? WHERE user_id = ?", (new_id, old["id"]))
+                connection.execute("UPDATE learning_lab SET user_id = ? WHERE user_id = ?", (new_id, old["id"]))
                 connection.execute("UPDATE review_cards SET user_id = ? WHERE user_id = ?", (new_id, old["id"]))
                 connection.execute("UPDATE classroom_submissions SET user_id = ? WHERE user_id = ?", (new_id, old["id"]))
         session.clear()

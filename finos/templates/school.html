@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}{{ pages[page][0] }} · Learn · FinOS{% endblock %}
+{% block content %}
+{% macro token() %}{{ csrf() }}<input type="hidden" name="version" value="{{ version }}">{% endmacro %}
+<script defer src="/static/school.js"></script>
+<div class="school">
+<a href="/learn/">← Learn</a>
+<div class="section-heading"><div><h1>{{ pages[page][0] }}</h1><p>{{ pages[page][1] }}</p></div></div>
+<nav class="school-nav" aria-label="Learning labs">{% for key,info in pages.items() %}<a href="{{ url_for('.lab',page=key) }}" {% if page==key %}aria-current="page"{% endif %}>{{ info[0] }}</a>{% endfor %}</nav>
+{% if page=="roadmap" %}
+{% if not state or repeat %}
+<section class="panel">
+<small>PLACEMENT · SIX QUESTIONS</small>
+<h2>What do you already know?</h2>
+<p>Guess if you are unsure. Your answers shape practice and leave your course grades unchanged.</p>
+<form method="post" class="stack">{{ token() }}
+{% for item in placement %}{% set q=item[8][0] %}
+<fieldset><legend>{{ loop.index }}. {{ q[0] }}</legend>
+{% for option in q[1] %}<label class="check"><input type="radio" name="{{ item[0] }}" value="{{ loop.index0 }}" required> {{ option }}</label>{% endfor %}
+</fieldset>{% endfor %}
+<button>Build my roadmap</button></form></section>
+{% else %}
+<section class="panel"><small>PLACEMENT · {{ state.answers|sum }} / 6</small>
+<h2>Start with {{ route[0].name }}</h2>
+<p>Review missed topics first, then try new ones and return to earlier skills. The order updates with your last three checks per topic.</p>
+<div class="action-row"><a class="button" href="/learn/{{ route[0].slug }}">Start next lesson</a><button class="secondary" data-teach="page">Explain my plan</button><a href="?retake=1">Retake placement</a></div>
+<details><summary>Review placement answers</summary>{% for item in placement %}<p><strong>{{ item[1] }} · {{ 'Correct' if state.answers[loop.index0] else 'Review' }}</strong> {{ item[8][0][3] }}</p>{% endfor %}</details></section>
+{% endif %}
+<h2>Course sequence</h2>
+<div class="school-grid">{% for skill in route %}<section class="panel">
+<small>{{ '%02d'|format(loop.index) }} · {{ skill.status|upper }}</small>
+<h3><a href="/learn/{{ skill.slug }}">{{ skill.name }}</a></h3>
+{% if skill.count %}<progress value="{{ skill.avg }}" max="100" aria-label="{{ skill.name }}"></progress>
+<p>{{ skill.avg }}% recent average · {{ skill.count }} attempts{% if skill.change!=none %} · latest change {{ '%+d'|format(skill.change) }} points{% endif %}</p>{% else %}<p>Ready for your first check.</p>{% endif %}
+<div class="action-row"><button class="secondary" data-teach="lesson" data-topic="{{ skill.slug }}">Teach me</button><a href="exam?topic={{ skill.slug }}">Oral check</a></div>
+</section>{% endfor %}</div>
+{% elif page=="review" %}
+<div class="school-grid">
+<section class="panel"><small>RECALL OVER TIME</small><h2>{{ retained }} of {{ cards|length }} cards</h2>
+<p>Answered correctly at least twice in a row during spaced review. {{ due }} due now.</p>
+<a class="button" href="{{ url_for('learn.classroom.review') }}">Review due cards</a>
+{% if cards %}<details><summary>Next reviews</summary>{% for c in cards[:10] %}<p>{{ c.question|replace('/',' · ') }} · {{ c.streak }} in a row · {{ c.due_on }}</p>{% endfor %}</details>{% endif %}
+</section>
+<section class="panel"><small>BEHAVIOR CHECK · LAST 40 SPOT TRADES</small>
+<h2>What changed your mind?</h2>
+<p>These patterns are prompts for reflection. A trade alone cannot reveal how you felt.</p>
+{% for num,label,note in signals %}<p><strong>#{{ num }} · {{ label }}</strong> {{ note }}</p>{% else %}<p>No matching patterns yet.</p>{% endfor %}
+<a href="{{ url_for('journal.index') }}">Write a reflection</a> · <a href="arena">Practice under pressure</a></section></div>
+<h2>Topics below 70%</h2>
+<div class="school-grid">{% for item,n in misses %}<section class="panel">
+<small>{{ n }} {{ 'MISSES' if n>1 else 'MISS' }}</small><h3>{{ item[1] }}</h3><p>{{ item[6] }}</p>
+<div class="action-row"><button type="button" data-teach="drill" data-topic="{{ item[0] }}">Practice a new example</button>
+<a href="{{ url_for('learn.study',topic=item[0]) }}">Offline practice</a></div></section>
+{% else %}<p>Take the <a href="roadmap">placement check</a> to identify topics to revisit.</p>{% endfor %}</div>
+{% elif page=="exam" %}
+<section class="panel">
+<form class="action-row" method="get"><label>Exam topic<select name="topic">{% for t in topics %}<option value="{{ t[0] }}" {% if t[0]==item[0] %}selected{% endif %}>{{ t[1] }}</option>{% endfor %}</select></label><button class="secondary">Change topic</button></form>
+<p>Speak or type. Give a reason and a number where possible. AI feedback is ungraded. Only your submitted text and the current question with its reference answer go to your tutor.</p>
+<div id="oral" data-slug="{{ item[0] }}" data-csrf="{{ session.csrf }}">
+{% for q in item[8] %}<article data-item="{{ loop.index0 }}" {% if not loop.first %}hidden{% endif %}>
+<small>QUESTION {{ loop.index }} OF {{ item[8]|length }}</small><h2>{{ q[0] }}</h2>
+<p>{{ q[1]|join(' · ') }}</p>
+<div class="action-row"><button class="secondary" data-speak>Read question</button>
+{% if reading.lang not in ['auto','en'] %}<button class="secondary" data-translate>Ask in {{ languages[reading.lang] }}</button>{% endif %}</div><p data-localized aria-live="polite"></p>
+<label>Your explanation<textarea rows="4" maxlength="800" placeholder="I think… because…"></textarea></label>
+<div class="action-row"><button data-mic hidden>Speak answer</button><button data-assess>Ask examiner</button>
+<button class="secondary" data-hear hidden>Read feedback</button>
+{% if not loop.last %}<button class="secondary" data-next>Next question</button>{% else %}<a href="/learn/{{ item[0] }}">Take the graded quiz</a>{% endif %}</div>
+<p role="status" class="exam-reply"></p>
+<details><summary>Check against the reference answer</summary><p>{{ q[1][q[2]] }}. {{ q[3] }}</p></details>
+</article>{% endfor %}</div>
+</section>
+{% elif page=="visual" %}
+<div class="school-grid">
+<section class="panel" id="compound-demo"><small>01 · COMPOUNDING</small><h2>Interest earns interest</h2>
+<p>Start with ₹100 and leave the gains invested. Assume a constant rate and no fees.</p>
+<label>Annual rate <output></output><input type="range" min="0" max="20" value="8"></label>
+<label>Years <output></output><input type="range" min="1" max="30" value="10"></label>
+<svg viewBox="0 0 360 158" role="img" aria-label="Simple interest in white and compounded growth in yellow"><path d="M10 8V146H350" stroke="#888" fill="none"/><polyline stroke="#eee" stroke-dasharray="4 4"/><polyline stroke="#ffdf24"/></svg>
+<p aria-live="polite"></p><button class="secondary" data-teach="lesson" data-topic="compounding">Explain compounding</button></section>
+<section class="panel" id="risk-demo"><small>02 · CONCENTRATION</small><h2>How much could you lose?</h2>
+<p>You start with ₹1,000. One stock falls and everything else stays flat.</p>
+<label>Stock weight <output></output><input type="range" min="0" max="100" value="50"></label>
+<label>Price decline <output></output><input type="range" min="0" max="100" value="20"></label>
+<svg viewBox="0 0 360 158" role="img" aria-label="Original value above and surviving value below"><rect x="10" y="30" width="340" height="36" fill="#888"/><rect x="10" y="90" width="340" height="36" fill="#ec785c"/><rect x="10" y="90" height="36" fill="#ffdf24"/></svg>
+<p aria-live="polite"></p><button class="secondary" data-teach="lesson" data-topic="diversification">Explain diversification</button></section></div>
+{% elif page=="story" %}
+<section class="panel">
+<small>FOUNDER JOURNAL · {{ state.get('steps',[])|length }} / 6 DECISIONS</small>
+<h2>₹{{ state.get('cash',100) }} cash · {{ '%.1f'|format(10000/state.get('shares',100)) }}% yours</h2>
+<progress max="6" value="{{ state.get('steps',[])|length }}" aria-label="Chapters completed"></progress>
+{% if state %}<p><strong>{{ state.steps[-1][0] }}</strong> · {{ state.steps[-1][2] }}</p>{% endif %}
+<form method="post">{{ token() }}
+{% if chapter %}<h2>{{ chapter[0] }}</h2><p>{{ chapter[1] }}</p>
+<div class="action-row">{% for option in chapter[2] %}<button name="choice" value="{{ loop.index0 }}">{{ option[0] }}</button>{% endfor %}</div>
+{% else %}<h2>Opening bell</h2><p>The company has {{ state.shares }} shares. You own 100. At the offer price the business is valued at ₹{{ state.shares*4 }}. Your shares are worth ₹400 on paper. The market price can change.</p>
+<button class="secondary" name="op" value="restart">Run another business</button>
+{% endif %}</form>
+{% if state %}<h3>Cash ledger</h3>{% for entry in state.steps %}<p>{{ loop.index }} · {{ entry[0] }} · ₹{{ '%+d'|format(entry[1]) }}</p>{% endfor %}{% endif %}
+<button data-teach="page" class="secondary">Explain this chapter</button></section>
+{% elif page=="arena" %}
+{% include '_arena.html' %}
+{% elif page=="india" %}
+{% include '_dealing.html' %}
+{% elif page=="access" %}
+<section class="panel"><h2>Make the tutor easier to follow</h2>
+<p>Language controls model explanations and speech. The menus and offline materials remain in English. Voice availability depends on the browser and installed voices.</p>
+<form method="post" class="stack">{{ token() }}
+{% for key,label,values in [('lang','Tutor language',languages),('depth','Default teaching depth',{'auto':'Adaptive','simple':'First steps','guided':'Step by step','analyst':'Analyst'}),('size','Text size',{'100':'100%','115':'115%','130':'130%','150':'150%'}),('pace','Narration speed',{'0.65':'0.65×','0.8':'0.8×','1':'1×','1.2':'1.2×','1.5':'1.5×'})] %}
+<label>{{ label }}<select name="{{ key }}">{% for value,name in values.items() %}<option value="{{ value }}" {% if reading[key]==value %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+{% endfor %}<button>Save my preferences</button></form></section>
+{% endif %}
+</div>
+{% endblock %}

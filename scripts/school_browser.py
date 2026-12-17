@@ -1,0 +1,103 @@
+"""Exercise the school pages with a temporary account and a stub provider."""
+
+import logging
+import shutil
+from threading import Thread
+from unittest.mock import patch
+
+from playwright.sync_api import sync_playwright
+from werkzeug.serving import make_server
+
+from finos import tutor
+from tests.test_finos import FinOSTest
+
+if __name__ == "__main__":
+    logging.getLogger("werkzeug").setLevel(logging.ERROR)
+    case = FinOSTest()
+    case.setUp()
+    try:
+        with (
+            make_server("127.0.0.1", 0, case.app, threaded=True) as s,
+            sync_playwright() as pw,
+        ):
+            Thread(target=s.serve_forever, daemon=True).start()
+            host = f"http://127.0.0.1:{s.server_port}"
+            browser = pw.chromium.launch(executable_path=shutil.which("chromium"))
+            page = browser.new_page()
+            page.set_default_timeout(30000)
+            page.on("pageerror", lambda e: print(str(e)[:100]))
+            page.goto(host + "/register")
+            page.request.post(
+                host + "/demo",
+                form={"csrf": page.locator("[name=csrf]").first.input_value()},
+            )
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+
+            def visit(page_name):
+                page.goto(host + "/learn/lab/" + page_name)
+                page.locator(".school h1").wait_for()
+                assert page.evaluate(
+                    "document.documentElement.scrollWidth <= innerWidth+1"
+                ), page_name
+
+            visit("visual")
+            chart = page.locator("#compound-demo")
+            initial = chart.locator("[aria-live]").inner_text()
+            chart.locator("input").first.press("ArrowRight")
+            assert initial != chart.locator("[aria-live]").inner_text()
+            visit("roadmap")
+            for group in page.locator(".school fieldset").all():
+                group.locator("input").first.check()
+            page.get_by_text("Build my roadmap").click()
+            page.get_by_text("Review placement answers").wait_for()
+            visit("review")
+            visit("story")
+            for i in range(6):
+                page.locator(".school button[name=choice]").first.click()
+            page.get_by_text("Opening bell").wait_for()
+            visit("arena")
+            page.get_by_text("2008 · Credit crisis").click()
+            assert "2008-09-15" not in page.content()
+            page.select_option("[name=weight]", "50")
+            page.get_by_text("Commit and reveal").click()
+            page.get_by_text("2008-09-15", exact=False).first.wait_for()
+            visit("india")
+            page.select_option(".school [name=kind]", "Call")
+            page.get_by_text("Simulate round trip").click()
+            page.locator("#deal-result").wait_for()
+            visit("access")
+            page.select_option("[name=lang]", "hi")
+            page.select_option("[name=size]", "130")
+            page.get_by_text("Save my preferences").click()
+            page.locator('html[data-size="130"]').wait_for()
+            with (
+                patch.object(
+                    tutor,
+                    "configuration",
+                    return_value=(tutor.ENDPOINT, "test", "test", False),
+                ),
+                patch.object(
+                    tutor, "_post_model", return_value={"output_text": "Explain why."}
+                ) as send,
+            ):
+                visit("exam")
+                page.locator("[data-translate]").first.click()
+                page.locator("[data-localized]").first.get_by_text(
+                    "Explain why."
+                ).wait_for()
+                assert "No solution" in str(send.call_args.args[1])
+                page.locator("#oral textarea").first.fill(
+                    "I want to control the price."
+                )
+                page.get_by_text("Ask examiner", exact=True).first.click()
+                page.locator(".exam-reply").first.get_by_text("Explain why.").wait_for()
+                assert "Hindi" in str(send.call_args.args[1])
+                page.get_by_text("Next question", exact=True).first.click()
+                assert page.locator("#oral textarea").nth(1).is_visible()
+            print("Learning lab browser checks passed")
+            assert not errors, errors
+            browser.close()
+            s.shutdown()
+    finally:
+        case.doCleanups()
