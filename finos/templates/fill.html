@@ -25,7 +25,7 @@
   {% if ai_enabled %}
   <form method="post" class="stack">
     {{ csrf() }}
-    <p class="muted">This sends the simulated fill amounts and settlement status to the configured model server.</p>
+    <p class="muted">This sends the simulated fill, order, lot, journal and practice account data to the configured model server.</p>
     <div><button type="submit">Explain with AI</button></div>
   </form>
   {% endif %}

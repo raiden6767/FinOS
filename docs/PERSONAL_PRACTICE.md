@@ -54,7 +54,7 @@ sequenceDiagram
 
 **How is cost assigned on a partial sale?** The oldest available purchase units are matched first. The engine allocates their cost including fees. Open units retain the remaining cost.
 
-**What happens if the tutor fails?** The deterministic ledger, review, lesson recommendations and exam still work. Portfolio and strategy prompts include open spot holdings and up to ten recent fills. The quiz request uses the focus topic. The strategy review can identify patterns but cannot infer intent from fills alone.
+**What happens if the tutor fails?** The deterministic ledger, review, lesson recommendations and exam still work. AI requests include the learner's bounded practice account snapshot (portfolio, holdings, derivatives, orders, recent fills, journal and learning progress), plus the current page's visible text and relevant route facts for chat. Portfolio and strategy prompts also include warnings and the focus lesson; the quiz request uses only the focus topic. The strategy review can identify patterns but cannot infer intent from fills alone.
 
 **Why is the number needed for recovery larger than the decline?** The gain is measured from the smaller balance after the loss.
 

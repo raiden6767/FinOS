@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block title %}Market exercise {{ exercise.id }} · FinOS{% endblock %}
+{% block content %}
+<div class="section-heading"><div><h1>Market exercise #{{ exercise.id }} · {{ exercise.kind|replace('_', ' ') }}</h1><p>Created {{ exercise.created_at }} UTC · Source fingerprint <code>{{ exercise.source_fingerprint[:16] }}…</code></p></div>
+<a class="button secondary" href="{{ url_for('real_labs.exercises') }}">All exercises</a></div>
+<section class="panel"><h2>Question</h2>
+<p>{{ exercise.prompt }}</p>
+<details><summary>Frozen source observations used for this exercise</summary>
+<div class="table-wrap"><pre class="data-json">{{ payload.frozen | tojson(indent=2) }}</pre></div>
+</details>
+{% if feedback %}
+  <p class="notice {{ 'success' if feedback.correct else 'error' }}" role="status"><strong>{{ 'Correct' if feedback.correct else 'Not quite' }}</strong> · Your answer: {{ feedback.given or '(blank)' }} · Expected: {{ feedback.answer }}</p>
+  <p>{{ feedback.explanation }}</p>
+{% endif %}
+{% if payload.choices %}
+<form method="post" class="stack">{{ csrf() }}
+  <fieldset><legend>Choose one</legend>{% for choice in payload.choices %}<label class="check"><input type="radio" name="answer" value="{{ choice }}" required> {{ choice }}</label>{% endfor %}</fieldset>
+  <div><button type="submit">Submit answer</button></div>
+</form>
+{% else %}
+<form method="post" class="stack">{{ csrf() }}
+  <label>Your numeric answer <input name="answer" required maxlength="40" inputmode="decimal"></label>
+  <div><button type="submit">Submit answer</button></div>
+</form>
+{% endif %}
+</section>
+<section class="panel"><h2>Frozen source metadata</h2>
+<div class="table-wrap"><pre class="data-json">{{ source | tojson(indent=2) }}</pre></div>
+<p class="muted">The source values were saved when this exercise was created. Regenerating with changed market prices will not alter this exercise's stored answer.</p>
+</section>
+{% endblock %}

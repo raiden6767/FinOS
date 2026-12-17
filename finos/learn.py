@@ -3,6 +3,8 @@
 from flask import Blueprint, abort, g, redirect, render_template, request, url_for, session
 
 from . import tutor
+from .ai_context import learner_context, lesson_brief
+from .ai_market_tools import TOOL_SPECS, execute_tool
 from .studio import CARDS, review
 from .content import ASSETS as MARKET
 from .market_series import daily_bars
@@ -88,7 +90,13 @@ def lesson(slug):
         result = {"score": score, "total": len(quiz), "marks": marks, "picks": picks}
     index_of = COURSE_ORDER.index(slug)
     nxt = BY_SLUG[COURSE_ORDER[index_of + 1]] if index_of + 1 < len(COURSE_ORDER) else None
-    return render_template("lesson.html", item=item, result=result, nxt=nxt, best=progress(g.user["id"]).get(slug))
+    real_topics = {
+        "investment-basics": "inflation", "pnl": "compound-interest", "company-analysis": "valuation",
+        "risk": "corrections", "diversification": "diversification", "options": "volatility",
+        "shorts": "bonds", "orders": "volatility", "portfolio-review": "dividends", "alerts": "news-events",
+    }
+    return render_template("lesson.html", item=item, result=result, nxt=nxt,
+                           best=progress(g.user["id"]).get(slug), real_topic=real_topics.get(slug))
 
 
 @learn.get("/practice")
@@ -129,6 +137,26 @@ def skill_progress():
         *[(f"recovery/{goal}", item["title"] + " through a recovery",
            url_for("learn.portfolio_challenge", goal=goal)) for goal, item in CHALLENGES.items()],
     ]
+    try:
+        from .real_labs import TOPICS  # noqa: PLC0415
+        activities.extend(
+            (f"real-lesson:{slug}", f"Real-data lesson: {title}", url_for("real_labs.lesson_topic", slug=slug))
+            for slug, title, *_rest in TOPICS
+        )
+        activities.extend([
+            ("real-lab:strategies", "Real-data strategy laboratory", url_for("real_labs.strategies")),
+            ("real-lab:macro", "Macroeconomic laboratory", url_for("real_labs.macro_lab")),
+            ("real-lab:fundamentals", "Fundamental analysis laboratory", url_for("real_labs.fundamentals")),
+            ("real-lab:portfolio", "Portfolio laboratory", url_for("real_labs.portfolio_lab")),
+            ("real-lab:india", "Indian markets laboratory", url_for("real_labs.india")),
+            ("real-trading", "Real-market paper trading practice", url_for("real_trading.portfolio")),
+        ])
+        activities.extend(
+            (f"real-exercise:{kind}", f"Market exercise: {kind.replace('_', ' ')}", url_for("real_labs.exercises"))
+            for kind in ("percent_change", "volatility", "drawdown", "inflation", "valuation", "fx", "orderbook", "daily")
+        )
+    except Exception:  # noqa: BLE001
+        pass
     done = {row["activity"]: row for row in get_db().execute(
         "SELECT activity, attempts, mastered FROM skill_progress WHERE user_id = ?", (g.user["id"],)
     )}
@@ -194,8 +222,19 @@ def ask_tutor():
             context = {"question": question}
             if item:
                 context.update(lesson=item[1], sections=item[7])
+                brief = lesson_brief(item[0])
+                if brief:
+                    context.update(lesson_slug=brief["slug"], lesson_level=brief["level"],
+                                   lesson_minutes=brief["minutes"], lesson_intro=brief["intro"],
+                                   quiz=brief["quiz"], lesson_progress=brief["progress"])
+            context.update(learner_context())
+            if not item:
+                focus_slug = context.get("account", {}).get("learner", {}).get("study_focus_slug")
+                if focus_slug:
+                    context["study_focus_lesson"] = lesson_brief(focus_slug)
             try:
-                answer = tutor.explain("Explain the learner’s question.", context)
+                answer = tutor.explain("Explain the learner’s question.", context, tool_executor=execute_tool,
+                                       tool_specs=TOOL_SPECS)
             except tutor.TutorUnavailable:
                 error, status = tutor.UNAVAILABLE_MESSAGE, 503
     return render_template(
@@ -226,10 +265,9 @@ def portfolio_challenge():
             action = request.form.get("action")
             if action == "ai-explain":
                 try:
-                    ai_answer = tutor.explain(
-                        "Explain this portfolio challenge result.",
-                        tutor.challenge_context(challenge, result, benchmark, STARTING_CENTS),
-                    )
+                    challenge_facts = tutor.challenge_context(challenge, result, benchmark, STARTING_CENTS)
+                    challenge_facts.update(learner_context())
+                    ai_answer = tutor.explain("Explain this portfolio challenge result.", challenge_facts)
                 except tutor.TutorUnavailable:
                     ai_error = tutor.UNAVAILABLE_MESSAGE
             elif action == "reflect":
@@ -309,6 +347,9 @@ def studio():
             if task != "quiz":
                 context.update(holdings_cents=holdings, recent_fills_cents=[
                     {k: t[k] for k in ("symbol", "side", "fee", "total", "pnl")} for t in trades[:10]])
+                brief = lesson_brief(focus)
+                context.update(warnings=[message for _slug, message in warnings],
+                               practice_focus=brief, **learner_context())
             try:
                 answer = tutor.explain(tasks[task], context)
             except tutor.TutorUnavailable:

@@ -1,4 +1,5 @@
 import sqlite3
+from contextlib import closing
 from unittest import TestCase
 from unittest.mock import patch
 from tests import test_finos as base
@@ -37,7 +38,7 @@ class WorkshopTests(TestCase):
         self.register()
         url=self.root+"system"
         self.assertEqual(self.post(url,action="backup").status_code,403)
-        with sqlite3.connect(self.path) as db:
+        with closing(sqlite3.connect(self.path)) as db, db:
             db.execute("UPDATE users SET is_admin=1")
         password="secure-dummy-pass"
         self.assertIn("Verified snapshot",self.post(url,action="backup",password=password).text)
@@ -57,7 +58,7 @@ class WorkshopTests(TestCase):
         self.register()
         url=self.root+"plan"
         self.assertEqual(self.post(url,revision=0,action="check",key="candles",answer="Resistance").status_code,403)
-        with sqlite3.connect(self.path) as db:
+        with closing(sqlite3.connect(self.path)) as db, db:
             db.execute("INSERT INTO academy_state (user_id,payload) VALUES(1,?)",
                        ('{"achievements":{"candles":[1,2,3]}}',))
         self.assertIn("Mastered",self.post(url,revision=0,action="check",key="candles",answer="Resistance").text)

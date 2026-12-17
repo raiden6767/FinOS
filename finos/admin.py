@@ -35,7 +35,8 @@ def dashboard(message=None, error=None, values=None, token=None):
         "SELECT COUNT(*) AS count, MIN(trade_date) AS first_date, MAX(trade_date) AS last_date FROM historical_daily_bars"
     ).fetchone()
     batches = connection.execute(
-        "SELECT id, retrieved_on, row_count, sha256 FROM historical_batches ORDER BY id DESC LIMIT 30"
+        "SELECT id, retrieved_on, row_count, sha256, provider, adjusted, currency "
+        "FROM historical_batches ORDER BY id DESC LIMIT 30"
     ).fetchall()
     archived = connection.execute(
         "SELECT id, retrieved_on, row_count, sha256, archived_at FROM historical_batch_archive "

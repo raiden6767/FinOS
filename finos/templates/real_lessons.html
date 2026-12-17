@@ -1,0 +1,108 @@
+{% extends 'base.html' %}
+{% block title %}Real-data lessons · FinOS{% endblock %}
+{% macro source_box(label, src) %}
+<div class="terminal"><strong>{{ label }}</strong> · {{ src.provider if src else 'Unavailable' }}{% if src %} · as of {{ src.as_of or src.fetched_at or 'Unknown' }} · {{ src.market_status or 'unknown' }}{% if src.delayed %} · delayed/EOD{% endif %}{% if src.realtime %} · real-time{% endif %}{% if src.cached %} · cached{% endif %}{% if src.adjusted is not none %} · adjusted: {{ src.adjusted }}{% endif %}{% if src.attribution %}<br><small>{{ src.attribution }} {{ src.license or '' }}</small>{% endif %}{% endif %}</div>
+{% endmacro %}
+{% block content %}
+<div class="section-heading"><div><h1>{{ topic[1] if topic else 'Real-data lessons' }}</h1>
+<p>{% if topic %}{{ topic[4] }}{% else %}Use sourced market observations, interactive inputs and deterministic calculations. Every example shows source, observation date, assumptions and limitations; unavailable data is reported honestly.{% endif %}</p></div>
+<a class="button secondary" href="{{ url_for('real_labs.lessons') }}">All real-data lessons</a></div>
+{% if not topic %}
+<section class="panel"><h2>Beginner to advanced topics</h2>
+<ul class="learn-exercises">{% for slug, title, level, lesson, description in topics %}
+  <li><a href="{{ url_for('real_labs.lesson_topic', slug=slug) }}"><strong>{{ title }} <span class="tag">{{ level }}</span></strong><span>{{ description }}{% if progress.get('real-lesson:' ~ slug) and progress['real-lesson:' ~ slug].mastered %} · practised{% endif %}</span></a></li>
+{% endfor %}</ul>
+<p class="muted">Linked synthetic lessons remain available in <a href="{{ url_for('learn.index') }}">Learn</a>. Real-world data examples never substitute synthetic prices; if providers fail, the exercise reports the failure.</p>
+</section>
+{% else %}
+<section class="panel">
+  <h2>Interactive example</h2>
+  <form method="get" class="stack">
+    <input type="hidden" name="run" value="1">
+    {% if topic[0] == 'market-cap' %}
+      <div class="two-col"><label>Company symbol <input name="symbol" value="{{ args.get('symbol', 'AAPL') }}" required></label><label>Compare symbol (optional) <input name="compare" value="{{ args.get('compare', '') }}"></label></div>
+    {% elif topic[0] == 'volatility' %}
+      <div class="three-col"><label>Symbol <input name="symbol" value="{{ args.get('symbol', 'BTC-USD') }}" required></label><label>Compare <input name="compare" value="{{ args.get('compare', 'AAPL') }}"></label><label>Asset class <input name="asset_class" value="{{ args.get('asset_class', '') }}" placeholder="auto"></label></div>
+      <div class="two-col"><label>Start <input type="date" name="start" value="{{ args.get('start', '') }}"></label><label>End <input type="date" name="end" value="{{ args.get('end', '') }}"></label></div>
+    {% elif topic[0] == 'inflation' %}
+      <div class="three-col"><label>Macro source <select name="macro_kind"><option value="fred"{% if args.get('macro_kind', 'fred') == 'fred' %} selected{% endif %}>FRED</option><option value="world_bank"{% if args.get('macro_kind') == 'world_bank' %} selected{% endif %}>World Bank</option></select></label><label>Series / indicator <input name="series" value="{{ args.get('series', 'CPIAUCSL') }}"></label><label>Amount <input name="amount" value="{{ args.get('amount', '100') }}"></label></div>
+      <div class="three-col"><label>Country (World Bank) <input name="country" value="{{ args.get('country', 'US') }}"></label><label>Start <input type="date" name="start" value="{{ args.get('start', '') }}"></label><label>End <input type="date" name="end" value="{{ args.get('end', '') }}"></label></div>
+    {% elif topic[0] == 'compound-interest' %}
+      <div class="three-col"><label>Symbol <input name="symbol" value="{{ args.get('symbol', 'SPY') }}" required></label><label>Initial amount <input name="initial" value="{{ args.get('initial', '1000') }}"></label><label>Asset class <input name="asset_class" value="{{ args.get('asset_class', '') }}" placeholder="auto"></label></div>
+      <div class="two-col"><label>Start <input type="date" name="start" value="{{ args.get('start', '') }}"></label><label>End <input type="date" name="end" value="{{ args.get('end', '') }}"></label></div>
+    {% elif topic[0] == 'valuation' %}
+      <div class="three-col"><label>Symbol <input name="symbol" value="{{ args.get('symbol', 'AAPL') }}" required></label><label>FCF growth assumption (%) <input name="growth" value="{{ args.get('growth', '5') }}"></label><label>Discount rate (%) <input name="discount" value="{{ args.get('discount', '10') }}"></label></div>
+      <label>Base FCF per share assumption (optional) <input name="fcf" value="{{ args.get('fcf', '') }}" placeholder="derive from statements if blank"></label>
+    {% elif topic[0] == 'dividends' %}
+      <label>Dividend-paying symbol <input name="symbol" value="{{ args.get('symbol', 'KO') }}" required></label>
+    {% elif topic[0] == 'fx' %}
+      <div class="three-col"><label>Pair <input name="pair" value="{{ args.get('pair', 'USD/EUR') }}" required></label><label>Amount <input name="amount" value="{{ args.get('amount', '100') }}"></label><label class="check"><input type="checkbox" name="run_convert" value="1"{% if args.get('run_convert') == '1' %} checked{% endif %}> Also convert amount</label></div>
+      <div class="two-col"><label>Start <input type="date" name="start" value="{{ args.get('start', '') }}"></label><label>End <input type="date" name="end" value="{{ args.get('end', '') }}"></label></div>
+    {% elif topic[0] == 'corrections' %}
+      <div class="three-col"><label>Symbol / index <input name="symbol" value="{{ args.get('symbol', 'SPY') }}" required></label><label>Asset class <input name="asset_class" value="{{ args.get('asset_class', '') }}" placeholder="auto"></label><label>Start <input type="date" name="start" value="{{ args.get('start', '') }}"></label></div>
+      <label>End <input type="date" name="end" value="{{ args.get('end', '') }}"></label>
+    {% elif topic[0] == 'diversification' %}
+      <div class="three-col"><label>First symbol <input name="first" value="{{ args.get('first', 'SPY') }}"></label><label>Second symbol <input name="second" value="{{ args.get('second', 'TLT') }}"></label><label>First weight (%) <input name="weight" value="{{ args.get('weight', '60') }}"></label></div>
+      <div class="two-col"><label>Start <input type="date" name="start" value="{{ args.get('start', '') }}"></label><label>End <input type="date" name="end" value="{{ args.get('end', '') }}"></label></div>
+    {% elif topic[0] == 'bonds' %}
+      <div class="three-col"><label>Yield source <select name="source"><option value="treasury"{% if args.get('source', 'treasury') == 'treasury' %} selected{% endif %}>Treasury Fiscal Data</option><option value="fred"{% if args.get('source') == 'fred' %} selected{% endif %}>FRED</option></select></label><label>Series / dataset <input name="dataset" value="{{ args.get('dataset', 'avg_interest_rates') }}"></label><label>FRED series <input name="series" value="{{ args.get('series', 'DGS10') }}"></label></div>
+      <div class="three-col"><label>Hypothetical rate change (bps) <input name="rate_change" value="{{ args.get('rate_change', '100') }}"></label><label>Modified duration (years) <input name="duration" value="{{ args.get('duration', '5') }}"></label><label>Face value <input name="face" value="{{ args.get('face', '1000') }}"></label></div>
+    {% elif topic[0] == 'mutual-funds' %}
+      <div class="three-col"><label>MFAPI scheme code <input name="scheme" value="{{ args.get('scheme', '120503') }}" required></label><label>Monthly SIP (INR) <input name="sip" value="{{ args.get('sip', '5000') }}"></label><label>Start <input type="date" name="start" value="{{ args.get('start', '') }}"></label></div>
+      <label>End <input type="date" name="end" value="{{ args.get('end', '') }}"></label>
+    {% elif topic[0] == 'news-events' %}
+      <div class="two-col"><label>Symbol (optional) <input name="symbol" value="{{ args.get('symbol', 'AAPL') }}"></label><label>Headlines <input name="limit" value="{{ args.get('limit', '8') }}"></label></div>
+    {% endif %}
+    <div><button type="submit">Run real-data example</button></div>
+  </form>
+  {% if topic[3] %}<p class="muted">Related background lesson: <a href="{{ url_for('learn.lesson', slug=topic[3]) }}">open lesson</a>.</p>{% endif %}
+</section>
+{% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+{% if result %}
+<section class="panel" aria-label="Real-data lesson result">
+  <h2>{{ result.headline }}</h2>
+  {% if result.points %}<svg class="real-chart" viewBox="0 0 640 180" role="img" aria-label="Observed series chart"><polyline points="{{ result.points }}" fill="none" stroke="currentColor" stroke-width="2"/></svg>{% endif %}
+  {% if topic[0] == 'market-cap' %}
+    <dl class="receipt-grid"><div><dt>Price</dt><dd>{{ result.price }} {{ result.currency }}</dd></div><div><dt>Shares outstanding</dt><dd>{{ result.shares_outstanding or 'Not supplied' }}</dd></div><div><dt>Market capitalisation</dt><dd>{{ '{:,.2f}'.format(result.market_cap) }} {{ result.currency }}</dd></div><div><dt>Formula</dt><dd>{{ result.formula }}</dd></div></dl>
+    {% if result.comparison %}<p>Comparison {{ result.comparison.symbol }}: price {{ result.comparison.price }} {{ result.comparison.currency }}, market cap {{ '{:,.2f}'.format(result.comparison.market_cap) if result.comparison.market_cap else 'Unavailable' }}.</p>{% endif %}
+  {% elif topic[0] == 'volatility' %}
+    <dl class="receipt-grid"><div><dt>{{ result.symbol }} annualised volatility</dt><dd>{{ '%.2f%%'|format(result.annualized_volatility * 100) if result.annualized_volatility is not none else 'Unavailable' }}</dd></div><div><dt>{{ result.symbol }} max drawdown</dt><dd>{{ '%.2f%%'|format(result.max_drawdown.drawdown * 100) if result.max_drawdown else 'Unavailable' }}</dd></div><div><dt>Observations</dt><dd>{{ result.observations }} ({{ result.start }} to {{ result.end }})</dd></div></dl>
+    {% if result.comparison %}<h3>{{ result.comparison.symbol }}</h3><dl class="receipt-grid"><div><dt>Annualised volatility</dt><dd>{{ '%.2f%%'|format(result.comparison.annualized_volatility * 100) if result.comparison.annualized_volatility is not none else 'Unavailable' }}</dd></div><div><dt>Max drawdown</dt><dd>{{ '%.2f%%'|format(result.comparison.max_drawdown.drawdown * 100) if result.comparison.max_drawdown else 'Unavailable' }}</dd></div></dl>{% if result.comparison.points %}<svg class="real-chart" viewBox="0 0 640 180" role="img" aria-label="Comparison series chart"><polyline points="{{ result.comparison.points }}" fill="none" stroke="currentColor" stroke-width="2"/></svg>{% endif %}{% endif %}
+  {% elif topic[0] == 'inflation' %}
+    <dl class="receipt-grid"><div><dt>Earliest</dt><dd>{{ result.first.date }} · {{ result.first.value }}</dd></div><div><dt>Latest</dt><dd>{{ result.last.date }} · {{ result.last.value }}</dd></div><div><dt>Cumulative inflation</dt><dd>{{ '%.2f%%'|format(result.cumulative_inflation * 100) if result.cumulative_inflation is not none else 'Unavailable' }}</dd></div><div><dt>Amount / purchasing power</dt><dd>{{ result.amount }} → {{ '%.2f'|format(result.real_value) if result.real_value is not none else 'Unavailable' }}</dd></div></dl>
+    <p class="muted">{{ result.formula }}</p>
+  {% elif topic[0] == 'compound-interest' %}
+    <dl class="receipt-grid"><div><dt>Starting price</dt><dd>{{ '%.2f'|format(result.start_value) }}</dd></div><div><dt>Ending price</dt><dd>{{ '%.2f'|format(result.end_value) }}</dd></div><div><dt>Hypothetical ending balance</dt><dd>{{ '{:,.2f}'.format(result.ending_balance) }}</dd></div><div><dt>CAGR</dt><dd>{{ '%.2f%%'|format(result.cagr * 100) if result.cagr is not none else 'Unavailable' }}</dd></div></dl>
+  {% elif topic[0] == 'valuation' %}
+    <dl class="receipt-grid"><div><dt>Price</dt><dd>{{ result.quote.price }} {{ result.quote.currency }}</dd></div><div><dt>Market cap</dt><dd>{{ '{:,.2f}'.format(result.quote.market_cap) if result.quote.market_cap else 'Unavailable' }}</dd></div><div><dt>Net margin</dt><dd>{{ '%.2f%%'|format(result.ratios.net_margin * 100) if result.ratios.net_margin is not none else 'Unavailable' }}</dd></div><div><dt>P/E</dt><dd>{{ '%.2f'|format(result.ratios.pe) if result.ratios.pe is not none else 'Unavailable' }}</dd></div><div><dt>P/B</dt><dd>{{ '%.2f'|format(result.ratios.pb) if result.ratios.pb is not none else 'Unavailable' }}</dd></div><div><dt>ROE</dt><dd>{{ '%.2f%%'|format(result.ratios.roe * 100) if result.ratios.roe is not none else 'Unavailable' }}</dd></div><div><dt>DCF assumed base FCF/share</dt><dd>{{ '%.2f'|format(result.base_fcf) }} · growth {{ '%.1f%%'|format(result.growth * 100) }} · discount {{ '%.1f%%'|format(result.discount * 100) }}</dd></div><div><dt>Hypothetical DCF value</dt><dd>{{ '%.2f'|format(result.dcf_value) }}</dd></div></dl>
+    <h3>Valuation sensitivity (discount shift vs growth shift)</h3>
+    <div class="table-wrap"><table><thead><tr><th scope="col">Discount shift</th><th scope="col">−2pp growth</th><th scope="col">base growth</th><th scope="col">+2pp growth</th></tr></thead><tbody>{% for row in result.sensitivity %}<tr><th scope="row">{{ '%+.2f'|format(row.discount_shift) }}</th>{% for value in row['values'] %}<td>{{ '%.2f'|format(value) if value is not none else 'Unavailable' }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+  {% elif topic[0] == 'dividends' %}
+    <dl class="receipt-grid"><div><dt>Dividend records</dt><dd>{{ result.count }}</dd></div><div><dt>Latest / total observed</dt><dd>{{ result.dividends[-1].amount if result.dividends else '—' }} {{ result.currency }} / {{ '%.2f'|format(result.total_observed) }}</dd></div><div><dt>Current price / yield</dt><dd>{{ result.current_price or 'Unavailable' }} / {{ '%.2f%%'|format(result['yield'] * 100) if result['yield'] is not none else 'Unavailable' }}</dd></div></dl>
+    <ul>{% for row in result.dividends %}<li>{{ row.date }} · {{ row.amount }} {{ row.currency or '' }}</li>{% endfor %}</ul>
+  {% elif topic[0] == 'fx' %}
+    <dl class="receipt-grid"><div><dt>First / last</dt><dd>{{ result.first.trade_date }} {{ '%.4f'|format(result.first.close_cents / 100) }} → {{ result.last.trade_date }} {{ '%.4f'|format(result.last.close_cents / 100) }}</dd></div><div><dt>Change</dt><dd>{{ '%+.2f%%'|format(result.change * 100) }}</dd></div><div><dt>Converted amount</dt><dd>{{ ('%.2f '|format(result.converted) ~ result.pair.split('/')[-1]) if result.converted is not none else 'Not requested' }}</dd></div></dl>
+  {% elif topic[0] == 'corrections' %}
+    <dl class="receipt-grid"><div><dt>Max drawdown</dt><dd>{{ '%.2f%%'|format(result.drawdown.drawdown * 100) }}</dd></div><div><dt>Peak / trough</dt><dd>{{ result.drawdown.peak_date or '—' }} → {{ result.drawdown.trough_date or '—' }}</dd></div><div><dt>Observations</dt><dd>{{ result.observations }}</dd></div></dl>
+    {% if result.events %}<h3>Historical event notes in this period</h3><ul>{% for event in result.events %}<li><strong>{{ event.date }} · {{ event.title }}</strong> — {{ event.description }} <small>({{ event.source }}; {{ event.certainty }})</small></li>{% endfor %}</ul>{% endif %}
+  {% elif topic[0] == 'diversification' %}
+    <dl class="receipt-grid"><div><dt>Portfolio CAGR</dt><dd>{{ '%.2f%%'|format(result.stats.cagr * 100) if result.stats.cagr is not none else 'Unavailable' }}</dd></div><div><dt>Annualised volatility</dt><dd>{{ '%.2f%%'|format(result.stats.annualized_volatility * 100) if result.stats.annualized_volatility is not none else 'Unavailable' }}</dd></div><div><dt>Max drawdown</dt><dd>{{ '%.2f%%'|format(result.stats.max_drawdown.drawdown * 100) }}</dd></div><div><dt>Correlation</dt><dd>{{ '%.3f'|format(result.stats.correlations[result.symbols[0]][result.symbols[1]]) if result.stats.correlations[result.symbols[0]][result.symbols[1]] is not none else 'Unavailable' }}</dd></div></dl>
+    {% for symbol in result.symbols %}<p>{{ symbol }} volatility {{ '%.2f%%'|format(result.stats.asset_volatility[symbol] * 100) if result.stats.asset_volatility[symbol] is not none else 'Unavailable' }} · risk contribution {{ '%.1f%%'|format(result.stats.risk_contribution[symbol] * 100) if result.stats.risk_contribution[symbol] is not none else 'Unavailable' }}</p>{% endfor %}
+  {% elif topic[0] == 'bonds' %}
+    <dl class="receipt-grid"><div><dt>Observed series</dt><dd>{{ result.series_id }}</dd></div><div><dt>Hypothetical rate change</dt><dd>{{ result.rate_change_bps }} bps · duration {{ result.duration }} years</dd></div><div><dt>Approx. price change</dt><dd>{{ '%+.2f%%'|format(result.approximate_price_change * 100) }}</dd></div><div><dt>Hypothetical new value</dt><dd>{{ '%.2f'|format(result.hypothetical_new_value) }}</dd></div></dl>
+    <ul>{% for row in result.observations %}<li>{{ row.record_date or row.date }} · {{ row }}</li>{% endfor %}</ul>
+  {% elif topic[0] == 'mutual-funds' %}
+    <dl class="receipt-grid"><div><dt>Scheme</dt><dd>{{ result.scheme }} · {{ result.currency }}</dd></div><div><dt>Months / SIP</dt><dd>{{ result.months_invested }} · {{ result.monthly_sip }} INR</dd></div><div><dt>Units / invested</dt><dd>{{ '%.3f'|format(result.units) }} · {{ '{:,.2f}'.format(result.invested) }} INR</dd></div><div><dt>Final value / gain</dt><dd>{{ '{:,.2f}'.format(result.final_value) }} INR · {{ '{:,.2f}'.format(result.gain) }} INR</dd></div></dl>
+  {% elif topic[0] == 'news-events' %}
+    <ul>{% for item in result['items'] %}<li><strong>{{ item.published_at }} · {{ item.title }}</strong> <span class="tag">{{ item.concepts | join(', ') }}</span><br>{{ item.summary }}<br><small>{{ item.source }} · {{ item.reading_note }} {% if item.url %}<a href="{{ item.url }}" rel="noopener noreferrer" target="_blank">Source article</a>{% endif %}</small></li>{% endfor %}</ul>
+  {% endif %}
+  {% if result.notes %}<ul class="muted">{% for note in result.notes %}<li>{{ note }}</li>{% endfor %}</ul>{% endif %}
+  {% if result.source and result.source is mapping %}{{ source_box('Primary source', result.source) }}{% endif %}
+  {% if result.comparison and result.comparison.source is defined and result.comparison.source %}{{ source_box('Comparison source', result.comparison.source) }}{% endif %}
+  {% if result.source and result.source is not mapping %}{% for key, value in result.source.items() %}{{ source_box(key, value) }}{% endfor %}{% endif %}
+  {% if result.quote_source %}{{ source_box('Quote source', result.quote_source) }}{% endif %}
+  {% if result.conversion_source %}{{ source_box('Conversion source', result.conversion_source) }}{% endif %}
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

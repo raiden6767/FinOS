@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+{% block title %}Fundamental analysis lab · FinOS{% endblock %}
+{% block content %}
+<div class="section-heading"><div><h1>Company fundamental analysis laboratory</h1><p>Study sourced financial statements, ratios, side-by-side comparisons and a transparent DCF sensitivity exercise. Missing data is shown as unavailable.</p></div></div>
+<section class="panel"><h2>Select companies</h2>
+<form method="get" class="stack"><input type="hidden" name="run" value="1">
+<div class="three-col">
+  <label>Company symbol <input name="symbol" value="{{ args.get('symbol', 'AAPL') }}" required></label>
+  <label>Compare symbol (optional) <input name="compare" value="{{ args.get('compare', '') }}" placeholder="MSFT"></label>
+  <label>Statement <select name="statement">{% for value in ['income','balance','cashflow'] %}<option value="{{ value }}"{% if args.get('statement', 'income') == value %} selected{% endif %}>{{ value|capitalize }}</option>{% endfor %}</select></label>
+</div>
+<div class="three-col">
+  <label>Period <select name="period"><option value="annual"{% if args.get('period', 'annual') == 'annual' %} selected{% endif %}>Annual</option><option value="quarterly"{% if args.get('period') == 'quarterly' %} selected{% endif %}>Quarterly</option></select></label>
+  <label>DCF FCF growth (%) <input name="growth" value="{{ args.get('growth', '5') }}"></label>
+  <label>Discount rate (%) <input name="discount" value="{{ args.get('discount', '10') }}"></label>
+</div>
+<div><button type="submit">Run fundamental analysis</button></div>
+</form>
+<p class="muted">Data comes from Twelve Data, Finnhub, Yahoo Finance or SEC EDGAR according to availability. Statements can contain provider-specific accounting definitions and currencies.</p>
+</section>
+{% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+{% if result %}
+<section class="panel"><h2>{{ result.headline }}</h2>
+<div class="two-col">
+{% for company in [result.primary, result.comparison] if company %}
+  <div class="terminal"><h3>{{ company.symbol }}{% if company.name %} · {{ company.name }}{% endif %}</h3>
+    <p>Period {{ company.period }} · statement date {{ company.statement_date or 'Unavailable' }} · currency {{ company.currency or 'Unavailable' }}</p>
+    {% if company.quote.price %}<p>Price {{ company.quote.price }} {{ company.quote.currency }} · market cap {{ '{:,.2f}'.format(company.quote.market_cap) if company.quote.market_cap else 'Unavailable' }}</p>{% endif %}
+    <dl class="receipt-grid">
+      <div><dt>Revenue</dt><dd>{{ '{:,.2f}'.format(company.raw_metrics.revenue) if company.raw_metrics and company.raw_metrics.revenue is not none else 'Unavailable' }}</dd></div>
+      <div><dt>Net income</dt><dd>{{ '{:,.2f}'.format(company.raw_metrics.net_income) if company.raw_metrics and company.raw_metrics.net_income is not none else 'Unavailable' }}</dd></div>
+      <div><dt>Net margin</dt><dd>{{ '%.2f%%'|format(company.ratios.net_margin * 100) if company.ratios.net_margin is not none else 'Unavailable' }}</dd></div>
+      <div><dt>Free cash flow</dt><dd>{{ '{:,.2f}'.format(company.ratios.fcf) if company.ratios.fcf is not none else 'Unavailable' }}</dd></div>
+      <div><dt>Debt / equity</dt><dd>{{ '%.2f'|format(company.ratios.debt_to_equity) if company.ratios.debt_to_equity is not none else 'Unavailable' }}</dd></div>
+      <div><dt>ROE</dt><dd>{{ '%.2f%%'|format(company.ratios.roe * 100) if company.ratios.roe is not none else 'Unavailable' }}</dd></div>
+      <div><dt>ROIC (simplified)</dt><dd>{{ '%.2f%%'|format(company.ratios.roic * 100) if company.ratios.roic is not none else 'Unavailable' }}</dd></div>
+      <div><dt>P/E</dt><dd>{{ '%.2f'|format(company.ratios.pe) if company.ratios.pe is not none else 'Unavailable' }}</dd></div>
+      <div><dt>P/B</dt><dd>{{ '%.2f'|format(company.ratios.pb) if company.ratios.pb is not none else 'Unavailable' }}</dd></div>
+      <div><dt>EPS</dt><dd>{{ company.ratios.eps if company.ratios.eps is not none else 'Unavailable' }}</dd></div>
+    </dl>
+    <small>Statement source: {{ company.source.provider }} · as of {{ company.source.as_of or company.source.fetched_at }} · {{ company.source.market_status }} · {{ company.source.attribution }}</small>
+    {% if company.statements %}
+    <details><summary>Reported statement fields ({{ company.statement }})</summary>
+      {% for statement in company.statements %}<h4>{{ statement.date }}</h4><ul>{% for key, value in statement['items'].items() %}<li>{{ key }}: {{ '{:,.2f}'.format(value) if value is number else value }}</li>{% endfor %}</ul>{% endfor %}
+    </details>
+    {% endif %}
+  </div>
+{% endfor %}
+</div>
+{% if result.comparison %}
+<div class="table-wrap"><table><thead><tr><th scope="col">Ratio</th><th scope="col">{{ result.primary.symbol }}</th><th scope="col">{{ result.comparison.symbol }}</th></tr></thead>
+<tbody>{% for key, label in [('net_margin','Net margin'),('gross_or_operating_margin','Gross/operating margin'),('debt_to_equity','Debt / equity'),('current_ratio','Current ratio'),('roe','ROE'),('roic','ROIC'),('pe','P/E'),('pb','P/B'),('fcf','Free cash flow')] %}
+<tr><th scope="row">{{ label }}</th><td>{{ '%.4f'|format(result.primary.ratios[key]) if result.primary.ratios[key] is not none else 'Unavailable' }}</td><td>{{ '%.4f'|format(result.comparison.ratios[key]) if result.comparison.ratios[key] is not none else 'Unavailable' }}</td></tr>{% endfor %}</tbody></table></div>
+{% endif %}
+<h3>Hypothetical discounted cash flow exercise</h3>
+<p>Base FCF/share {{ '%.2f'|format(result.dcf.base_fcf_per_share) }} · growth {{ '%.1f%%'|format(result.dcf.growth * 100) }} · discount {{ '%.1f%%'|format(result.dcf.discount * 100) }} · hypothetical DCF value <strong>{{ '%.2f'|format(result.dcf.value) }}</strong></p>
+<div class="table-wrap"><table><thead><tr><th scope="col">Year</th><th scope="col">Projected FCF/share</th><th scope="col">Present value</th></tr></thead>
+<tbody>{% for row in result.dcf.projected %}<tr><td>{{ row.year }}</td><td>{{ '%.2f'|format(row.fcf) }}</td><td>{{ '%.2f'|format(row.present_value) }}</td></tr>{% endfor %}</tbody></table></div>
+<h3>DCF sensitivity (discount shift rows, growth shift columns)</h3>
+<div class="table-wrap"><table><thead><tr><th scope="col">Discount shift</th><th scope="col">−2pp growth</th><th scope="col">base growth</th><th scope="col">+2pp growth</th></tr></thead>
+<tbody>{% for row in result.dcf.sensitivity %}<tr><th scope="row">{{ '%+.2f'|format(row.discount_shift) }}</th>{% for value in row['values'] %}<td>{{ '%.2f'|format(value) if value is not none else 'Unavailable' }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+<ul class="muted">{% for note in result.notes %}<li>{{ note }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% endblock %}

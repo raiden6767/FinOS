@@ -28,7 +28,11 @@ def segment(bars, signals, start, end, periods_per_year, allocation=100, stop=0,
         bar = bars[index]
         if index:
             prior = bars[index - 1]
-            cap = prior["volume"] // 100
+            try:
+                volume = prior["volume"]
+            except (KeyError, IndexError):
+                volume = None
+            cap = volume // 100 if volume is not None else 10**12
             buying = signals[index - 1] is True and (installment is not None or not shares)
             if stop and shares and prior["close_cents"] * shares * 100 <= entry_cost * (100 - stop):
                 stop_triggered = True

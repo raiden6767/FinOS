@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+{% block title %}Macroeconomic simulator · FinOS{% endblock %}
+{% block content %}
+<div class="section-heading"><div><h1>Macroeconomic learning laboratory</h1><p>Compare measured FRED, World Bank and US Treasury observations with clearly labeled hypothetical scenarios. Hypothetical assumptions are not forecasts or proven causal effects.</p></div></div>
+<section class="panel"><h2>Adjust hypothetical assumptions</h2>
+<form method="get" class="stack"><input type="hidden" name="run" value="1">
+<div class="three-col">
+  <label>Interest-rate change (bps) <input name="rate_change" value="{{ args.get('rate_change', '0') }}"></label>
+  <label>Inflation change (pp) <input name="inflation_change" value="{{ args.get('inflation_change', '0') }}"></label>
+  <label>Growth change (pp) <input name="growth_change" value="{{ args.get('growth_change', '0') }}"></label>
+</div>
+<div class="three-col">
+  <label>Stocks weight (%) <input name="stocks" value="{{ args.get('stocks', '60') }}"></label>
+  <label>Bonds weight (%) <input name="bonds" value="{{ args.get('bonds', '30') }}"></label>
+  <label>Cash weight (%) <input name="cash" value="{{ args.get('cash', '10') }}"></label>
+</div>
+<div class="three-col">
+  <label>Inflation series <input name="inflation_series" value="{{ args.get('inflation_series', 'CPIAUCSL') }}"></label>
+  <label>Rate series <input name="rate_series" value="{{ args.get('rate_series', 'DGS10') }}"></label>
+  <label>Growth series <input name="growth_series" value="{{ args.get('growth_series', 'GDPC1') }}"></label>
+</div>
+<label>World Bank country <input name="country" value="{{ args.get('country', 'US') }}"></label>
+<div><button type="submit">Run macro laboratory</button></div>
+</form>
+<p class="muted">FRED requires FINOS_FRED_API_KEY; World Bank and Treasury Fiscal Data are keyless. Provider failures are shown explicitly; observations are never fabricated.</p>
+</section>
+{% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+{% if result %}
+<section class="panel"><h2>Measured historical observations</h2>
+{% if result.macro_errors %}<ul class="notice error">{% for message in result.macro_errors %}<li>{{ message }}</li>{% endfor %}</ul>{% endif %}
+<div class="overview-grid">
+{% for key, item in result.observed.items() %}
+  <div class="terminal"><h3>{{ item.label }}</h3>
+    {% if item.latest %}<p>Latest: <strong>{{ item.latest.date }} · {{ item.latest.value }}</strong></p>{% endif %}
+    {% if item.observations %}<ul>{% for row in item.observations %}<li>{{ row.date }} · {{ row.value if row.value is defined else row }}</li>{% endfor %}</ul>{% endif %}
+    <small>{{ item.source.provider }} · as of {{ item.source.as_of or item.source.fetched_at }} · {{ item.source.market_status }} · {{ item.source.attribution }}</small>
+  </div>
+{% endfor %}
+</div>
+</section>
+<section class="panel"><h2>Hypothetical modeled scenario</h2>
+<p class="muted">These figures are hypothetical model outputs using disclosed assumptions, not measured causal estimates.</p>
+<dl class="receipt-grid">
+  <div><dt>Hypothetical stock return</dt><dd>{{ '%+.2f%%'|format(result.hypothetical.stock_return * 100) }}</dd></div>
+  <div><dt>Hypothetical bond return</dt><dd>{{ '%+.2f%%'|format(result.hypothetical.bond_return * 100) }}</dd></div>
+  <div><dt>Hypothetical cash return</dt><dd>{{ '%+.2f%%'|format(result.hypothetical.cash_return * 100) }}</dd></div>
+  <div><dt>Portfolio nominal return</dt><dd>{{ '%+.2f%%'|format(result.hypothetical.portfolio_nominal_return * 100) }}</dd></div>
+  <div><dt>Inflation assumption</dt><dd>{{ '%+.2f%%'|format(result.hypothetical.inflation_assumption * 100) }}</dd></div>
+  <div><dt>Portfolio real return</dt><dd>{{ '%+.2f%%'|format(result.hypothetical.portfolio_real_return * 100) }}</dd></div>
+</dl>
+<h3>Model assumptions</h3><ul>{% for assumption in result.hypothetical.assumptions %}<li>{{ assumption }}</li>{% endfor %}</ul>
+<ul class="muted">{% for note in result.notes %}<li>{{ note }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% endblock %}

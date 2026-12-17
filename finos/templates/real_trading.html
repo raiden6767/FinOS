@@ -1,0 +1,141 @@
+{% extends 'base.html' %}
+{% block title %}Real-market paper trading · FinOS{% endblock %}
+{% block content %}
+<div class="section-heading">
+  <div><h1>Real-market paper trading</h1>
+    <p><strong>Mode:</strong> sourced market data with virtual money only. No real brokerage order can be placed. Simulated fills and fees are assumptions, not exchange executions.</p></div>
+  <a class="button secondary" href="{{ url_for('market_data.research') }}">Market data research</a>
+</div>
+<p class="muted">Assumptions used where an exchange execution is unavailable: simulated fee {{ fee_bps }} bps, spread {{ spread_bps }} bps and slippage {{ slippage_bps }} bps. Supported crypto market orders use a sourced order book when available. Delayed or end-of-day quotes are labeled; stale quotes older than 7 days are rejected. This mode is separate from Synthetic learning mode and Historical replay mode.</p>
+
+<section class="panel" aria-label="Quote lookup and order ticket">
+  <h2>Get a sourced quote and place a paper order</h2>
+  <form method="get" class="stack">
+    <div class="two-col">
+      <label>Symbol <input name="symbol" value="{{ symbol }}" placeholder="AAPL, BTC, EURUSD, RELIANCE.NS" required maxlength="40"></label>
+      <label>Asset class
+        <select name="asset_class">
+          <option value="">Detect automatically</option>
+          {% for value in ['stock','etf','crypto','forex','commodity','index','mutual_fund','bond'] %}
+          <option value="{{ value }}"{% if asset_class == value %} selected{% endif %}>{{ value | replace('_', ' ') | capitalize }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </div>
+    <input type="hidden" name="fetch" value="quote">
+    <div><button type="submit">Fetch sourced quote</button></div>
+  </form>
+  {% if quote_error %}<p class="notice error" role="alert">{{ quote_error }}</p>{% endif %}
+  {% if quote %}
+  <dl class="receipt-grid" aria-label="Quote details">
+    <div><dt>Price</dt><dd>{{ '%.6f'|format(quote.data.price) }} {{ quote.data.currency }}</dd></div>
+    <div><dt>Name</dt><dd>{{ quote.data.name or quote.data.symbol }}</dd></div>
+    <div><dt>Provider</dt><dd>{{ quote.meta.provider }}</dd></div>
+    <div><dt>As of</dt><dd>{{ quote.meta.as_of or quote.meta.fetched_at }}</dd></div>
+    <div><dt>Status</dt><dd>{{ quote.freshness.freshness_label }} · {{ quote.meta.market_status }}</dd></div>
+    <div><dt>Stale</dt><dd>{{ 'Yes — orders rejected' if quote.freshness.stale else 'No' }}</dd></div>
+    <div><dt>Fetched at</dt><dd>{{ quote.meta.fetched_at }}</dd></div>
+    <div><dt>Source terms</dt><dd>{{ quote.meta.attribution }} {{ quote.meta.license }}</dd></div>
+  </dl>
+  <p class="muted">{{ quote.freshness.market_closed_note }}</p>
+  {% endif %}
+  <form method="post" action="{{ url_for('real_trading.order') }}" class="stack">{{ csrf() }}
+    <input type="hidden" name="order_key" value="{{ order_key }}">
+    <div class="two-col">
+      <label>Symbol <input name="symbol" value="{{ symbol }}" required maxlength="40"></label>
+      <label>Asset class
+        <select name="asset_class">
+          <option value="">Detect automatically</option>
+          {% for value in ['stock','etf','crypto','forex','commodity','index','mutual_fund','bond'] %}
+          <option value="{{ value }}"{% if asset_class == value %} selected{% endif %}>{{ value | replace('_', ' ') | capitalize }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </div>
+    <div class="two-col">
+      <label>Side <select name="side"><option value="buy">Buy</option><option value="sell">Sell</option></select></label>
+      <label>Order type <select name="order_type">{% for value in order_types %}<option value="{{ value }}">{{ value | replace('_', ' ') | title }}</option>{% endfor %}</select></label>
+    </div>
+    <div class="three-col">
+      <label>Quantity <input name="units" required placeholder="1.5" maxlength="20"></label>
+      <label>Limit price (limit/stop-limit) <input name="limit_price" placeholder="0.00" maxlength="20"></label>
+      <label>Stop price (stop orders) <input name="stop_price" placeholder="0.00" maxlength="20"></label>
+    </div>
+    <div><button type="submit">Submit paper order</button></div>
+  </form>
+</section>
+
+<section class="metrics" aria-label="Paper account totals">
+  <div><dt>Virtual account value (converted to USD)</dt><dd>{{ summary.total_usd_minor | currency_amount('USD') }}</dd></div>
+  <div><dt>Starting virtual balance</dt><dd>{{ starting_usd_minor | currency_amount('USD') }}</dd></div>
+  <div><dt>Open orders</dt><dd>{{ summary.orders | selectattr('status', 'equalto', 'open') | list | length }}</dd></div>
+</section>
+
+<section class="panel">
+  <h2>Virtual multi-currency wallets</h2>
+  <div class="table-wrap" role="region" aria-label="Virtual wallets" tabindex="0">
+    <table><thead><tr><th scope="col">Currency</th><th scope="col" class="number">Cash</th><th scope="col" class="number">USD value</th></tr></thead>
+    <tbody>{% for wallet in summary.wallets %}
+      <tr><th scope="row">{{ wallet.currency }}</th><td class="number">{{ wallet.cash_minor | currency_amount(wallet.currency) }}</td><td class="number">{{ wallet.usd_minor | currency_amount('USD') }}</td></tr>
+    {% endfor %}</tbody></table>
+  </div>
+  <form method="post" action="{{ url_for('real_trading.convert_currency') }}" class="stack">{{ csrf() }}
+    <div class="three-col">
+      <label>Amount <input name="amount" required placeholder="100.00" maxlength="20"></label>
+      <label>From <input name="from_currency" value="USD" maxlength="3" required></label>
+      <label>To <input name="to_currency" value="EUR" maxlength="3" required></label>
+    </div>
+    <div><button class="secondary" type="submit">Convert virtual currency</button></div>
+  </form>
+  {% for note in summary.conversion_notes %}{% if note.error %}<p class="notice error">Currency conversion warning for {{ note.currency }}: {{ note.error }}</p>{% endif %}{% endfor %}
+</section>
+
+<section class="panel">
+  <div class="section-heading"><h2>Paper positions</h2>
+    <form method="post" action="{{ url_for('real_trading.refresh') }}">{{ csrf() }}<button class="secondary" type="submit">Refresh position quotes</button></form></div>
+  {% if summary.positions %}
+  <div class="table-wrap" role="region" aria-label="Paper positions" tabindex="0">
+    <table><thead><tr><th scope="col">Symbol</th><th scope="col">Class</th><th scope="col" class="number">Quantity</th><th scope="col" class="number">Last price</th><th scope="col" class="number">Native value</th><th scope="col" class="number">Unrealized P&amp;L</th><th scope="col" class="number">USD value</th><th scope="col">Quote source and freshness</th></tr></thead>
+    <tbody>{% for p in summary.positions %}
+      <tr><th scope="row">{{ p.symbol }}</th><td>{{ p.asset_class }}</td><td class="number">{{ p.units_display }}</td>
+        <td class="number">{% if p.last_price_micro %}{{ '%.6f'|format(p.last_price_micro / 1000000) }} {{ p.currency }}{% else %}Unavailable{% endif %}</td>
+        <td class="number">{{ p.native_value_minor | currency_amount(p.currency) if p.native_value_minor is not none else 'Unavailable' }}</td>
+        <td class="number">{{ p.unrealized_minor | currency_amount(p.currency) if p.unrealized_minor is not none else 'Unavailable' }}</td>
+        <td class="number">{{ p.usd_value_minor | currency_amount('USD') }}</td>
+        <td>{{ p.quote_meta.provider or 'Stored quote' }} · {{ p.last_quote_at or 'No timestamp' }} · {{ p.freshness.freshness_label }}{% if p.freshness.stale %} · STALE{% endif %}</td></tr>
+    {% endfor %}</tbody></table>
+  </div>
+  {% else %}<p class="muted">No paper positions yet. Fetch a quote and submit a paper order.</p>{% endif %}
+</section>
+
+<section class="panel">
+  <div class="section-heading"><h2>Paper order history</h2>
+    <form method="post" action="{{ url_for('real_trading.check') }}">{{ csrf() }}<button class="secondary" type="submit">Check open orders</button></form></div>
+  {% if summary.orders %}
+  <div class="table-wrap" role="region" aria-label="Paper orders" tabindex="0">
+    <table><thead><tr><th scope="col">#</th><th scope="col">Submitted</th><th scope="col">Symbol</th><th scope="col">Side / type</th><th scope="col" class="number">Quantity</th><th scope="col">Status</th><th scope="col" class="number">Fill price / fee</th><th scope="col">Action</th></tr></thead>
+    <tbody>{% for o in summary.orders %}
+      <tr><th scope="row">{{ o.id }}</th><td>{{ o.submitted_at }} UTC</td><td>{{ o.symbol }}</td><td>{{ o.side }} · {{ o.order_type | replace('_', ' ') }}</td>
+        <td class="number">{{ (o.units_milliunits / 1000) | round(3) }}</td><td>{{ o.status }}{% if o.triggered %} · stop triggered{% endif %}</td>
+        <td class="number">{% if o.fill_price_micro %}{{ '%.6f'|format(o.fill_price_micro / 1000000) }} {{ o.currency }} · fee {{ o.fee_minor | currency_amount(o.currency) }}{% else %}—{% endif %}</td>
+        <td>{% if o.status == 'open' %}<form method="post" action="{{ url_for('real_trading.cancel', order_id=o.id) }}">{{ csrf() }}<button class="secondary" type="submit">Cancel</button></form>{% else %}—{% endif %}</td></tr>
+    {% endfor %}</tbody></table>
+  </div>
+  {% else %}<p class="muted">No paper orders yet.</p>{% endif %}
+</section>
+
+<section class="panel">
+  <h2>Trade receipts and simulated fill details</h2>
+  {% if summary.fills %}
+  <ul>
+  {% for f in summary.fills %}
+    <li><strong>{{ f.side | title }} {{ (f.units_milliunits / 1000) | round(3) }} {{ f.symbol }}</strong> at {{ '%.6f'|format(f.price_micro / 1000000) }} {{ f.currency }} · fee {{ f.fee_minor | currency_amount(f.currency) }} · {{ f.executed_at }} UTC
+      {% if f.realized_pnl_minor is not none %} · realized P&amp;L {{ f.realized_pnl_minor | currency_amount(f.currency) }}{% endif %}
+      <br><small>Source: {{ f.details.quote.provider or 'unknown' }} · as of {{ f.details.quote.as_of or f.details.quote.fetched_at }} · {{ f.details.quote.market_status }} · {{ f.details.freshness.freshness_label }}{% if f.details.freshness.stale %} (stale){% endif %} · fill model: {{ f.details.fill_model }}</small>
+      <br><small>{{ f.details.assumptions.disclaimer }}{% if f.details.assumptions.currency_conversion %} Currency conversion used {{ f.details.assumptions.currency_conversion.source.provider }} ({{ f.details.assumptions.currency_conversion.source.as_of }}).{% endif %}</small>
+    </li>
+  {% endfor %}
+  </ul>
+  {% else %}<p class="muted">No fills yet.</p>{% endif %}
+</section>
+{% endblock %}

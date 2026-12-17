@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% block title %}Historical learning scenarios · FinOS{% endblock %}
+{% block content %}
+<div class="section-heading"><div><h1>Historical market replay scenarios</h1><p>Only scenarios with sufficient imported licensed historical bars are enabled. Future prices, later news and subsequent disclosures are never shown before their simulated date.</p></div>
+<a class="button secondary" href="{{ url_for('replay.index') }}">All replay workspaces</a></div>
+<section class="panel"><h2>Available and locked scenarios</h2>
+{% for card in cards %}
+<article class="terminal">
+  <h3>{{ card.title }} <span class="tag">{{ 'Enabled' if card.enabled else 'Locked — data unavailable' }}</span></h3>
+  <p>{{ card.description }}</p>
+  <p>Period: {{ card.start }} to {{ card.end }} · Instrument: {% for item in card.instruments %}{{ item.symbol }} · {{ item.venue }} · {{ item.asset_class }} ({{ item.label }}){% if not loop.last %}; {% endif %}{% endfor %}</p>
+  <p>Benchmark: {{ card.benchmark }} · Minimum daily bars: {{ card.min_bars }}</p>
+  {% if card.enabled %}
+  <form method="post" action="{{ url_for('replay.index') }}">{{ csrf() }}
+    <input type="hidden" name="instrument_id" value="{{ card.primary_instrument_id }}">
+    <input type="hidden" name="start_date" value="{{ card.start }}">
+    <button type="submit">Start replay workspace at {{ card.start }}</button>
+  </form>
+  {% else %}<p class="notice error" role="note">Locked: {{ card.reason }} Import instrument identities and licensed history with the admin/CLI workflows or <code>flask fetch-history</code>.</p>{% endif %}
+  <details><summary>Historical event notes ({{ card.events_count }}) — shown only up to the replay date</summary>
+    <ul>{% for event in card.events %}<li><strong>{{ event.date }} · {{ event.title }}</strong> ({{ event.category }})<br>{{ event.description }}<br><small>Source: {{ event.source }} · {{ event.certainty }}</small></li>{% endfor %}</ul>
+  </details>
+</article>
+{% endfor %}
+</section>
+{% endblock %}

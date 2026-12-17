@@ -57,7 +57,15 @@
 
 ## P3 — learning and FinGuide
 
-- [ ] Curriculum, interactive examples, glossary, quiz attempts and mastery, resumable progress, guided tasks backed by domain events, and deterministic FinGuide. AC-17
+- [x] Real-data lessons and interactive examples with source metadata, assumptions and limitations: market cap, volatility, inflation, compound returns, valuation/DCF, dividends, FX, corrections, diversification, bonds, Indian mutual funds/SIP and news literacy (`/real-labs/lessons`). AC-17
+- [x] Dynamic reproducible exercises generated from sourced observations with frozen data, deterministic answers, attempts and competency tracking (`/real-labs/exercises`, migration 50). AC-17
+- [x] Real-data strategy laboratory with chronological training/holdout splits, additional indicators/strategies and extended metrics (`/real-labs/strategies`). AC-19
+- [x] Real macroeconomic simulator and fundamental analysis laboratory with measured observations separated from hypothetical assumptions (`/real-labs/macro`, `/real-labs/fundamentals`). AC-19
+- [x] Portfolio laboratory with real-data allocation, correlation, risk contribution, rebalancing, stress and Monte Carlo projections (`/real-labs/portfolio`). AC-19
+- [x] Historical replay scenario catalogue with availability gates, visible-only benchmark and point-in-time events (`/real-labs/scenarios`). AC-04, AC-18
+- [x] Real-market paper trading mode with sourced quotes/order books, virtual multi-currency wallets and disclosed simulated fills (`/real-trading`). AC-06–10
+- [x] AI tutor allowlisted read-only market-data tools with source/timestamp grounding and instruction-injection controls. AC-17
+- [ ] Curriculum, interactive examples, glossary, quiz attempts and mastery, resumable progress, guided tasks backed by domain events, and deterministic FinGuide. AC-17 (remaining: broader curriculum content and domain-event guidance)
 - [ ] Run and document a beginner usability test. §§2, 8
 
 ## P4 — additional asset classes
@@ -105,6 +113,13 @@
 - [x] Create and restore verified SQLite copies with the online backup API. Test recovery of committed WAL data, sign-in, ledger reconciliation and preservation of existing files. §12 (backup and restore slice)
 - [x] Verify administrator route authorization, immediate role revocation, CSRF, upload size limits and preview/file binding. AC-24 (admin import slice)
 - [ ] Account privacy workflows and remaining recovery tests. AC-23, AC-24
+
+## Real-world data and simulation modes
+
+- [x] Central multi-provider market data engine with fallback, cache, single-flight deduplication, rate limits, exponential backoff, circuit breaker and health persistence (migration 49).
+- [x] Provider settings/health page and authenticated market-data API; no credential values exposed.
+- [x] Real paper trading, real-data lessons/labs, scenario replay gates and AI tools with tests (`tests/test_market_data.py`, `tests/test_real_world.py`).
+- [ ] Crypto/forex replay instruments beyond USD daily equity/ETF import and full sector/geographic holding metadata (documented limitations).
 
 ## P8 — release
 

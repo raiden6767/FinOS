@@ -1,6 +1,7 @@
 import os
 import re
 import secrets
+import threading
 import time
 import sqlite3
 from functools import wraps
@@ -37,6 +38,7 @@ from .journal import journal
 from .learn import learn
 from .lessons import LESSONS
 from . import tutor
+from .ai_context import fill_details, learner_context
 from .coach import coach
 from .labs import labs
 from .replay import replay
@@ -48,9 +50,37 @@ from .spot import (
     submit_order, total_cents, wallet as spot_wallet,
 )
 from .watchlist import symbols as watched_symbols, watchlist
+from .market_data.integration import register_market_data_cli
+from .market_data.routes import bp as market_data_bp
+from .real_trading import real_trading
+from .real_labs import real_labs
 
 STARTING_CASH = 1_000_000
 MAX_UNITS = 10_000_000
+_MARKET_ENGINE_LOCK = threading.Lock()
+_DEFAULT_MARKET_ENGINE = None
+
+
+def market_data_engine():
+    """Return the app-scoped market data engine, or one cached per process outside Flask."""
+    global _DEFAULT_MARKET_ENGINE
+    from flask import current_app, has_app_context  # noqa: PLC0415
+    from .market_data import MarketDataEngine  # noqa: PLC0415
+
+    if has_app_context():
+        override = current_app.config.get("MARKET_DATA_ENGINE")
+        if override is not None:
+            return override
+        with _MARKET_ENGINE_LOCK:
+            engine = current_app.extensions.get("finos_market_data")
+            if engine is None:
+                engine = MarketDataEngine()
+                current_app.extensions["finos_market_data"] = engine
+            return engine
+    with _MARKET_ENGINE_LOCK:
+        if _DEFAULT_MARKET_ENGINE is None:
+            _DEFAULT_MARKET_ENGINE = MarketDataEngine()
+        return _DEFAULT_MARKET_ENGINE
 
 
 def parse_units(value):
@@ -108,8 +138,12 @@ def create_app(config=None):
     register_ledger_cli(app)
     register_backup_cli(app)
     register_admin_cli(app)
+    register_market_data_cli(app)
     app.register_blueprint(admin)
     app.register_blueprint(coach)
+    app.register_blueprint(market_data_bp)
+    app.register_blueprint(real_trading)
+    app.register_blueprint(real_labs)
 
     @app.before_request
     def load_user_and_check_csrf():
@@ -206,6 +240,15 @@ def create_app(config=None):
     def quantity(units):
         whole, fraction = divmod(units, 1000)
         return f"{whole:,}.{fraction:03d}".rstrip("0").rstrip(".")
+
+    @app.template_filter("currency_amount")
+    def currency_amount(minor, currency="USD"):
+        if minor is None:
+            return "Unavailable"
+        prefix = "-" if minor < 0 else ""
+        value = abs(int(minor)) / 100
+        code = str(currency or "").upper()
+        return f"{prefix}{value:,.2f} {code}".strip()
 
     def signed_in(view):
         @wraps(view)
@@ -505,7 +548,36 @@ def create_app(config=None):
             if gain is not None:
                 note = f" Realized {'gain' if gain >= 0 else 'loss'} on the lots sold: {money(abs(gain))}."
         if g.user["tutor_coach"]:
-            session["coach_trade"] = {"side": side, "symbol": symbol, "units": units / 1000, "price_usd": price / 100}
+            fill_row = connection.execute(
+                "SELECT id, executed_at, side, symbol, units, price, total, fee, immediate_order_type "
+                "FROM trades WHERE user_id = ? AND order_id = ?", (user_id, order_id),
+            ).fetchone()
+            settled = connection.execute(
+                "SELECT s.due_session, r.released_session FROM spot_settlements s "
+                "LEFT JOIN spot_settlement_releases r USING (trade_id) "
+                "WHERE s.trade_id = ?", (fill_row["id"],),
+            ).fetchone() if fill_row else None
+            session["coach_trade"] = {
+                "trade_id": fill_row["id"] if fill_row else None,
+                "executed_at_utc": fill_row["executed_at"] if fill_row else None,
+                "side": side,
+                "symbol": symbol,
+                "units": units / 1000,
+                "units_milliunits": units,
+                "price_usd": price / 100,
+                "price_cents": fill_row["price"] if fill_row else price,
+                "gross_value_cents": fill_row["total"] if fill_row else None,
+                "fee_cents": fill_row["fee"] if fill_row else None,
+                "net_cash_change_cents": (
+                    -(fill_row["total"] + fill_row["fee"]) if side == "buy"
+                    else fill_row["total"] - fill_row["fee"]
+                ) if fill_row else None,
+                "order_type": fill_row["immediate_order_type"] if fill_row and fill_row["immediate_order_type"] else "market",
+                "settlement_pending": bool(settled and settled["released_session"] is None),
+                "settlement_due_session": settled["due_session"] if settled else None,
+                "stage": wallet["stage"],
+                "stage_name": MARKET_STAGES[wallet["stage"]],
+            }
         flash(f"{side.capitalize()} filled for {quantity(units)} {symbol} at {money(price)} per unit.{note}", "success")
         return redirect(url_for("portfolio"), code=303)
 
@@ -710,7 +782,7 @@ def create_app(config=None):
         ai_enabled = tutor.enabled()
         ai_answer = ai_error = None
         if request.method == "POST":
-            facts = {
+            facts = fill_details(fill_id) or {
                 "side": fill["side"],
                 "quantity_milliunits": fill["units"],
                 "fill_price_cents": fill["price"],
@@ -721,10 +793,12 @@ def create_app(config=None):
                 "matched_cost_cents": sum(lot["cost"] for lot in allocations) if allocations else None,
                 "realized_gain_cents": review["gain"] if review else None,
             }
+            facts.update(learner_context())
             try:
                 ai_answer = tutor.explain(
                     "Explain this synthetic spot receipt. Cover fees, cash, settlement, and FIFO if present. "
-                    "The order trigger and price history are unknown. Do not infer them.",
+                    "Use only the supplied order, lot, journal and account records. Do not invent missing "
+                    "order triggers or price history.",
                     facts,
                 )
             except tutor.TutorUnavailable:

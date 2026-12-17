@@ -13,6 +13,7 @@ from .indicators import METRICS, OVERLAYS, calculate
 from .inventory import allocate_replay_sale
 from .ledger import post_replay_cash, replay_journal_cash
 from .settlement import release_replay_sales, replay_pending_cash
+from .scenarios import events_visible
 
 replay = Blueprint("replay", __name__, url_prefix="/replay")
 STARTING_CASH = 1_000_000
@@ -171,8 +172,18 @@ def detail(workspace_id):
             "JOIN instruments i ON i.id = d.instrument_id WHERE p.workspace_id = ? ORDER BY p.credited_on DESC, p.id DESC LIMIT 25",
             (workspace_id,),
         ).fetchall()
+        start_date = workspace["start_on"] or workspace["as_of"]
+        start_bar = connection.execute(
+            "SELECT trade_date, close_cents FROM historical_daily_bars WHERE instrument_id = ? "
+            "AND trade_date >= ? AND trade_date <= ? AND batch_id <= ? ORDER BY trade_date LIMIT 1",
+            (instrument["id"], start_date, workspace["as_of"], workspace["batch_ceiling"]),
+        ).fetchone()
     series = [{key: row[key] for key in ("date", "open", "high", "low", "close", "volume")}
               for row in reversed(bars)]
+    benchmark_return = None
+    if start_bar and bars:
+        benchmark_return = bars[0]["close"] / start_bar["close_cents"] - 1 if start_bar["close_cents"] else None
+    timeline_events = events_visible(workspace["as_of"], workspace["start_on"]) if workspace["start_on"] else events_visible(workspace["as_of"])
     equity = cash + sum((quantity * item["close"] + 500) // 1000 for item, quantity in holdings)
     return render_template("replay.html", workspace=workspace, bars=calculate(series)[-120:], mark=bars[0] if bars else None,
                            indicator_metrics=METRICS, indicator_overlays=OVERLAYS,
@@ -184,7 +195,9 @@ def detail(workspace_id):
                            orders=orders, pending=orders and orders[0]["status"] == "open",
                            has_next=has_next, can_order=bool(bars) and instrument_has_next,
                            order_key=secrets.token_hex(16),
-                           fee_bps=current_app.config["SPOT_FEE_BPS"])
+                           fee_bps=current_app.config["SPOT_FEE_BPS"],
+                           benchmark_return=benchmark_return, benchmark_start=start_bar,
+                           timeline_events=timeline_events)
 
 
 @replay.post("/<int:workspace_id>/order")

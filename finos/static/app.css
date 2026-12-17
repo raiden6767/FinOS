@@ -679,3 +679,12 @@ fieldset legend { font-weight: 600; margin-bottom: .3rem; padding: 0; }
 .live-strip figcaption { font-size: .72rem; color: var(--muted); }
 .terminal > .chip { justify-self: start; align-self: start; text-align: center; margin: 0 0 .4rem; }
 .lede-links { margin: 1rem 0 .6rem; }
+
+/* Market data research output */
+.data-json { margin: 0; padding: 1rem; max-height: 36rem; overflow: auto; white-space: pre-wrap; word-break: break-word; font-size: 0.8rem; }
+.two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+.three-col { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; }
+@media (max-width: 700px) { .two-col, .three-col { grid-template-columns: 1fr; } }
+
+/* Real-data learning charts */
+.real-chart { width: 100%; height: auto; max-height: 220px; color: var(--accent, #25e583); margin: 0.5rem 0; }

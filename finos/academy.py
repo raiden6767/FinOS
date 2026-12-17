@@ -8,6 +8,7 @@ from random import Random
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 
 from . import tutor
+from .ai_context import learner_context, lesson_brief
 from .backtest import START_CASH, run_rules
 from .db import get_db
 from .lessons import BY_SLUG
@@ -285,7 +286,8 @@ def play(page):
         if form.get("revision") != str(revision):
             abort(409,"Progress changed. Reload the exercise before continuing.")
         if page=="mentor":
-            context = dict(topic=BY_SLUG[focus][1], correct_and_missed=state.get("scores",{}).get(focus,[0,0]))
+            context = dict(topic=BY_SLUG[focus][1], correct_and_missed=state.get("scores",{}).get(focus,[0,0]),
+                           focus_lesson=lesson_brief(focus), **learner_context())
             try:
                 answer = tutor.explain("Coach this weakness with one example and a new practice question. "
                                        "The counts are correct attempts followed by mistakes.",context)

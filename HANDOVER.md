@@ -2,7 +2,7 @@
 
 This handover records an earlier project snapshot. See the [current project guide](docs/PROJECT_GUIDE.md) for the expanded curriculum, optional AI tutor, and Docker smoke-test status.
 
-State of the project as of the last merge to `main`: 125 tests pass, 42 migrations, no known failing page. Written for whoever picks this up next. `README.md` has the user-facing docs; this file is the map and the gotchas.
+State of the project as of the real-world data integration: the test suite passes, the schema has 50 migrations, and no known page fails. Written for whoever picks this up next. `README.md` has the user-facing docs; `docs/REAL_WORLD_LEARNING.md` and `docs/MARKET_DATA.md` cover the real-data engine and labs; this file is the map and the gotchas.
 
 ## What it is
 
@@ -47,6 +47,7 @@ Config (environment variables): `FINOS_SECRET_KEY`, `FINOS_DATABASE`, `FINOS_HTT
 | Accounts | `account.py` |
 | Migrations | `finos/migrations/001..042`, registered in the list in `finos/db.py` |
 | Styles / scripts | `finos/static/app.css`, `live.js`, `tour.js` |
+| Real-data engine and labs | `finos/market_data/`, `finos/real_core.py`, `finos/real_trading.py`, `finos/real_labs.py`, `finos/scenarios.py`, `finos/ai_market_tools.py`, migrations `049..050` |
 | React islands (only ClickSpark and CountUp) | `frontend/src/main.jsx` → built to `finos/static/dist/islands.js` |
 
 ## Rules that bite
@@ -63,12 +64,13 @@ Config (environment variables): `FINOS_SECRET_KEY`, `FINOS_DATABASE`, `FINOS_HTT
 
 ## Known gaps and open items
 
-1. **The short-selling report was never reproduced.** The user said they could "short sell stocks I do not own". Every normal sell path rejects unowned sells (tested in `test_derivs.py`); only the Shorts page allows shorting, by design. If this resurfaces, get the exact page and clicks.
-2. **Dockerfile untested.**
-3. **Help text accuracy:** written from the code, with the sign-in, replay and portfolio steps checked against the forms. There is no automated check that Help wording matches button labels.
-4. **No real screen-reader testing**, only axe-core.
-5. **Not built:** email/push notifications, intraday bars (the ticket only shows a live-tick strip since you opened the page), a dividends feed on the portfolio, undo-advance, partial fills on plain market orders (depth orders do partial fill), markets-list pagination, a hosted deployment.
-6. **Hosting:** GitHub Pages and Actions cannot host the app (it needs a server and a database). Use Render/Fly.io/a VPS with the Dockerfile and a persistent disk at `/data`.
+1. **Real-data limitations:** provider free tiers may be delayed or unavailable; Yahoo/yfinance is unofficial; replay import supports USD equity/ETF daily bars (crypto scenarios stay locked until compatible data exists); sector/geographic metadata is not supplied by price-history providers; crypto paper fills without an order book use disclosed simulated assumptions. See `docs/REAL_WORLD_LEARNING.md`.
+2. **The short-selling report was never reproduced.** The user said they could "short sell stocks I do not own". Every normal sell path rejects unowned sells (tested in `test_derivs.py`); only the Shorts page allows shorting, by design. If this resurfaces, get the exact page and clicks.
+3. **Dockerfile untested.**
+4. **Help text accuracy:** written from the code, with the sign-in, replay and portfolio steps checked against the forms. There is no automated check that Help wording matches button labels.
+5. **No real screen-reader testing**, only axe-core.
+6. **Not built:** email/push notifications, intraday bars (the ticket only shows a live-tick strip since you opened the page), a dividends feed on the portfolio, undo-advance, partial fills on plain market orders (depth orders do partial fill), markets-list pagination, a hosted deployment.
+7. **Hosting:** GitHub Pages and Actions cannot host the app (it needs a server and a database). Use Render/Fly.io/a VPS with the Dockerfile and a persistent disk at `/data`.
 
 ## Suggested next steps
 

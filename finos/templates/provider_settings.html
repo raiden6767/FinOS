@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+{% block title %}Market data providers · FinOS{% endblock %}
+{% block content %}
+<div class="section-heading">
+  <div><h1>Market data providers</h1>
+    <p>Connection status, capabilities, quota, attribution and last request health. Credentials are read only from backend environment variables.</p></div>
+  <a class="button secondary" href="{{ url_for('market_data.research') }}">Open market data research</a>
+</div>
+<section class="panel">
+  <h2>Health controls</h2>
+  <form method="post" class="stack">{{ csrf() }}
+    <label>Provider to probe
+      <select name="provider">
+        <option value="">Check all configured providers</option>
+        {% for name in provider_names %}<option value="{{ name }}">{{ name }}</option>{% endfor %}
+      </select>
+    </label>
+    <div class="watch-actions">
+      <button name="action" value="check">Run health check</button>
+      <button class="secondary" name="action" value="clear_cache" formnovalidate>Clear in-memory cache</button>
+    </div>
+  </form>
+  <p class="muted">Health checks make lightweight provider requests. Keyed providers report unconfigured until their environment variable is set on the Flask process. Quota is shown when the provider sends it in response headers.</p>
+</section>
+<section class="panel">
+  <h2>Provider status</h2>
+  <div class="table-wrap" role="region" aria-label="Provider status table" tabindex="0">
+    <table>
+      <thead><tr>
+        <th scope="col">Provider</th><th scope="col">Status</th><th scope="col">Credentials</th>
+        <th scope="col">Features</th><th scope="col">Quota</th><th scope="col">Last success</th>
+        <th scope="col">Last error</th><th scope="col">Rate limit / cache</th><th scope="col">Terms and attribution</th>
+      </tr></thead>
+      <tbody>
+      {% for provider in health.providers %}
+        <tr>
+          <th scope="row"><strong>{{ provider.label }}</strong><br><small>{{ provider.name }}</small>
+            {% if provider.homepage %}<br><a href="{{ provider.homepage }}" rel="noopener noreferrer" target="_blank">Provider site</a>{% endif %}
+          </th>
+          <td><span class="chip {{ 'gain' if provider.status == 'ok' else 'loss' if provider.status in ('error', 'degraded') else '' }}">{{ provider.status }}</span><br>
+            <small>latency {{ provider.last_latency_ms ~ ' ms' if provider.last_latency_ms is not none else '—' }}</small></td>
+          <td>{% if provider.configured %}Configured via environment{% else %}Not configured{% endif %}
+            {% if provider.env_vars %}<br><code>{{ provider.env_vars | join(' / ') }}</code>{% else %}<br><small>Keyless</small>{% endif %}
+          </td>
+          <td>{{ provider.capabilities | join(', ') }}</td>
+          <td>{% if provider.quota_remaining is not none %}{{ provider.quota_remaining }}{% if provider.quota_limit is not none %} / {{ provider.quota_limit }}{% endif %}{% if provider.quota_reset_at %}<br><small>reset {{ provider.quota_reset_at }}</small>{% endif %}{% else %}Not reported{% endif %}</td>
+          <td>{{ provider.last_success_at or 'Never in this database' }}{% if provider.last_endpoint %}<br><small>{{ provider.last_endpoint }}</small>{% endif %}</td>
+          <td>{% if provider.last_error_at %}{{ provider.last_error_at }}<br><small>{{ provider.last_error }}</small>{% else %}None recorded{% endif %}</td>
+          <td>{{ provider.rate_limit.calls }} calls / {{ provider.rate_limit.period_seconds }}s<br>
+            <small>cache TTLs (seconds): {{ provider.cache_ttl_seconds.items() | list | join(', ') }}</small></td>
+          <td><small>{{ provider.attribution }} {{ provider.license }}</small></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

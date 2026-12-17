@@ -2,7 +2,7 @@
 
 [Project guide](docs/PROJECT_GUIDE.md) · [University project proposal](docs/PROJECT_PROPOSAL.md)
 
-[Workshop guide and audit](docs/WORKSHOPS.md) · [Project report](docs/submission/FinOS_Project_Report.pdf)
+[Workshop guide and audit](docs/WORKSHOPS.md) · [Project report](docs/submission/FinOS_Project_Report.pdf) ? [Market data engine](docs/MARKET_DATA.md)
 
 Classroom submission files are available as [proposal PDF](docs/submission/FinOS_Project_Proposal.pdf), [editable Word proposal](docs/submission/FinOS_Project_Proposal.docx), and [PowerPoint presentation](docs/submission/FinOS_Presentation.pptx).
 
@@ -119,7 +119,7 @@ Open a simulated spot receipt to see **Trade autopsy**, covering accepted orders
 
 Each learner can also paste their own key under **Settings → AI tutor**. It is stored on that account only and never displayed again (the database holds it as plain text, so protect the database file). Environment variables below remain the server-wide fallback.
 
-Open **Learn → AI tutor** to ask a question with optional lesson context. On a portfolio challenge result or synthetic spot receipt, choose **Explain with AI**. FinOS calculates the figures locally and sends the relevant data to the configured model server only when requested.
+Open **Learn → AI tutor** to ask a question with optional lesson context. On a portfolio challenge result or synthetic spot receipt, choose **Explain with AI**. FinOS calculates the figures locally and sends the relevant data to the configured model server only when requested. The page-aware tutor dock and every AI action include the signed-in learner's bounded practice context (learning profile and progress, synthetic portfolio, holdings, derivatives, orders, recent fills, journal entries, and relevant page text/route facts). Credentials, account identifiers and API keys are excluded, and quiz generation sends only the focus topic.
 
 **OpenAI:** Set `FINOS_OPENAI_API_KEY` in the environment that starts Flask. The default model is `gpt-4.1-mini`. Set `FINOS_OPENAI_MODEL` to use another model that supports the Responses API.
 
@@ -160,6 +160,21 @@ Trade and replay charts offer optional SMA, EMA, WMA and Bollinger overlays. Exp
 
 The indicators use closes unless stated otherwise. SMA and WMA use 10 bars, with WMA weights rising from 1 to 10. EMA seeds from a 10-bar mean and smooths with 2/11. Bollinger Bands use that 10-bar SMA plus and minus twice the population standard deviation. RSI uses 14 changes with Wilder smoothing, and ATR uses a 14-bar Wilder-smoothed true range. MACD is EMA(12) minus EMA(26), with a 9-bar EMA signal and their difference as the histogram. ROC compares with the close 10 bars earlier. Stochastic %K locates the close within the 14-bar high-low range. OBV adds or subtracts volume according to the close’s direction. MFI compares the positive and negative typical-price volume flows over 14 changes. Price indicators display in USD, OBV in volume units and ROC in percent. Warm-up and missing volume appear as dashes. RSI and MFI show 50 when both directions are zero.
 
+## Real-world learning, paper trading and labs
+
+FinOS now connects the market data engine directly to education and practice. The synthetic simulator remains a separate mode; historical replay and real-market paper trading are labeled separately everywhere.
+
+- **Real-data lessons** at `/real-labs/lessons` (also linked from relevant lessons): market cap, volatility, inflation, compound returns, valuation/DCF, dividends, FX, corrections, diversification, bonds, Indian mutual funds/SIP and news literacy, each with interactive inputs, charts, source metadata, assumptions and limitations.
+- **Real-market paper trading** at `/real-trading`: virtual multi-currency wallets, market/limit/stop-loss/stop-limit orders, sourced crypto order-book fills, disclosed fee/spread/slippage assumptions, stale quote rejection, detailed simulated receipts and account isolation. No real brokerage connection exists.
+- **Historical replay scenarios** at `/real-labs/scenarios` (linked from Replay): 2008 crisis, 2020 crash, crypto cycles, 2022 tightening, Indian correction proxy, earnings/split event and euro proxy. Scenarios unlock only when sufficient imported licensed bars cover their range. Replay detail shows a visible-data buy-and-hold benchmark and only events dated up to the simulated clock.
+- **Real-data strategy lab** at `/real-labs/strategies`: MA crossover, RSI, MACD, Bollinger Bands, momentum, mean reversion, DCA, grid, rebalancing, buy-and-hold and user rules with training/holdout metrics including CAGR, volatility, Sharpe, Sortino, drawdown, win rate, profit factor, costs and benchmark-relative return.
+- **Macro and fundamental labs** at `/real-labs/macro` and `/real-labs/fundamentals`: FRED/World Bank/Treasury observations plus clearly hypothetical scenario assumptions; company statement analysis, ratio comparisons and DCF sensitivity using Twelve Data/Finnhub/Yahoo/SEC data.
+- **Portfolio lab** at `/real-labs/portfolio`: multi-asset allocations, correlation, risk contribution, rebalancing, benchmark comparison, hypothetical stress shocks and seeded Monte Carlo projections.
+- **Dynamic exercises** at `/real-labs/exercises`: frozen, reproducible exercises generated from real observations with deterministic answers, owner isolation and competency tracking. **India lab** at `/real-labs/india`: NSE/BSE symbols, MFAPI NAV/SIP in INR, FX conversion and session-hour education.
+- **AI tutor read-only tools**: quotes, history, financials, comparisons, macro series, news, portfolio risk, saved backtests and read-only exercise generation, with source/timestamp grounding and refusal of unknown or write actions.
+
+See [docs/REAL_WORLD_LEARNING.md](docs/REAL_WORLD_LEARNING.md) for modes, assumptions, data validation, quota controls and limitations.
+
 ## Tests
 
 Run with the virtual environment’s Python:
@@ -171,6 +186,21 @@ python -m unittest discover -s tests -v
 ## Configuration
 
 The development server is for local use. Set a long random `FINOS_SECRET_KEY` in the environment to keep sessions valid across restarts. By default, each process uses a random key. Configure `FINOS_HTTPS=1` when serving over HTTPS to mark the session cookie Secure. Public deployment would also require a production WSGI server and rate limiting for authentication.
+
+### Real and delayed market data
+
+FinOS includes a separate multi-provider market data engine for research. Synthetic practice prices remain the default simulation mode and real/synthetic data is never silently mixed. Keyed providers are optional and read credentials only from backend environment variables: `FINOS_TWELVEDATA_API_KEY`, `FINOS_FINNHUB_API_KEY` and `FINOS_FRED_API_KEY` (`.env.example` lists aliases and optional settings without real values). Keyless adapters cover Yahoo Finance via `yfinance`, Binance public API and public historical datasets, Kraken, Coinbase Exchange, Frankfurter exchange rates, SEC EDGAR, World Bank, US Treasury Fiscal Data, DeFiLlama, Alternative.me Fear & Greed and MFAPI for Indian mutual funds. See [docs/MARKET_DATA.md](docs/MARKET_DATA.md).
+
+Open **Market data** (`/market-data/`) or use authenticated `/api/market-data/...` endpoints for quotes, OHLCV history, financial statements, news, dividends, splits, crypto order books and macro series. Every response includes provider, source, fetched timestamp, as-of time, currency, real-time/delayed status, adjusted status, attribution and license metadata. Provider connection status, capabilities, quota, last success and errors are at `/market-data/providers`; health persists in migration 49.
+
+Provider daily history can be imported for replay and backtests with provenance and no look-ahead beyond `--retrieved-on`:
+
+```sh
+python -m flask --app finos fetch-history AAPL --venue XNAS --asset-class equity \
+  --start 2024-01-02 --end 2024-03-01 --retrieved-on 2024-03-01
+```
+
+Use unadjusted bars (`adjusted=False`, the default) with dividend replay; use adjusted bars for price-return backtests. Currency conversion uses rates dated on or before each bar. See the market data guide for caching, rate limits, retries, fallbacks and licensing notes.
 
 ### Historical Strategy Lab
 

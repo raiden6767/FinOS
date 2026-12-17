@@ -1,17 +1,22 @@
 """Interactive AI tutor: page-aware chat and optional after-trade coaching."""
 
 import json
+import re
 import time
 
 from flask import Blueprint, current_app, g, jsonify, request, session
 
 from . import tutor
+from .ai_context import account_snapshot, page_context
+from .ai_market_tools import TOOL_SPECS, execute_tool
 from .db import get_db
 from .academy import load as academy_state, weakness
 
 coach = Blueprint("coach", __name__)
 SENT = {}      # user id -> recent request times; ponytail: per-process limiter, use shared storage if run multi-worker
 LIMIT = 20     # requests per minute per account
+MAX_PAGE_TEXT = 8000
+MAX_PAGE_ITEMS = 80
 
 
 def throttled(user_id):
@@ -29,14 +34,33 @@ def safe_snapshot():
         return {}
 
 
+def safe_page_context(raw_path):
+    try:
+        return page_context(raw_path)
+    except Exception:      # an unsupported or malformed page path must not stop chat
+        current_app.logger.exception("tutor page context failed")
+        return {}
+
+
 def snapshot():
     user = g.user
     practice, _ = academy_state()
     topic = weakness(practice)
     held = [{"symbol": r["symbol"], "units": r["units"] / 1000}
             for r in get_db().execute("SELECT symbol, units FROM positions WHERE user_id = ? AND units > 0", (user["id"],))]
-    return {"teaching_level": practice.get("level","Beginner"), "learning_goal": practice.get("goal","Investing"), "study_focus": topic, "correct_and_missed": practice.get("scores", {}).get(topic, [0, 0]), "cash_usd": user["cash"] / 100, "trading_day": user["day"] + 1, "session_stage": user["stage"] + 1,
-            "holdings": held[:15], "note": "All prices are synthetic practice data."}
+    data = account_snapshot()
+    return {
+        "teaching_level": data["learner"]["teaching_level"],
+        "learning_goal": data["learner"]["learning_goal"],
+        "study_focus": data["learner"]["study_focus"],
+        "correct_and_missed": practice.get("scores", {}).get(topic, [0, 0]),
+        "cash_usd": user["cash"] / 100,
+        "trading_day": user["day"] + 1,
+        "session_stage": user["stage"] + 1,
+        "holdings": held[:15],
+        "note": data["note"],
+        "account": data,
+    }
 
 
 def ask(task, context, as_json=False):
@@ -47,9 +71,24 @@ def ask(task, context, as_json=False):
     if throttled(g.user["id"]):
         return jsonify(error="Slow down a little and try again in a minute."), 429
     try:
-        return jsonify(answer=tutor.explain(task, context, as_json))
+        return jsonify(answer=tutor.explain(task, context, as_json, tool_executor=execute_tool,
+                                           tool_specs=TOOL_SPECS))
     except tutor.TutorUnavailable as exc:
         return jsonify(error=tutor.UNAVAILABLE_MESSAGE + (f" ({exc.reason})" if exc.reason else "")), 503
+
+
+def parse_structured_reply(raw):
+    text = raw.strip()
+    if text.startswith("```"):
+        text = re.sub(r"^```(?:json)?\s*", "", text)
+        text = re.sub(r"\s*```$", "", text).strip()
+    try:
+        return json.loads(text)
+    except ValueError:
+        start, end = text.find("{"), text.rfind("}")
+        if start != -1 and end > start:
+            return json.loads(text[start:end + 1])
+        raise
 
 
 @coach.post("/tutor/chat")
@@ -63,24 +102,37 @@ def chat():
     except (ValueError, TypeError, KeyError):
         history = []
     try:
-        items = [{"i": int(t["i"]), "text": str(t["text"])[:80]} for t in json.loads(request.form.get("targets", "[]"))[:40]]
+        items = [{"i": int(t["i"]), "text": str(t["text"])[:80]} for t in json.loads(request.form.get("targets", "[]"))[:MAX_PAGE_ITEMS]]
     except (ValueError, TypeError, KeyError):
         items = []
-    context = {"learner_message": message, "conversation_so_far": history, "page": request.form.get("page", "")[:80],
-               "items_on_page": items, "account": safe_snapshot()}
+    page = request.form.get("page", "")[:300]
+    page_text = request.form.get("page_text", "").replace("\x00", "").strip()[:MAX_PAGE_TEXT]
+    context = {
+        "learner_message": message,
+        "conversation_so_far": history,
+        "page": page,
+        "page_title": request.form.get("page_title", "")[:160],
+        "page_text": page_text,
+        "items_on_page": items,
+        "page_context": safe_page_context(page),
+        "account": safe_snapshot(),
+    }
     reply = ask("Match vocabulary and detail to the account teaching level and learning goal. Continue the tutoring conversation. Reply as JSON: "
                 '{"answer":"short plain-text reply","steps":[{"target":<i from items_on_page>,"title":"3-6 words","text":"1-2 sentences"}]}. '
                 "Give steps (2 to 6, in order) only when the learner asks how to do something on this page or wants a walkthrough; "
                 "otherwise steps is []. Each step must point at an item that is really needed for the task.", context, True)
     if reply.status_code != 200:
         return reply
-    raw = reply.get_json()["answer"].strip().removeprefix("```json").removesuffix("```").strip()
+    raw = reply.get_json()["answer"].strip()
     try:
-        data = json.loads(raw)
+        data = parse_structured_reply(raw)
+        if not isinstance(data, dict):
+            raise ValueError
         valid = {t["i"] for t in items}
         steps = [{"target": t["target"], "title": str(t["title"])[:60], "text": str(t["text"])[:320]}
-                 for t in data.get("steps", [])[:6] if isinstance(t["target"], int) and t["target"] in valid]
-        return jsonify(answer=str(data["answer"])[:1500], steps=steps)
+                 for t in data.get("steps", [])[:6]
+                 if isinstance(t, dict) and isinstance(t.get("target"), int) and t["target"] in valid]
+        return jsonify(answer=str(data.get("answer", raw))[:1500], steps=steps)
     except (ValueError, TypeError, KeyError, AttributeError):
         return jsonify(answer=raw[:1500], steps=[])      # the model ignored the format: still show what it said
 
@@ -95,4 +147,3 @@ def hint():
     return ask("The learner just made this practice trade. In two or three short sentences, say what is worth noticing "
                "(position size, diversification, cash left, what to watch next) and end with one thing to try. No predictions.",
                {"trade": trade, "account": safe_snapshot()})
-

@@ -53,7 +53,9 @@ def parse_history(connection, data, cutoff, file_format='csv'):
     return bars
 
 
-def import_history(connection, data, source_url, retrieved_on, permission_note, dry_run, audit=None, file_format='csv'):
+def import_history(connection, data, source_url, retrieved_on, permission_note, dry_run, audit=None,
+                   file_format='csv', provider="file", adjusted=False, currency="USD",
+                   source_attribution=""):
     validate_source(source_url, retrieved_on, permission_note)
     checksum = hashlib.sha256(data).hexdigest()
     with connection:
@@ -72,10 +74,13 @@ def import_history(connection, data, source_url, retrieved_on, permission_note, 
         if dry_run:
             return f"Validated {len(bars)} historical bars. SHA-256: {checksum}"
         batch_id = connection.execute(
-            "INSERT INTO historical_batches (id, source_url, permission_note, retrieved_on, sha256, row_count) "
+            "INSERT INTO historical_batches (id, source_url, permission_note, retrieved_on, sha256, row_count, "
+            "provider, adjusted, currency, source_attribution) "
             "SELECT MAX(COALESCE((SELECT MAX(id) FROM historical_batches), 0), "
-            "COALESCE((SELECT MAX(id) FROM historical_batch_archive), 0)) + 1, ?, ?, ?, ?, ?",
-            (source_url, permission_note, retrieved_on, checksum, len(bars)),
+            "COALESCE((SELECT MAX(id) FROM historical_batch_archive), 0)) + 1, ?, ?, ?, ?, ?, ?, ?, ?, ?",
+            (source_url, permission_note, retrieved_on, checksum, len(bars),
+             str(provider)[:60], 1 if adjusted else 0, str(currency or "USD").upper()[:3],
+             str(source_attribution)[:500]),
         ).lastrowid
         connection.executemany(
             "INSERT INTO historical_daily_bars VALUES (?, ?, ?, ?, ?, ?, ?, ?)",

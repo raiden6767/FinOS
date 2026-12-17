@@ -16,6 +16,7 @@ from flask import Blueprint, abort, current_app, flash, g, redirect, render_temp
 from werkzeug.security import check_password_hash
 
 from . import tutor
+from .ai_context import learner_context
 from .academy import HISTORY, INDEX, MISSIONS, load, save, today, weakness, curves, points
 from .backup import verify, copy_verified
 from .db import get_db
@@ -252,17 +253,24 @@ def view(page):
                 except (ValueError,OSError,KeyError,TypeError):
                     answer="Provider unavailable. No quote was substituted."
             elif action in ("ai","roadmap") and page in ("plan","chart","review"):
-                context=dict(level=state.get("level","Beginner"),goal=state.get("goal","Investing"),topic=focus[1])
+                context=dict(level=state.get("level","Beginner"),goal=state.get("goal","Investing"),topic=focus[1],
+                             **learner_context())
                 if page=="chart":
-                    context["last_10_bars_cents"]=data["bars"][-10:]
+                    context.update(last_10_bars_cents=data["bars"][-10:], indicator_readings=data["readings"],
+                                   fibonacci_levels=data["fib"], sessions=len(data["bars"]),
+                                   latest_date=data["bars"][-1]["date"])
                 if page=="review":
-                    context["week_cents"]=data["weekly"]
+                    context.update(week_cents=data["weekly"], month_cents=data["monthly"],
+                                   habits_cents=data["habits"], moods=data["moods"])
                 task={"plan":"Generate a fictional market shock and a decision exercise with worked consequences.",
                       "chart":"Explain this chart and indicators, with uncertainty and no recommendations.",
                       "review":"Explain this seven-day performance and propose one study exercise."}[page]
                 if page=="plan":
                     context.update(minutes=state.get("minutes",20), day=str(today()),
-                                   correct_and_missed=state.get("scores",{}).get(focus[0],[0,0]))
+                                   correct_and_missed=state.get("scores",{}).get(focus[0],[0,0]),
+                                   learning_style=state.get("style"), profile=state.get("profile",{}),
+                                   milestones={key:len(value) for key,value in state.get("achievements",{}).items()},
+                                   skills=state.get("skills",{}))
                     if action=="roadmap":
                         task="Build a practical timed study plan for today. Adapt to the recorded mistakes, goal, difficulty and time available."
                 answer=tutor.explain(task,context)

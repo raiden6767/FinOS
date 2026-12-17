@@ -57,6 +57,42 @@ class TutorKeyTest(FinOSTest):
         with mock.patch.object(tutor, "explain", return_value="Plain text, not JSON."):
             self.assertEqual(self.post("/tutor/chat", message="Hi").get_json(), {"answer": "Plain text, not JSON.", "steps": []})
 
+    def test_api_requests_get_complete_safe_account_and_page_context(self):
+        import json
+        from unittest import mock
+        self.register()
+        self.save(tutor_key="sk-secret-1234", tutor_base_url="", tutor_model="", coach="1")
+        self.post("/markets/AAPL", side="buy", units="1", **self.order("AAPL"))
+        with mock.patch.object(tutor, "explain", return_value="Context received.") as ask:
+            reply = self.post(
+                "/tutor/chat", message="How is my AAPL position doing?", page="/markets/AAPL",
+                page_title="AAPL · FinOS", page_text="Buy AAPL synthetic price $190.00",
+                history="[]", targets='[{"i":0,"text":"Order ticket"}]',
+            )
+            self.assertEqual(reply.status_code, 200)
+            context = ask.call_args.args[1]
+            self.assertEqual(context["page_context"]["instrument"]["symbol"], "AAPL")
+            self.assertIn("recent_bars", context["page_context"]["instrument"])
+            self.assertEqual(context["page_context"]["instrument"]["held_milliunits"], 1000)
+            account = context["account"]["account"]
+            self.assertEqual(account["portfolio"]["holdings"][0]["symbol"], "AAPL")
+            self.assertEqual(account["portfolio"]["recent_fills"][0]["fee_cents"], 0)
+            self.assertIn("learner", account)
+            self.assertIn("learning", account)
+            serialized = json.dumps(context)
+            for secret in ("user_id", "password_hash", "sk-secret-1234", "tutor_key", "recovery"):
+                self.assertNotIn(secret, serialized)
+            self.post("/tutor/hint")
+            trade = ask.call_args.args[1]["trade"]
+            self.assertEqual(trade["fee_cents"], 0)
+            self.assertEqual(trade["gross_value_cents"], 19000)
+            fill_reply = self.post("/fills/1")
+            self.assertEqual(fill_reply.status_code, 200)
+            fill_context = ask.call_args.args[1]
+            self.assertEqual(fill_context["fee_cents"], 0)
+            self.assertEqual(fill_context["fifo_lots"], [])
+            self.assertIn("account", fill_context)
+
     def test_no_password_needed_blank_key_keeps_saved_one(self):
         self.register()
         self.save(tutor_key="sk-secret-1234", tutor_base_url="", tutor_model="", coach="1")

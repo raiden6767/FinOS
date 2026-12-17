@@ -1,0 +1,87 @@
+{% extends 'base.html' %}
+{% block title %}Real-data strategy lab · FinOS{% endblock %}
+{% block content %}
+<div class="section-heading"><div><h1>Real-data strategy lab</h1><p>Backtest strategies on sourced historical daily bars with a chronological 70/30 training/holdout split. Historical performance is not a prediction.</p></div>
+<a class="button secondary" href="{{ url_for('labs.index') }}">Imported-bar Strategy Lab</a></div>
+<section class="panel"><h2>Configure a strategy</h2>
+<form method="get" class="stack">
+<input type="hidden" name="run" value="1">
+<div class="three-col">
+  <label>Symbol <input name="symbol" value="{{ args.get('symbol', 'AAPL') }}" required></label>
+  <label>Asset class <input name="asset_class" value="{{ args.get('asset_class', '') }}" placeholder="auto"></label>
+  <label>Provider (optional) <input name="provider" value="{{ args.get('provider', '') }}"></label>
+</div>
+<div class="two-col">
+  <label>Start <input type="date" name="start" value="{{ args.get('start', '') }}"></label>
+  <label>End <input type="date" name="end" value="{{ args.get('end', '') }}"></label>
+</div>
+<div class="two-col">
+  <label>Strategy <select name="strategy">{% for key, label in strategies.items() %}<option value="{{ key }}"{% if args.get('strategy', 'sma_crossover') == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+  <label class="check"><input type="checkbox" name="adjusted" value="1"{% if args.get('adjusted', '1') in ('1', 'true', 'yes', 'on') %} checked{% endif %}> Request adjusted history where supported</label>
+</div>
+<div class="two-col">
+  <label>Fast window / short window <input name="fast" value="{{ args.get('fast', '20') }}"></label>
+  <label>Slow window <input name="slow" value="{{ args.get('slow', '50') }}"></label>
+</div>
+<div class="three-col">
+  <label>RSI lower <input name="lower" value="{{ args.get('lower', '30') }}"></label>
+  <label>RSI upper <input name="upper" value="{{ args.get('upper', '70') }}"></label>
+  <label>Momentum threshold / mean gap <input name="threshold" value="{{ args.get('threshold', '0') }}"></label>
+</div>
+<div class="three-col">
+  <label>Mean-reversion gap (%) <input name="gap" value="{{ args.get('gap', '5') }}"></label>
+  <label>DCA installment / grid budget <input name="installment" value="{{ args.get('installment', '100') }}"></label>
+  <label>Cadence (sessions) <input name="cadence" value="{{ args.get('cadence', '21') }}"></label>
+</div>
+<div class="three-col">
+  <label>Second symbol (rebalance) <input name="second" value="{{ args.get('second', 'SPY') }}"></label>
+  <label>First weight (%) <input name="weight" value="{{ args.get('weight', '60') }}"></label>
+  <label>Grid lower / upper <input name="grid_lower" value="{{ args.get('grid_lower', '') }}" placeholder="optional"></label>
+</div>
+<div class="three-col">
+  <label>Grid upper <input name="grid_upper" value="{{ args.get('grid_upper', '') }}"></label>
+  <label>Grid intervals <input name="rungs" value="{{ args.get('rungs', '6') }}"></label>
+  <label>User-rule entry indicator <select name="entry_indicator">{% for key, label in indicators.items() %}<option value="{{ key }}"{% if args.get('entry_indicator', 'sma_gap') == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+</div>
+<div class="three-col">
+  <label>Entry comparison <select name="entry_operator">{% for key, label in operators.items() %}<option value="{{ key }}"{% if args.get('entry_operator', 'gte') == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+  <label>Entry threshold <input name="entry_threshold" value="{{ args.get('entry_threshold', '0') }}"></label>
+  <label>Allocation / stop (%) <input name="allocation" value="{{ args.get('allocation', '60') }}"></label>
+</div>
+<div class="two-col">
+  <label>Exit indicator <select name="exit_indicator">{% for key, label in indicators.items() %}<option value="{{ key }}"{% if args.get('exit_indicator', 'sma_gap') == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+  <label>Exit operator <select name="exit_operator">{% for key, label in operators.items() %}<option value="{{ key }}"{% if args.get('exit_operator', 'lte') == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+</div>
+<div class="two-col"><label>Exit threshold <input name="exit_threshold" value="{{ args.get('exit_threshold', '-1') }}"></label><label>Stop (%) <input name="stop" value="{{ args.get('stop', '5') }}"></label></div>
+<div><button type="submit">Run real-data backtest</button></div>
+</form>
+</section>
+{% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+{% if result %}
+<section class="panel">
+  <h2>{{ result.headline }}</h2>
+  <p class="muted">{{ result.start }} to {{ result.end }} · {{ result.count }} daily bars · {{ result.periods_per_year }} periods/year · Provider {{ result.source.provider }} · as of {{ result.source.as_of or result.source.fetched_at }} · {{ result.source.market_status }}{% if result.source.adjusted is not none %} · adjusted: {{ result.source.adjusted }}{% endif %}</p>
+  <p>{{ result.source.attribution }} {{ result.source.license or '' }}{% if result.source.adjustment_note %} {{ result.source.adjustment_note }}{% endif %}</p>
+  {% if result.warnings %}<ul class="notice error">{% for warning in result.warnings %}<li>{{ warning }}</li>{% endfor %}</ul>{% endif %}
+  {% if result.equity_points %}<svg class="real-chart" viewBox="0 0 640 180" role="img" aria-label="Holdout equity curve"><polyline points="{{ result.equity_points }}" fill="none" stroke="currentColor" stroke-width="2"/></svg>{% endif %}
+  {% for label, part in [('Training period', result.training), ('Holdout period', result.holdout)] %}
+  <h3>{{ label }}</h3>
+  <dl class="receipt-grid">
+    <div><dt>Total return</dt><dd>{{ '%+.2f%%'|format(part.total_return * 100) }}</dd></div>
+    <div><dt>CAGR</dt><dd>{{ '%+.2f%%'|format(part.cagr * 100) if part.cagr is not none else 'Unavailable' }}</dd></div>
+    <div><dt>Annualised volatility</dt><dd>{{ '%.2f%%'|format(part.annualized_volatility * 100) if part.annualized_volatility is not none else 'Unavailable' }}</dd></div>
+    <div><dt>Sharpe ratio</dt><dd>{{ '%.2f'|format(part.sharpe) if part.sharpe is not none else 'Unavailable' }}</dd></div>
+    <div><dt>Sortino ratio</dt><dd>{{ '%.2f'|format(part.sortino) if part.sortino is not none else 'Unavailable' }}</dd></div>
+    <div><dt>Maximum drawdown</dt><dd>{{ '%.2f%%'|format(part.drawdown * 100) }}</dd></div>
+    <div><dt>Win rate</dt><dd>{{ '%.2f%%'|format(part.win_rate * 100) if part.win_rate is not none else 'Unavailable' }}</dd></div>
+    <div><dt>Profit factor</dt><dd>{{ '%.2f'|format(part.profit_factor) if part.profit_factor is not none else 'Unavailable' }}</dd></div>
+    <div><dt>Buy-and-hold benchmark</dt><dd>{{ '%+.2f%%'|format(part.benchmark * 100) }}</dd></div>
+    <div><dt>Benchmark-relative return</dt><dd>{{ '%+.2f%%'|format(part.benchmark_relative * 100) if part.benchmark_relative is defined else 'Unavailable' }}</dd></div>
+    <div><dt>Transaction costs</dt><dd>{{ part.costs | money }}</dd></div>
+    <div><dt>Fills</dt><dd>{{ part.trades | length }}</dd></div>
+  </dl>
+  {% endfor %}
+  <ul class="muted">{% for note in result.notes %}<li>{{ note }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% endblock %}

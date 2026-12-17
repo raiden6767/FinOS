@@ -56,7 +56,19 @@
   <div><dt>Realized P&amp;L</dt><dd>{{ '+' if realized > 0 else '' }}{{ realized | money }}</dd></div>
   <div><dt>Unrealized P&amp;L</dt><dd>{{ '+' if unrealized > 0 else '' }}{{ unrealized | money }}</dd></div>
   <div><dt>Dividend income</dt><dd>{{ dividend_income | money }}</dd></div>
+  <div><dt>Buy-and-hold benchmark</dt><dd>{{ ('%+.2f%%' | format(benchmark_return * 100)) if benchmark_return is not none else 'Unavailable' }}</dd></div>
 </dl>
+<p class="muted">Benchmark: buy and hold {{ instrument.symbol }} from the first visible session{% if benchmark_start %} ({{ benchmark_start.trade_date }}){% endif %} to the simulated date {{ workspace.as_of }}, using only visible data within this workspace's batch ceiling. Mode: Historical replay · Sourced historical bars · Simulated execution.</p>
+{% if timeline_events %}
+<section class="panel" aria-label="Historical events visible at the simulated date">
+  <h2>Events visible at the simulated date</h2>
+  <p class="muted">Only events dated on or before {{ workspace.as_of }} in the workspace period are shown. Entries distinguish verified facts from market observations; headlines and events are for education, not causal proof.</p>
+  <ul>{% for event in timeline_events %}
+    <li><strong>{{ event.date }} · {{ event.title }}</strong> <span class="tag">{{ event.category }}</span><br>
+      {{ event.description }} <small>Source: {{ event.source }} · {{ event.certainty }}</small></li>
+  {% endfor %}</ul>
+</section>
+{% endif %}
 {% if instruments | length > 1 %}
 <nav class="replay-instruments" aria-label="Workspace instruments">
   {% for item in instruments %}<a href="{{ url_for('replay.detail', workspace_id=workspace.id, instrument=item.id) }}"{% if item.id == instrument.id %} aria-current="page"{% endif %}>{{ item.symbol }} · {{ item.venue }}</a>{% endfor %}

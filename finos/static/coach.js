@@ -13,13 +13,18 @@
     const r = await fetch(url, { method: "POST", body });
     return r.json().catch(() => ({ error: r.status === 400 ? "This page expired. Reload it and ask again." : `The server returned an unexpected reply (HTTP ${r.status}).` }));
   };
+  const pageFields = () => ({
+    page: location.pathname + location.search,
+    page_title: document.title,
+    page_text: (document.querySelector("main")?.innerText || "").replace(/\s+/g, " ").trim().slice(0, 8000),
+  });
   document.querySelector("[data-coach-open]").addEventListener("click", () => { dock.showModal(); input.focus(); });
   form.addEventListener("submit", async e => {
     e.preventDefault();
     const message = input.value.trim(); if (!message) return;
     input.value = ""; add("learner", message);
     const wait = add("tutor wait", "Thinking…"); form.querySelector("button").disabled = true;
-    const data = await call(dock.dataset.chat, { message, history: JSON.stringify(turns), page: location.pathname, targets: JSON.stringify(collect()) });
+    const data = await call(dock.dataset.chat, { message, history: JSON.stringify(turns), ...pageFields(), targets: JSON.stringify(collect()) });
     wait.remove(); form.querySelector("button").disabled = false;
     const text = data.answer || data.error || "No answer.";
     add(data.answer ? "tutor" : "tutor error", text);

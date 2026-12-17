@@ -28,6 +28,8 @@ To keep a demo separate from your existing data on Bash, set `FINOS_DATABASE` to
 | Historical replay | Import daily bars and run a separate virtual portfolio through recorded sessions. Advance or play, submit next-open orders, copy or restart a workspace, and save or restore checkpoints. View replay reports and exports. |
 | Strategy Lab | Compare rule-based backtests, including moving averages, dollar-cost averaging, price grids, rebalancing, and simulated copy strategies. Run seeded Monte Carlo simulations and use calculators for returns, position sizing, fees, options, and bonds. |
 | Account and dataset tools | Register, sign in, reset a password with a recovery code, change credentials, download account data, archive an account, or start fresh. Local administrators can review and import datasets, inspect provenance and audit history, and roll back eligible batches. |
+| Market data engine | Research real or delayed data across keyed (Twelve Data, Finnhub, FRED) and keyless providers (Yahoo Finance via yfinance, Binance, Kraken, Coinbase, Frankfurter, SEC EDGAR, World Bank, US Treasury, DeFiLlama, Fear & Greed, MFAPI). See [market data engine](MARKET_DATA.md), `/market-data/`, and provider health at `/market-data/providers`. |
+| Real-world learning and labs | Real-data lessons (`/real-labs/lessons`), real-market paper trading (`/real-trading`), historical replay scenarios (`/real-labs/scenarios`), real-data strategies (`/real-labs/strategies`), macro/fundamental/portfolio/India labs, frozen dynamic exercises and read-only AI tutor market tools. See [real-world learning](REAL_WORLD_LEARNING.md). |
 
 For detailed behavior and examples, see the [README](../README.md). The [PRD](../PRD.md) records original requirements, including proposed capabilities.
 
@@ -43,7 +45,7 @@ The **Market event simulator** applies a fictional rate hike or earnings miss to
 
 ### Optional AI tutor
 
-The tutor can explain a lesson, review a portfolio challenge result, or interpret a synthetic spot receipt. The app calculates results locally before asking a model to explain them. Receipt explanations use the recorded amounts and settlement status. The receipt does not provide the model with the order trigger or price history.
+The tutor can explain a lesson, review a portfolio challenge result, or interpret a synthetic spot receipt. The app calculates results locally before asking a model to explain them. Each request includes the learner's own bounded practice context: profile and progress, synthetic portfolio, holdings, derivatives, orders, recent fills, journal entries, and the current page's visible text and route facts where relevant. Receipt explanations use the recorded fill, order submission, FIFO lots, journal plans, and settlement status. Credentials, account identifiers, and API keys are never sent; synthetic price history is not sent with a receipt explanation.
 
 The tutor is optional. Settings supports a personal API key or local server. An account key is stored in plain text in the local SQLite file. Protect backups and avoid using real credentials in demos. A personal model takes priority over the server defaults. Requests can occur through chat, explicit reviews and the optional automatic coaching feature.
 
@@ -96,12 +98,14 @@ A browser sends same-origin requests to Flask. Blueprint handlers validate input
 | Storage, schema upgrades, cash ledger and operations | `finos/db.py`, `finos/migrations/`, `finos/ledger.py`, `finos/backup.py` |
 | Spot orders and positions | `finos/spot.py`, `finos/book.py`, `finos/advanced.py`, `finos/inventory.py`, `finos/settlement.py`, `finos/fees.py` |
 | Market data and derivatives | `finos/content.py`, `finos/market_series.py`, `finos/indicators.py`, `finos/derivs.py`, `finos/options.py` |
-| Learning and optional model requests | `finos/learn.py`, `finos/lessons.py`, `finos/practice.py`, `finos/portfolio_challenge.py`, `finos/tutor.py` |
+| Learning and optional model requests | `finos/learn.py`, `finos/lessons.py`, `finos/practice.py`, `finos/portfolio_challenge.py`, `finos/tutor.py`, `finos/ai_context.py`, `finos/coach.py` |
 | Replay, datasets and operator tools | `finos/replay.py`, `finos/catalog.py`, `finos/history.py`, `finos/dividends.py`, `finos/admin.py` |
 | Research, reports and reflection | `finos/labs.py`, `finos/backtest.py`, `finos/calculators.py`, `finos/monte_carlo.py`, `finos/reports.py`, `finos/journal.py` |
+| Multi-provider market data engine | `finos/market_data/` (`engine.py`, `http.py`, `cache.py`, `providers/`, `integration.py`, `routes.py`), `.env.example` |
+| Real-world learning, paper trading and labs | `finos/real_trading.py`, `finos/real_labs.py`, `finos/real_core.py`, `finos/scenarios.py`, `finos/ai_market_tools.py`, `finos/templates/real_*.html`, migrations `049_market_data.sql`, `050_real_world.sql` |
 | Interface and automated verification | `finos/templates/`, `finos/static/`, `frontend/`, `tests/`, `scripts/smoke.js` |
 
-The default SQLite schema currently has 44 registered migrations. When changing the database, add a numbered migration, register it in `finos/db.py`, and update the migration expectation in the foundation tests. Route templates should respect the app’s content security policy. Cash-changing operations should go through the ledger and preserve transactional invariants.
+The default SQLite schema currently has 50 registered migrations. When changing the database, add a numbered migration, register it in `finos/db.py`, and update the migration expectation in the foundation tests. Route templates should respect the app’s content security policy. Cash-changing operations should go through the ledger and preserve transactional invariants.
 
 Passwords are hashed, forms use CSRF tokens, sign-in attempts are throttled, and receipts, replay workspaces and reports check ownership. SQLite files and backups contain account data and should be kept private. The process generates a session key by default. A persistent random `FINOS_SECRET_KEY` keeps sessions valid across restarts. Set `FINOS_HTTPS=1` only when using HTTPS for browser access.
 

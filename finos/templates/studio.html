@@ -60,7 +60,7 @@
 </section>
 <section class="terminal spotlight practice-set" id="practice-coach"><h2>Personal tutor</h2>
 <a href="/learn/tutor">Ask a question</a> · <a href="/settings">Model settings</a>
-{% if available %}<p>Reviews send spot holdings and up to ten recent fills to your configured provider. Quiz generation sends only your focus topic.</p>
+{% if available %}<p>Reviews send spot holdings, up to ten recent fills, warnings, the focus lesson and your practice account summary to your configured provider. Quiz generation sends only your focus topic.</p>
 <form action="#practice-coach" method="post">{{ csrf() }}<button name="coach" value="portfolio">Review portfolio</button>
 <button name="coach" value="strategy">Check my strategy</button> <button name="coach" value="quiz">Generate quiz</button></form>{% endif %}
 {% if answer %}<p class="coach-answer">{{ answer }}</p>{% endif %}

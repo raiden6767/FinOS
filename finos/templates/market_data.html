@@ -1,0 +1,116 @@
+{% extends 'base.html' %}
+{% block title %}Market data · FinOS{% endblock %}
+{% block content %}
+<div class="section-heading">
+  <div><h1>Market data</h1>
+    <p>Research real or delayed data from free providers. Synthetic simulator prices remain separate and are never substituted here.</p></div>
+  <a class="button secondary" href="{{ url_for('market_data.providers') }}">Provider settings and health</a>
+</div>
+<section class="panel">
+  <h2>Query a provider</h2>
+  <form method="get" class="stack">
+    <label>Feature
+      <select name="feature">
+        {% for feature in features %}<option value="{{ feature }}"{% if args.get('feature', 'quote') == feature %} selected{% endif %}>{{ feature | replace('_', ' ') | capitalize }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Provider (optional, otherwise automatic fallback)
+      <input name="provider" value="{{ args.get('provider', '') }}" placeholder="yahoo, binance, frankfurter…" maxlength="40">
+    </label>
+    <div class="two-col">
+      <label>Symbol <input name="symbol" value="{{ args.get('symbol', '') }}" placeholder="AAPL, BTC, EURUSD, 120503" maxlength="40"></label>
+      <label>Asset class
+        <select name="asset_class">
+          <option value="">Detect automatically</option>
+          {% for value in ['stock','etf','crypto','forex','commodity','index','mutual_fund','bond'] %}
+          <option value="{{ value }}"{% if args.get('asset_class') == value %} selected{% endif %}>{{ value | replace('_', ' ') | capitalize }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </div>
+    <div class="two-col">
+      <label>Start date <input type="date" name="start" value="{{ args.get('start', '') }}"></label>
+      <label>End date <input type="date" name="end" value="{{ args.get('end', '') }}"></label>
+    </div>
+    <div class="two-col">
+      <label>Interval
+        <select name="interval">
+          {% for value in ['1d','1wk','1mo','1h','15m','5m'] %}
+          <option value="{{ value }}"{% if args.get('interval', '1d') == value %} selected{% endif %}>{{ value }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Target currency (optional) <input name="target_currency" value="{{ args.get('target_currency', '') }}" placeholder="USD" maxlength="3"></label>
+    </div>
+    <label class="check"><input type="checkbox" name="adjusted" value="1"{% if args.get('adjusted', '1') in ('1', 'true', 'yes', 'on') %} checked{% endif %}> Adjusted for splits and dividends where supported</label>
+    <div class="two-col">
+      <label>Statement <select name="statement">
+        {% for value in ['income','balance','cashflow'] %}<option value="{{ value }}"{% if args.get('statement', 'income') == value %} selected{% endif %}>{{ value | capitalize }}</option>{% endfor %}
+      </select></label>
+      <label>Period <select name="period">
+        <option value="annual"{% if args.get('period', 'annual') == 'annual' %} selected{% endif %}>Annual</option>
+        <option value="quarterly"{% if args.get('period') == 'quarterly' %} selected{% endif %}>Quarterly</option>
+      </select></label>
+    </div>
+    <div class="two-col">
+      <label>Limit <input type="number" name="limit" min="1" max="200" value="{{ args.get('limit', '20') }}"></label>
+      <label>Search query <input name="q" value="{{ args.get('q', '') }}" maxlength="80"></label>
+    </div>
+    <div class="three-col">
+      <label>Convert amount <input name="amount" value="{{ args.get('amount', '1') }}" maxlength="20"></label>
+      <label>From currency <input name="base" value="{{ args.get('base', 'USD') }}" maxlength="3"></label>
+      <label>To currency <input name="quote" value="{{ args.get('quote', 'EUR') }}" maxlength="3"></label>
+    </div>
+    <label>Conversion date (optional) <input type="date" name="date" value="{{ args.get('date', '') }}"></label>
+    <div class="two-col">
+      <label>Macro provider <select name="macro_kind">
+        {% for value in ['fred','world_bank','treasury','defillama','fear_greed'] %}
+        <option value="{{ value }}"{% if args.get('macro_kind', 'fred') == value %} selected{% endif %}>{{ value | replace('_', ' ') | title }}</option>{% endfor %}
+      </select></label>
+      <label>FRED series / World Bank indicator / Treasury dataset <input name="series_id" value="{{ args.get('series_id', 'GDPC1') }}" maxlength="60"></label>
+    </div>
+    <div class="two-col">
+      <label>World Bank indicator <input name="indicator" value="{{ args.get('indicator', 'NY.GDP.MKTP.CD') }}" maxlength="60"></label>
+      <label>Country <input name="country" value="{{ args.get('country', 'US') }}" maxlength="12"></label>
+    </div>
+    <div class="two-col">
+      <label>Treasury dataset <select name="dataset">
+        {% for value in ['debt_to_penny','avg_interest_rates','interest_expense','government_receipts','government_outlays','rates_of_exchange'] %}
+        <option value="{{ value }}"{% if args.get('dataset', 'debt_to_penny') == value %} selected{% endif %}>{{ value | replace('_', ' ') }}</option>{% endfor %}
+      </select></label>
+      <label>DeFiLlama action <select name="action">
+        {% for value in ['protocols','protocol','stablecoins','yields'] %}
+        <option value="{{ value }}"{% if args.get('action', 'protocols') == value %} selected{% endif %}>{{ value }}</option>{% endfor %}
+      </select></label>
+    </div>
+    <label>DeFiLlama protocol slug <input name="slug" value="{{ args.get('slug', '') }}" maxlength="100"></label>
+    <div><button type="submit">Fetch market data</button></div>
+  </form>
+  <p class="muted">Data is provided by third parties under their own terms. Verify attribution, timestamps, currency and delay status in every result. Unavailable real data is reported as unavailable.</p>
+</section>
+{% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+{% if result %}
+<section class="panel" aria-label="Market data result">
+  <h2>Result source and status</h2>
+  <dl class="receipt-grid">
+    <div><dt>Provider</dt><dd>{{ result.meta.provider }}</dd></div>
+    <div><dt>Source</dt><dd>{{ result.meta.source }}</dd></div>
+    <div><dt>Fetched at</dt><dd>{{ result.meta.fetched_at }}</dd></div>
+    <div><dt>As of</dt><dd>{{ result.meta.as_of or 'Unknown' }}</dd></div>
+    <div><dt>Currency</dt><dd>{{ result.meta.currency or 'Not applicable' }}</dd></div>
+    <div><dt>Status</dt><dd>{{ result.meta.market_status }}{% if result.meta.realtime %} · real-time{% elif result.meta.delayed %} · delayed/EOD{% endif %}</dd></div>
+    <div><dt>Adjusted</dt><dd>{{ 'Yes' if result.meta.adjusted else 'No' if result.meta.adjusted is not none else 'Not applicable' }}</dd></div>
+    <div><dt>Synthetic</dt><dd>{{ 'Yes' if result.meta.is_synthetic else 'No' }}</dd></div>
+    <div><dt>Cached</dt><dd>{{ 'Yes' if result.meta.cached else 'No' }}</dd></div>
+    <div><dt>Fallback used</dt><dd>{{ 'Yes' if result.meta.fallback_used else 'No' }}</dd></div>
+  </dl>
+  {% if result.meta.attribution %}<p class="muted">{{ result.meta.attribution }}</p>{% endif %}
+  {% if result.meta.license %}<p class="muted">Terms: {{ result.meta.license }}</p>{% endif %}
+  {% if result.meta.adjustment_note %}<p class="muted">{{ result.meta.adjustment_note }}</p>{% endif %}
+  {% if result.meta.conversion_note %}<p class="muted">{{ result.meta.conversion_note }}</p>{% endif %}
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Market data JSON">
+    <pre class="data-json">{{ result | tojson(indent=2) }}</pre>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

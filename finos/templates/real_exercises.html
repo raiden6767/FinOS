@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% block title %}Dynamic market exercises · FinOS{% endblock %}
+{% block content %}
+<div class="section-heading"><div><h1>Dynamic market exercises</h1><p>Exercises are generated from actual sourced observations, calculated deterministically on the backend and frozen so answers remain reproducible after market prices change.</p></div></div>
+<section class="panel"><h2>Generate an exercise</h2>
+<form method="post" action="{{ url_for('real_labs.generate') }}" class="stack">{{ csrf() }}
+<div class="three-col">
+  <label>Exercise type <select name="kind">
+    {% for value, label in [('daily','Daily market challenge'),('percent_change','Percentage change'),('volatility','Annualised volatility'),('drawdown','Maximum drawdown'),('inflation','Cumulative inflation'),('valuation','Compare P/E ratios'),('fx','Currency percentage change'),('orderbook','Order-book spread')] %}
+    <option value="{{ value }}">{{ label }}</option>{% endfor %}
+  </select></label>
+  <label>Symbol (if applicable) <input name="symbol" value="AAPL" maxlength="40"></label>
+  <label>Compare / second symbol <input name="second" value="MSFT" maxlength="40"></label>
+</div>
+<div class="two-col">
+  <label>Start <input type="date" name="start"></label>
+  <label>End <input type="date" name="end"></label>
+</div>
+<div class="watch-actions">
+  <button type="submit">Generate from real data</button>
+</div>
+</form>
+<p class="muted">If a provider is unavailable or lacks a required field, generation reports the limitation rather than inventing data. Daily challenge type is chosen deterministically from today's date and freezes the data when generated.</p>
+</section>
+<section class="panel"><h2>Your frozen exercises and competency progress</h2>
+{% if skills %}<p>Competencies tracked: {% for key, row in skills.items() %}<span class="tag">{{ key|replace('real-exercise:', '') }} · {{ row.attempts }} attempt(s){% if row.mastered %} · mastered{% endif %}</span> {% endfor %}</p>{% endif %}
+{% if history %}
+<div class="table-wrap"><table><thead><tr><th scope="col">#</th><th scope="col">Type</th><th scope="col">Prompt</th><th scope="col">Created</th><th scope="col">Last result</th></tr></thead>
+<tbody>{% for row in history %}<tr><th scope="row"><a href="{{ url_for('real_labs.exercise', exercise_id=row.id) }}">{{ row.id }}</a></th><td>{{ row.kind }}</td><td>{{ row.prompt[:120] }}{% if row.prompt|length > 120 %}…{% endif %}</td><td>{{ row.created_at }} UTC</td><td>{{ 'Correct' if row.last_correct == 1 else 'Incorrect' if row.last_correct == 0 else 'Not attempted' }}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}<p class="muted">No frozen exercises yet. Generate one above.</p>{% endif %}
+</section>
+{% endblock %}

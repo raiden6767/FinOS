@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+{% block title %}Portfolio laboratory · FinOS{% endblock %}
+{% block content %}
+<div class="section-heading"><div><h1>Portfolio management laboratory</h1><p>Build a hypothetical multi-asset portfolio from sourced history and examine diversification, correlation, risk contribution, drawdowns, rebalancing, stress and seeded projections.</p></div></div>
+<section class="panel"><h2>Choose assets and dates</h2>
+<form method="get" class="stack"><input type="hidden" name="run" value="1">
+{% for i in range(1, 5) %}
+<div class="two-col">
+  <label>Asset {{ i }} symbol <input name="symbol{{ i }}" value="{{ args.get('symbol' ~ i, ['SPY','TLT','BTC-USD',''][i-1]) }}"></label>
+  <label>Weight {{ i }} (%) <input name="weight{{ i }}" value="{{ args.get('weight' ~ i, ['60','30','10',''][i-1]) }}"></label>
+</div>
+{% endfor %}
+<div class="three-col">
+  <label>Start <input type="date" name="start" value="{{ args.get('start', '') }}"></label>
+  <label>End <input type="date" name="end" value="{{ args.get('end', '') }}"></label>
+  <label>Benchmark symbol (optional) <input name="benchmark" value="{{ args.get('benchmark', '') }}"></label>
+</div>
+<div class="two-col">
+  <label>Rebalance interval (sessions) <input name="rebalance_every" value="{{ args.get('rebalance_every', '63') }}"></label>
+  <label class="check"><input type="checkbox" name="adjusted" value="1"{% if args.get('adjusted', '1') in ('1','true','yes','on') %} checked{% endif %}> Request adjusted history where supported</label>
+</div>
+<div><button type="submit">Analyse portfolio</button></div>
+</form>
+<p class="muted">Sourced prices are cached in memory and never replaced with synthetic data. Weights are normalised to 100%. Common dates are used for all assets.</p>
+</section>
+{% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+{% if result %}
+<section class="panel"><h2>{{ result.headline }}</h2>
+<p class="muted">{{ result.start }} to {{ result.end }} · Assets: {{ result.symbols | join(', ') }} · Common observations: {{ result.stats.dates | length }}</p>
+{% if result.points %}<svg class="real-chart" viewBox="0 0 640 180" role="img" aria-label="Portfolio value chart"><polyline points="{{ result.points }}" fill="none" stroke="currentColor" stroke-width="2"/></svg>{% endif %}
+<dl class="receipt-grid">
+  <div><dt>Portfolio CAGR</dt><dd>{{ '%+.2f%%'|format(result.stats.cagr * 100) if result.stats.cagr is not none else 'Unavailable' }}</dd></div>
+  <div><dt>Annualised volatility</dt><dd>{{ '%.2f%%'|format(result.stats.annualized_volatility * 100) if result.stats.annualized_volatility is not none else 'Unavailable' }}</dd></div>
+  <div><dt>Maximum drawdown</dt><dd>{{ '%.2f%%'|format(result.stats.max_drawdown.drawdown * 100) }}</dd></div>
+  <div><dt>Drawdown dates</dt><dd>{{ result.stats.max_drawdown.peak_date or '—' }} → {{ result.stats.max_drawdown.trough_date or '—' }}</dd></div>
+  <div><dt>Rebalanced CAGR / drawdown</dt><dd>{{ '%+.2f%%'|format(result.rebalance.cagr * 100) if result.rebalance.cagr is not none else 'Unavailable' }} / {{ '%.2f%%'|format(result.rebalance.max_drawdown.drawdown * 100) }}</dd></div>
+  {% if result.benchmark %}<div><dt>Benchmark {{ result.benchmark.symbol }} CAGR / drawdown</dt><dd>{{ '%+.2f%%'|format(result.benchmark.cagr * 100) if result.benchmark.cagr is not none else 'Unavailable' }} / {{ '%.2f%%'|format(result.benchmark.max_drawdown.drawdown * 100) }}</dd></div>{% endif %}
+</dl>
+<h3>Allocation, currency and class exposure</h3>
+<div class="table-wrap"><table><thead><tr><th scope="col">Asset</th><th scope="col">Weight</th><th scope="col">Class</th><th scope="col">Currency</th><th scope="col">Asset CAGR</th><th scope="col">Asset volatility</th><th scope="col">Risk contribution</th><th scope="col">Source</th></tr></thead>
+<tbody>{% for symbol in result.symbols %}
+<tr><th scope="row">{{ symbol }}</th><td>{{ '%.1f%%'|format(result.weights[symbol] * 100) }}</td><td>{{ result.classes[symbol] }}</td><td>{{ result.currencies[symbol] }}</td>
+<td>{{ '%+.2f%%'|format(result.stats.asset_cagr[symbol] * 100) if result.stats.asset_cagr[symbol] is not none else 'Unavailable' }}</td>
+<td>{{ '%.2f%%'|format(result.stats.asset_volatility[symbol] * 100) if result.stats.asset_volatility[symbol] is not none else 'Unavailable' }}</td>
+<td>{{ '%.1f%%'|format(result.stats.risk_contribution[symbol] * 100) if result.stats.risk_contribution[symbol] is not none else 'Unavailable' }}</td>
+<td><small>{{ result.sources[symbol].provider }} · {{ result.sources[symbol].as_of or result.sources[symbol].fetched_at }} · {{ result.sources[symbol].market_status }}</small></td></tr>
+{% endfor %}</tbody></table></div>
+<h3>Sector and geographic exposure (provider metadata where available)</h3>
+<div class="two-col">
+  <div class="table-wrap"><table><thead><tr><th scope="col">Sector</th><th scope="col">Weight</th></tr></thead><tbody>{% for name, weight in result.get('sector_exposure', {}).items() %}<tr><th scope="row">{{ name }}</th><td>{{ '%.1f%%'|format(weight * 100) }}</td></tr>{% endfor %}</tbody></table></div>
+  <div class="table-wrap"><table><thead><tr><th scope="col">Country / region</th><th scope="col">Weight</th></tr></thead><tbody>{% for name, weight in result.get('country_exposure', {}).items() %}<tr><th scope="row">{{ name }}</th><td>{{ '%.1f%%'|format(weight * 100) }}</td></tr>{% endfor %}</tbody></table></div>
+</div>
+<h3>Historical correlation matrix</h3>
+<div class="table-wrap"><table><thead><tr><th scope="col">Asset</th>{% for symbol in result.symbols %}<th scope="col">{{ symbol }}</th>{% endfor %}</tr></thead>
+<tbody>{% for row_symbol in result.symbols %}<tr><th scope="row">{{ row_symbol }}</th>{% for col_symbol in result.symbols %}<td>{{ '%.3f'|format(result.stats.correlations[row_symbol][col_symbol]) if result.stats.correlations[row_symbol][col_symbol] is not none else 'Unavailable' }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+<h3>Historical stress and hypothetical shocks</h3>
+<p>Worst observed historical peak-to-trough drawdown for this allocation: <strong>{{ '%.2f%%'|format(result.stats.max_drawdown.drawdown * 100) }}</strong> ({{ result.stats.max_drawdown.peak_date or '—' }} to {{ result.stats.max_drawdown.trough_date or '—' }}).</p>
+<div class="table-wrap"><table><thead><tr><th scope="col">Hypothetical immediate shock</th><th scope="col">Hypothetical ending value of 1.00</th></tr></thead><tbody>{% for row in result.stress %}<tr><td>{{ '%+.0f%%'|format(row.shock * 100) }}</td><td>{{ '%.2f'|format(row.ending_value) }}</td></tr>{% endfor %}</tbody></table></div>
+{% if result.projection %}
+<h3>Seeded Monte Carlo projection (12 months, 200 paths, hypothetical)</h3>
+<dl class="receipt-grid"><div><dt>10th percentile</dt><dd>{{ result.projection.rows[-1].low | money }}</dd></div><div><dt>Median</dt><dd>{{ result.projection.rows[-1].close | money }}</dd></div><div><dt>90th percentile</dt><dd>{{ result.projection.rows[-1].high | money }}</dd></div><div><dt>Paths below starting value</dt><dd>{{ result.projection.loss_count }} / {{ result.projection.paths }}</dd></div></dl>
+<p class="muted">Model {{ result.projection.version }}: seeded independent lognormal monthly returns using historical CAGR and volatility as constant assumptions. Not a forecast.</p>
+{% endif %}
+<ul class="muted">{% for note in result.notes %}<li>{{ note }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% endblock %}

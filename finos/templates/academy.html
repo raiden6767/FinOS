@@ -61,7 +61,7 @@
 <p>{{ focus[6] }}</p><a class="button" href="/learn/{{ focus[0] }}">Open lesson</a>
 {% if example %}<details><summary>{{ example[1] }}</summary><p>{{ example[2] }} · {{ example[4] }}</p></details>
 {% else %}<details><summary>{{ focus[8][0][0] }}</summary><p>{{ focus[8][0][3] }}</p></details>{% endif %}
-{% if available %}<form method="post">{{ token() }}<p>Send this topic and its correct and missed counts to your configured tutor.</p><button>Get a tailored exercise</button></form>
+{% if available %}<form method="post">{{ token() }}<p>Send this topic, its correct and missed counts, lesson material and your practice account summary to your configured tutor.</p><button>Get a tailored exercise</button></form>
 {% else %}<p>Offline review is active. <a href="/settings">Connect a local model or hosted tutor</a> for a custom exercise.</p>{% endif %}
 {% if answer %}<p class="mentor-answer">{{ answer }}</p>{% endif %}</section>
 <section class="terminal"><h2>Practice memory</h2>

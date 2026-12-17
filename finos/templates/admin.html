@@ -38,7 +38,7 @@
   <h2>Historical price batches</h2>
   {% if batches %}
   <ul>{% for batch in batches %}
-    <li>Batch {{ batch.id }} · {{ batch.row_count }} bars · retrieved {{ batch.retrieved_on }}
+    <li>Batch {{ batch.id }} · {{ batch.row_count }} bars · {{ batch.provider or 'file' }} · {{ batch.currency or 'USD' }}{% if batch.adjusted %} · adjusted{% endif %} · retrieved {{ batch.retrieved_on }}
       <a href="{{ url_for('admin.rollback_history', batch_id=batch.id) }}">Review rollback</a>
     </li>
   {% endfor %}</ul>

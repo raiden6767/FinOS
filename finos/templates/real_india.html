@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+{% block title %}Indian markets lab · FinOS{% endblock %}
+{% block content %}
+<div class="section-heading"><div><h1>Indian financial markets laboratory</h1><p>Explore NSE/BSE indices and equities, Indian mutual fund NAV histories and INR-aware SIP calculations, currency conversion and scheduled market hours.</p></div>
+<a class="button secondary" href="{{ url_for('real_labs.lesson_topic', slug='mutual-funds') }}">Mutual fund lesson</a></div>
+<section class="panel"><h2>Query Indian markets</h2>
+<form method="get" class="stack"><input type="hidden" name="run" value="1">
+<div class="two-col">
+  <label>Indian symbols (comma separated) <input name="symbols" value="{{ args.get('symbols', '^NSEI, ^BSESN, RELIANCE.NS, INFY.NS') }}"></label>
+  <label>MFAPI scheme code or fund search <input name="scheme" value="{{ args.get('scheme', '120503') }}"></label>
+</div>
+<div class="three-col">
+  <label>Monthly SIP (INR) <input name="sip" value="{{ args.get('sip', '5000') }}"></label>
+  <label>MF start <input type="date" name="start" value="{{ args.get('start', '') }}"></label>
+  <label>MF end <input type="date" name="end" value="{{ args.get('end', '') }}"></label>
+</div>
+<div class="three-col">
+  <label>Convert amount <input name="amount" value="{{ args.get('amount', '100') }}"></label>
+  <label>From currency <input name="base" value="{{ args.get('base', 'USD') }}"></label>
+  <label>To currency <input name="quote" value="{{ args.get('quote', 'INR') }}"></label>
+</div>
+<div class="three-col">
+  <label>Session date <input type="date" name="session_date" value="{{ args.get('session_date', '') }}"></label>
+  <label>Session time (IST HH:MM) <input name="session_time" value="{{ args.get('session_time', '10:00') }}"></label>
+  <label>&nbsp;</label>
+</div>
+<div><button type="submit">Run India laboratory</button></div>
+</form>
+<p class="muted">Index and stock quotes use the market data providers (Yahoo/Twelve conventions: ^NSEI, ^BSESN, .NS, .BO). Mutual fund NAV uses MFAPI in INR. Unavailable instruments are shown as errors. Fee schedules and taxes are not asserted here without verified authoritative sources.</p>
+</section>
+{% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+{% if result %}
+<section class="panel"><h2>Quotes</h2>
+{% if result.quote_errors %}<ul class="notice error">{% for message in result.quote_errors %}<li>{{ message }}</li>{% endfor %}</ul>{% endif %}
+<div class="table-wrap"><table><thead><tr><th scope="col">Symbol</th><th scope="col" class="number">Price</th><th scope="col">Currency</th><th scope="col">Source</th><th scope="col">As of</th><th scope="col">Status</th></tr></thead>
+<tbody>{% for item in result.quotes %}<tr><th scope="row">{{ item.symbol }}</th><td class="number">{{ item.data.price }}</td><td>{{ item.data.currency }}</td><td>{{ item.meta.provider }}</td><td>{{ item.meta.as_of or item.meta.fetched_at }}</td><td>{{ item.freshness_label }} · {{ item.meta.market_status }}</td></tr>{% endfor %}</tbody></table></div>
+</section>
+<section class="panel"><h2>Indian mutual fund SIP illustration</h2>
+{% if result.fund_error %}<p class="notice error">{{ result.fund_error }}</p>{% elif result.mutual_fund %}
+{% set fund = result.mutual_fund %}
+<p><strong>{{ fund.quote.name or fund.code }}</strong> · scheme code {{ fund.code }} · currency INR</p>
+<div class="receipt-grid">
+  <div><dt>Latest NAV</dt><dd>{{ '%.4f'|format(fund.quote.price) }} INR</dd></div>
+  <div><dt>Months invested</dt><dd>{{ fund.months }}</dd></div>
+  <div><dt>SIP amount</dt><dd>{{ '{:,.2f}'.format(fund.sip) }} INR monthly</dd></div>
+  <div><dt>Units accumulated</dt><dd>{{ '%.3f'|format(fund.units) }}</dd></div>
+  <div><dt>Total invested</dt><dd>{{ '{:,.2f}'.format(fund.invested) }} INR</dd></div>
+  <div><dt>Final value</dt><dd>{{ '{:,.2f}'.format(fund.final_value) }} INR</dd></div>
+  <div><dt>Gain</dt><dd>{{ '{:,.2f}'.format(fund.gain) }} INR</dd></div>
+</div>
+{% if fund.points %}<svg class="real-chart" viewBox="0 0 640 180" role="img" aria-label="Mutual fund NAV history"><polyline points="{{ fund.points }}" fill="none" stroke="currentColor" stroke-width="2"/></svg>{% endif %}
+<p class="muted">NAV history from {{ fund.history_source.provider }} · {{ fund.start }} to {{ fund.end }} · {{ fund.history_source.attribution }} {{ fund.history_source.license or '' }}</p>
+{% else %}<p class="muted">Enter a scheme code or fund name to display NAV and SIP calculations.</p>{% endif %}
+</section>
+<section class="panel"><h2>Currency conversion and session hours</h2>
+{% if result.conversion_error %}<p class="notice error">{{ result.conversion_error }}</p>{% elif result.conversion %}
+<p>{{ result.conversion.data.amount }} {{ result.conversion.data.base }} = <strong>{{ '%.2f'|format(result.conversion.data.converted) }} {{ result.conversion.data.quote }}</strong> at rate {{ result.conversion.data.rate }} ({{ result.conversion.data.date }}). Source: {{ result.conversion.source.provider }} · {{ result.conversion.source.as_of or result.conversion.source.fetched_at }}.</p>
+{% endif %}
+<p>{{ result.session.date }} {{ result.session.time_ist }} IST ({{ result.session.weekday }}): <strong>{{ 'Scheduled open session' if result.session.scheduled_open else 'Scheduled closed session' }}</strong>. {{ result.session.note }}</p>
+<ul class="muted">{% for note in result.notes %}<li>{{ note }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% endblock %}
