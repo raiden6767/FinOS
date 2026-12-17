@@ -108,7 +108,19 @@
     <ol class="coach-log" aria-live="polite"><li class="tutor">Ask any finance question or review your recorded FinOS activity. Try “Review my last trade”, “Buy 1 AAPL”, “Cancel order 3” or “Undo advance”. {% if coach_direct %}Supported virtual actions run immediately.{% else %}Review changes or enable direct control in Tutor controls.{% endif %} Delegated commands use your active grant. All trades use virtual money.</li></ol>
     <form class="coach-form"><input name="message" maxlength="4000" required autocomplete="off" aria-label="Your question" placeholder="Ask the tutor…"><button type="submit">Send</button></form>
   </dialog>
-  <aside class="coach-step" hidden role="dialog" aria-label="Page guide" tabindex="-1"><p class="coach-count"></p><h3></h3><p class="coach-text"></p>
+  <aside class="coach-step" hidden role="dialog" aria-label="Page guide" tabindex="-1"><div class="guide-head"><p class="coach-count"></p>
+      <button type="button" class="secondary guide-ask" aria-expanded="false" aria-controls="step-chat">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20 14a4 4 0 0 1-4 4H9l-5 3V7a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4Z"/><path d="M8 9h8M8 13h5"/></svg>
+        <span>Ask tutor</span>
+      </button></div>
+    <h3></h3><p class="coach-text"></p>
+    <section id="step-chat" hidden aria-label="Ask about this step">
+      <ol role="log" aria-label="Step conversation" aria-live="polite"></ol>
+      <form action="{{ url_for('coach.guide_chat') }}" method="post">
+        <input name="message" aria-label="Question about this step" placeholder="Ask about this step…" maxlength="4000" autocomplete="off" required>
+        <button type="submit">Send</button>
+      </form>
+    </section>
     <div class="lp-cta"><button type="button" class="secondary" data-guide-back>Back</button><button type="button" data-guide-next>Next</button><button type="button" class="secondary" data-pause>Pause</button><button type="button" class="secondary" data-guide-end>End</button></div></aside>
   <aside class="coach-hint" hidden role="status"><strong>Tutor</strong><p></p><button type="button" class="secondary" data-coach-hint-close>Dismiss</button></aside>
   <script defer src="{{ url_for('static', filename='coach.js') }}"></script>

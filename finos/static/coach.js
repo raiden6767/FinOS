@@ -9,9 +9,8 @@
     if (log.childElementCount >= 60) log.firstElementChild.remove();
     log.append(li); log.scrollTop = log.scrollHeight; return li;
   };
-  const call = async (url, fields) => {
+  const call = async (url, fields, controller = new AbortController()) => {
     const body = new URLSearchParams({ csrf: dock.dataset.csrf, ...fields });
-    const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 100000);
     try {
       const r = await fetch(url, { method: "POST", body, signal: controller.signal });
@@ -187,10 +186,65 @@
       else sessionStorage.removeItem(storageKey);
     } catch { /* Current page only if storage is unavailable. */ }
   }
-  function hide() { target?.classList.remove("coach-spot"); card.hidden=true; }
-  function end() { hide(); state=null; save(); resume.hidden=true; }
+  const askStep = card.querySelector(".guide-ask"), chat = $("#step-chat");
+  const stepForm = chat.querySelector("form"), stepInput = stepForm.elements.message;
+  const stepLog = chat.querySelector("ol"), stepSend = stepForm.querySelector("button");
+  let thread = [], stepRequest, threadKey;
+  function expandChat(open) {
+    chat.hidden=!open;
+    askStep.setAttribute("aria-expanded", String(open));
+    askStep.querySelector("span").textContent=open ? "Close chat" : "Ask tutor";
+    if (open) {
+      stepLog.scrollTop=stepLog.scrollHeight;
+      stepInput.focus({preventScroll:true});
+    }
+  }
+  function resetChat() {
+    stepRequest?.abort();
+    stepRequest=null;
+    thread=[];
+    stepLog.replaceChildren();
+    stepInput.value="";
+    stepSend.disabled=false;
+    expandChat(false);
+  }
+  askStep.onclick=()=>expandChat(chat.hidden);
+  function line(role,text) {
+    const li=make("li",{className:role,textContent:text});
+    stepLog.append(li);
+    if(stepLog.children.length>24) stepLog.firstChild.remove();
+    stepLog.scrollTop=stepLog.scrollHeight;
+    return li;
+  }
+  stepForm.onsubmit=async event=>{
+    event.preventDefault();
+    const message=stepInput.value.trim();
+    if(!message || stepRequest || !state) return;
+    const controller=stepRequest=new AbortController();
+    stepInput.value="";
+    stepSend.disabled=true;
+    stepInput.focus();
+    line("learner",message);
+    const pending=line("tutor","Thinking…");
+    const data=await call(stepForm.action,{message,guide:state.key,step:state.index,
+      history:JSON.stringify(thread)},controller);
+    if (controller!==stepRequest) return;
+    stepRequest=null;
+    stepSend.disabled=false;
+    pending.textContent=data.error || (data.source ? data.source+" · " : "")+data.answer;
+    if(data.error) {
+      pending.setAttribute("role","alert");
+      if(!stepInput.value) stepInput.value=message;
+    } else if(dock.dataset.memory==="1") {
+      thread=[...thread.slice(-2),{role:"learner",text:message},{role:"tutor",text:data.answer}];
+    }
+    stepLog.scrollTop=stepLog.scrollHeight;
+  };
+  function hide() { expandChat(false); target?.classList.remove("coach-spot"); card.hidden=true; }
+  function end() { resetChat(); hide(); state=null; save(); resume.hidden=true; }
   function pause() { hide(); state.paused=true; save(); resume.hidden=false; }
   async function start(key) {
+    resetChat();
     state={key,index:0};
     await show(true);
   }
@@ -212,7 +266,8 @@
     }
     hide();
     if (dock.open) dock.close();
-    let ids = guide.steps.map(()=>guide.target), steps=guide.steps;
+    const steps=guide.steps;
+    let ids = steps.map(()=>guide.target);
     const guided = ["stress","exam"].includes(guide.key);
     if (guided) {
       ids=guide.key==="stress" ? ["stress-start","stress-actions","stress-book"] : ["exam-start","exam-form","exam-result"];
@@ -220,14 +275,9 @@
     }
     if (guide.key==="ticket") {
       ids=["order-kind","order-size","order-send"];
-      steps=["Choose side and order type on this AAPL ticket.","Enter a quantity and any required trigger or limit price.",steps[3]];
     }
     if (replay) {
       ids=["replay-pick","replay-date","replay-create","replay-order","replay-advance","replay-results"];
-      steps=[steps[0],steps[1],"Click Create replay. The guide continues in your new wallet.",
-        "Queue a whole-share order. The next recorded open determines the fill.",
-        "Click Advance one session. Check whether this instrument traded.",
-        "Inspect the order status and fee. Open a receipt for filled shares. Compare the wallet to the benchmark."];
       if (result) {
         if (state.path!==location.pathname) { state.path=location.pathname; state.date=result.dataset.date; }
         state.index = result.dataset.date!==state.date && result.dataset.pending!=="1" ? 5 :
@@ -236,6 +286,8 @@
     }
     save();
     const n=state.index;
+    if(threadKey!==guide.key+":"+n) resetChat();
+    threadKey=guide.key+":"+n;
     target=document.getElementById(ids[n]);
     card.querySelector("h3").textContent=guide.name;
     $(".coach-count").textContent="Step "+(n+1)+" of "+steps.length;
@@ -256,7 +308,11 @@
   resume.onclick=()=>{ state.paused=false; show(!$("#replay-results, #stress-book, #exam-form") && location.pathname!==guide?.url); };
   $("[data-pause]").onclick=pause;
   $("[data-guide-end]").onclick=end;
-  card.onkeydown=e=>{ if(e.key==="Escape") pause(); };
+  card.onkeydown=e=>{
+    if(e.key!=="Escape") return;
+    if(chat.hidden) pause();
+    else { expandChat(false); askStep.focus(); }
+  };
   document.querySelectorAll("[data-tour]").forEach(b=>b.onclick=()=>start(b.dataset.tour));
   document.querySelectorAll("[data-demo]").forEach(b=>b.onclick=()=>demo(b.dataset.demo));
   show();

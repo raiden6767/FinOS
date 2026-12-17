@@ -278,3 +278,24 @@ def guide(key):
         url=url_for(endpoint, **({"symbol": "AAPL"} if endpoint == "ticket" else {})),
         route=entry["route"],
     )
+
+
+def walkthrough(key):
+    """Shared displayed steps for the walkthrough and its inline discussion."""
+    item = guide(key)
+    steps = item["steps"]
+    if key == "ticket":
+        item["steps"] = [
+            "Choose side and order type on this AAPL ticket.",
+            "Enter a quantity and any required trigger or limit price.",
+            steps[3],
+        ]
+    elif key == "replay":
+        item["steps"] = [
+            *steps[:2],
+            "Click Create replay. The guide continues in your new wallet.",
+            "Queue a whole-share order. The next recorded open determines the fill.",
+            "Click Advance one session. Check whether this instrument traded.",
+            "Inspect the order status and fee. Open a receipt for filled shares. Compare the wallet to the benchmark.",
+        ]
+    return item

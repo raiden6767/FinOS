@@ -410,3 +410,85 @@ def confirm():
             return views["real_trading.order"](proposal=action)
         return views["trade"](action["symbol"], proposal=action)
     abort(400)
+
+
+@coach.post("/tutor/guide-chat")
+def guide_chat():
+    """Answer a step question without dispatching orders or reading the page."""
+    from .capabilities import GUIDES, walkthrough
+    from .orchestrator import preferences
+
+    if g.user is None:
+        return jsonify(error="Sign in to ask the tutor."), 401
+    key = request.form.get("guide")
+    index = request.form.get("step", type=int)
+    message = request.form.get("message", "").strip()
+    if key not in GUIDES or not 0 < len(message) <= tutor.MAX_QUESTION_LENGTH:
+        return jsonify(error="Choose a guide and enter a question."), 400
+    item = walkthrough(key)
+    if index is None or not 0 <= index < len(item["steps"]):
+        return jsonify(error="Reopen this walkthrough to continue."), 400
+    if throttled(g.user["id"]):
+        return jsonify(error="Try again in a minute."), 429
+    step = item["steps"][index]
+    if not tutor.enabled():
+        return jsonify(
+            answer=guide_notes(key, item, step, message), source="Guide notes"
+        )
+    context = {
+        "intent": "lesson",
+        "learner_message": message,
+        "lesson": item["name"],
+        "sections": [step, item["caution"]],
+    }
+    prefs = preferences()
+    if prefs["memory"] and prefs["sharing"] and prefs["personalize"]:
+        try:
+            history = json.loads(request.form.get("history", "[]"))
+        except (ValueError, RecursionError):
+            history = []
+        if isinstance(history, list) and history:
+            context["conversation_so_far"] = [
+                {
+                    "role": "learner" if turn.get("role") == "learner" else "tutor",
+                    "text": turn["text"][:600],
+                }
+                for turn in history[-4:]
+                if isinstance(turn, dict) and isinstance(turn.get("text"), str)
+            ]
+    try:
+        answer = tutor.explain(
+            f"Explain step {index + 1} of {len(item['steps'])} in this FinOS walkthrough. "
+            "Answer the question in plain text in a few sentences, using a small example when useful. "
+            "Stay on this step. Do not reveal future replay outcomes, assume form values or perform actions.",
+            context,
+        )
+    except tutor.TutorUnavailable as exc:
+        return jsonify(error=exc.reason), exc.status
+    return jsonify(answer=answer)
+
+
+def guide_notes(key, item, step, message):
+    """Use walkthrough-specific study material when no model is configured."""
+    if key == "ticket":
+        text = message.lower().replace("-", " ")
+        if "stop limit" in text:
+            return (
+                "A stop-limit order becomes a limit order when the stop price is reached. "
+                "With a $185 sell stop and $184 limit, a drop straight to $182 triggers the order, "
+                "but it can only sell at $184 or higher. It may never fill."
+            )
+        if "stop" in text:
+            return (
+                "A stop-market order becomes a market order when the stop is reached. "
+                "A sell stop at $185 can fill below $185 if the price falls quickly."
+            )
+        if "limit" in text or "market" in text or "order type" in text:
+            return (
+                "A market order aims to fill immediately at the best available price. "
+                "A limit order sets the most you’ll pay or the least you’ll accept. "
+                "If AAPL is at $190, a $185 buy limit waits for $185 or less and may never fill."
+            )
+        if "quantity" in text or "shares" in text or "size" in text:
+            return "Quantity is the number of shares. At $190 per share, 2 shares cost $380 before fees."
+    return f"{item['purpose']} {step} {item['caution']}"

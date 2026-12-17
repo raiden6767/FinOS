@@ -36,6 +36,29 @@ if __name__ == "__main__":
             page.get_by_text("Allow direct control for 30 minutes", exact=True).click()
             page.get_by_role("button", name="Stop direct control").wait_for()
 
+            page.locator('[data-tour="ticket"]').click()
+            page.locator("#order-kind.coach-spot").wait_for()
+            page.locator("#order-size").fill("3")
+            card = page.locator(".coach-step")
+            with patch.object(tutor, "configuration", return_value=(tutor.ENDPOINT, "test", "test", False)), patch.object(
+                tutor, "_post_model", return_value={"output_text": "A buy limit sets the most you will pay per share. At a $190 limit, you could pay $190 or less. Your order may stay open."}
+            ):
+                card.get_by_text("Ask tutor").click()
+                field = card.get_by_placeholder("Ask about this step…")
+                field.fill("How does a limit order work?")
+                field.press("Enter")
+                card.get_by_text("A buy limit sets", exact=False).wait_for()
+                assert page.locator("#order-size").input_value() == "3"
+                assert card.evaluate("(el) => el.scrollWidth <= el.clientWidth")
+                field.press("Escape")
+                card.get_by_text("Ask tutor").click()
+                card.get_by_text("A buy limit sets", exact=False).wait_for()
+                card.locator("[data-guide-next]").click()
+                page.locator("#order-size.coach-spot").wait_for()
+                assert not card.locator("#step-chat").is_visible()
+                card.locator("[data-guide-end]").click()
+            print("Walkthrough question, close, reopen and next step passed")
+
             def ask(text):
                 page.locator("[data-coach-open]").click()
                 page.locator(".coach-form input").fill(text)

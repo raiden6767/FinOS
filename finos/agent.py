@@ -188,9 +188,11 @@ def export():
 
 @agent.get("/guide/<key>")
 def tutorial(key):
+    from .capabilities import walkthrough
+
     if key not in GUIDES:
         abort(404)
-    return jsonify(guide(key))
+    return jsonify(walkthrough(key))
 
 
 def lookup(key):

@@ -259,3 +259,45 @@ class AgentTest(unittest.TestCase):
         self.assertNotIn("journal_plans", result["data"])
         self.assertNotIn("sk-private-example", json.dumps(requests))
         self.assertNotIn("Compare my last trade", str(self.rows("SELECT audit,result FROM agent_runs")))
+
+    def test_step_chat(self):
+        self.model()
+        path = "/tutor/guide-chat"
+        with patch(
+            "finos.tutor._post_model",
+            return_value={"output_text": "A limit caps your buy price."},
+        ) as provider:
+            fields = dict(
+                guide="ticket",
+                step=0,
+                message="What is a limit?",
+                page_text="private-form",
+            )
+            reply = self.post(path, **fields)
+            self.assertEqual(reply.status_code, 200)
+            payload = provider.call_args.args[1]
+            self.assertNotIn("tools", payload)
+            self.assertNotIn("private-form", payload["input"])
+            self.assertIn("Choose side and order type", payload["input"])
+            history = json.dumps([dict(role="tutor", text=reply.json["answer"])])
+            self.post(path, guide="ticket", step=0, message="Why?", history=history)
+            self.assertIn("caps your buy price", provider.call_args.args[1]["input"])
+            self.assertEqual(
+                self.post(path, guide="ticket", step=4, message="why").status_code, 400
+            )
+            self.assertNotIn(
+                "proposal",
+                self.post(path, guide="ticket", step=0, message="buy 1 AAPL").json,
+            )
+            self.assertFalse(self.rows("SELECT * FROM trades"))
+
+    def test_offline_step_chat(self):
+        with patch("finos.tutor.enabled", return_value=False):
+            reply = self.post(
+                "/tutor/guide-chat",
+                guide="ticket",
+                step=0,
+                message="What is a stop-limit?",
+            )
+            self.assertEqual(reply.json["source"], "Guide notes")
+            self.assertIn("stop-limit", reply.json["answer"])

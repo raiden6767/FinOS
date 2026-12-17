@@ -616,3 +616,24 @@ label.check { gap: .75rem; }
 .coach-log .reply-actions button { margin:0; padding:.45rem .7rem; font-size:.84rem; min-height:2.15rem; }
 .coach-form input { min-width:0; }
 .coach-form input:placeholder-shown:user-invalid { border-color:var(--line); animation:none; }
+
+/* Keep guide navigation in reach while the learner reads a reply. */
+.coach-step .guide-head { display:flex; align-items:center; justify-content:space-between; gap:.75rem; }
+.coach-step .guide-ask {
+  display:inline-flex; gap:.4rem; align-items:center; min-height:2rem; padding:.35rem .65rem;
+  font-size:.84rem; color:#b9d8ff; background:#86baff12; border:1px solid #92beff44;
+  box-shadow:none; border-radius:.65rem;
+}
+.coach-step .guide-ask:is(:hover,[aria-expanded=true]) { background:#91bfff28; border-color:#a5cdff88; }
+.coach-step:has(#step-chat:not([hidden])) { max-height:calc(100dvh - 3rem); }
+#step-chat:not([hidden]) { display:grid; gap:.6rem; min-width:0; margin-block:.15rem; }
+#step-chat ol { display:grid; gap:.5rem; list-style:none; max-height:min(28vh,15rem); overflow-y:auto;
+  overscroll-behavior:contain; padding:0 .25rem 0 0; margin:0; scrollbar-width:thin; }
+#step-chat ol:empty { display:none; }
+#step-chat li { white-space:pre-wrap; overflow-wrap:anywhere; font-size:.92rem; line-height:1.5;
+  background:#ffffff0e; padding:.55rem .75rem; border-radius:.8rem .8rem .8rem .2rem; }
+#step-chat .learner { justify-self:end; max-width:90%; background:#dcebff; color:#102442; border-radius:.8rem .8rem .2rem .8rem; }
+#step-chat form { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.5rem; }
+#step-chat input { min-width:0; width:100%; font-size:.94rem; }
+#step-chat button { padding-inline:.95rem; }
+@media (max-width:820px) { .coach-step:has(#step-chat:not([hidden])) { max-height:calc(100dvh - 6rem); } }
