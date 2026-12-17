@@ -227,7 +227,12 @@ def ask_tutor():
                 context.update(lesson_slug=item[0], lesson_level=item[2],
                                lesson_minutes=item[3], lesson_intro=item[6])
             try:
-                answer = tutor.explain_with_tools("Explain the learner’s question.", context)
+                from . import attachments
+                files = attachments.uploads()
+                if files:
+                    answer = attachments.explain(question, files, item[1] if item else "")
+                else:
+                    answer = tutor.explain_with_tools("Explain the learner’s question.", context)
             except tutor.TutorUnavailable as exc:
                 error, status = exc.reason, exc.status
     return render_template(

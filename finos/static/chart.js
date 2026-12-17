@@ -189,7 +189,7 @@ if (chart) {
         context.fillStyle = gradient;
         context.fill();
       }
-      context.strokeStyle = context.fillStyle = color("--green");
+      context.strokeStyle = context.fillStyle = color("--accent");
       context.lineWidth = 2;
       context.lineJoin = "round";
       if (bars.length === 1) {

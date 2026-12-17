@@ -150,6 +150,14 @@ For LM Studio or another OpenAI-compatible server, use its API base URL and mode
 
 Restart FinOS after changing the configuration. Hosted calls can incur charges. The configuration is shared by signed-in users of that FinOS server. Lessons, quizzes, simulations, and built-in feedback work without a model configured.
 
+### Attach files to a question
+
+Use the paperclip in the tutor drawer, a walkthrough or Learn → AI tutor. You can also drop files onto the composer or paste a screenshot. Press Enter to send in the drawer and Shift+Enter for a new line. Remove an attachment with its × button before sending.
+
+Attach up to three files totaling 4 MB. FinOS accepts UTF-8 text, Markdown, CSV, TSV, JSON, DOCX, XLSX, text PDFs up to 60 pages, and PNG or JPEG images up to 12 megapixels. Extracted text is limited to 24,000 characters per request. Spreadsheets use stored values and never run formulas. For scans, attach a page image and use a vision-capable model.
+
+Files are analyzed for the current question only. The configured provider receives extracted content or resized images. FinOS does not save uploads in the learning database or enable trading tools for file questions. Keep private data out of uploads, especially screenshots. Provider retention policies still apply.
+
 ### Ask the tutor to review or act
 
 Under **Settings → AI tutor**, save the provider, then select **Test saved connection**. This makes several synthetic requests without learner records. A successful completion verifies access to the configured endpoint and model. The check reports whether JSON worked and whether the model called a harmless test function and used its result. An unverified capability means the check did not demonstrate it. Hosted requests can cost money. Saving a key in Settings takes effect immediately. Restart the app after changing environment variables.

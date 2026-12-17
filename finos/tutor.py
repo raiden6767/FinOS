@@ -355,7 +355,15 @@ def _tool_output(result):
 
 
 def explain(
-    task, context, as_json=False, tool_executor=None, tool_specs=None, *, probe=None
+    task,
+    context,
+    as_json=False,
+    tool_executor=None,
+    tool_specs=None,
+    *,
+    probe=None,
+    attachments=False,
+    images=(),
 ):
     config = configuration()
     if config is None:
@@ -364,7 +372,7 @@ def explain(
     deepseek = urlsplit(endpoint).hostname == "api.deepseek.com"
     if deepseek and not key:
         raise TutorUnavailable("Add a DeepSeek API key in Settings.", 401)
-    context = project(context, key)
+    context = redact(context, key) if attachments else project(context, key)
     reasoning_model = deepseek or model.lower().startswith(
         (
             "deepseek-reasoner",
@@ -384,7 +392,9 @@ def explain(
     prompt = json.dumps(
         {"task": task, "context": context}, default=str, separators=(",", ":")
     )
-    while len(prompt.encode()) > budget // 2 and len(context) > 1:
+    if attachments:
+        budget = limits("ATTACHMENT_BYTES", 96000, 4000, 200000) + sum(map(len, images))
+    while not attachments and len(prompt.encode()) > budget // 2 and len(context) > 1:
         context.pop(next(reversed(context)))
         prompt = json.dumps(
             {"task": task, "context": context}, default=str, separators=(",", ":")
@@ -472,7 +482,20 @@ def explain(
             g.audit.update(
                 requests=requests, peak_bytes=max(size, g.audit.get("peak_bytes", 0))
             )
-        data = _post_model(endpoint, payload, headers, min(timeout, remaining))
+        try:
+            data = _post_model(endpoint, payload, headers, min(timeout, remaining))
+        except TutorUnavailable as exc:
+            if (
+                images
+                and exc.status in (400, 422)
+                and not exc.unsupported
+                and "Context" not in exc.reason
+            ):
+                raise TutorUnavailable(
+                    "The provider rejected the image request. Check that the model supports vision or send a text file.",
+                    exc.status,
+                ) from None
+            raise
         if probe is not None:
             probe["json_mode"] = "response_format" in payload
             # Display only known public IDs. A server can echo arbitrary data in model.
@@ -534,6 +557,10 @@ def explain(
                 {"role": "system", "content": system_text},
                 {"role": "user", "content": prompt},
             ]
+            if images:
+                messages[1]["content"] = [{"type": "text", "text": prompt}] + [
+                    {"type": "image_url", "image_url": {"url": url}} for url in images
+                ]
             payload = {
                 "model": model,
                 "messages": messages,
@@ -634,6 +661,14 @@ def explain(
                 break
         else:
             input_value = prompt
+            if images:
+                input_value = [
+                    {
+                        "role": "user",
+                        "content": [{"type": "input_text", "text": prompt}]
+                        + [{"type": "input_image", "image_url": url} for url in images],
+                    }
+                ]
             payload = {
                 "model": model,
                 "instructions": system_text,
@@ -815,11 +850,14 @@ def _scoped(task, context, as_json, intent, allowed, TOOL_SPECS, execute_tool):
     TOOL_SPECS = [item for item in TOOL_SPECS if item["name"] in allowed]
     if has_request_context() and g.get("control_enabled"):
         from . import tutor_control
+
         TOOL_SPECS.append(tutor_control.SPEC)
+
         def execute_tool(name, args):
             if name == "finos_control":
                 return tutor_control.control(args)
             return runtime.invoke(name, args)
+
     if has_request_context() and "activity_history" in allowed:
         from copy import deepcopy
 

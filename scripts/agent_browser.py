@@ -66,8 +66,8 @@ def check(host):
 
         def ask(message):
             page.locator("[data-coach-open]").click()
-            page.locator(".coach-form input").fill(message)
-            page.locator(".coach-form button").click()
+            page.locator(".coach-form textarea").fill(message)
+            page.locator(".coach-form button[type=submit]").click()
 
         ask("Show me how a stop-loss order works.")
         page.get_by_text("Cash $9979.64", exact=False).wait_for()

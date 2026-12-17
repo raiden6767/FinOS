@@ -1,0 +1,9 @@
+{% macro files() -%}
+<label class="attach" title="Attach files · PDF, DOCX, XLSX, CSV, TSV, TXT, MD, JSON, PNG or JPEG">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m21 11-9.6 9.5a6 6 0 0 1-8.5-8.5L13 2.5a4 4 0 0 1 5.7 5.7L9 17.7A2 2 0 0 1 6.2 15L15 6.3"/></svg>
+  <input type="file" name="attachments" aria-label="Attach files" accept=".pdf,.docx,.xlsx,.txt,.md,.csv,.tsv,.json,.png,.jpg,.jpeg" multiple>
+</label>
+{%- endmacro %}
+{% macro send() -%}
+<button class="tutor-send" type="submit" aria-label="Send" title="Send"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
+{%- endmacro %}

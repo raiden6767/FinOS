@@ -19,7 +19,7 @@ from flask import (
 )
 from itsdangerous import BadData
 
-from . import coach_actions, knowledge, tutor, tutor_control
+from . import attachments, coach_actions, knowledge, tutor, tutor_control
 from .db import get_db
 
 coach = Blueprint("coach", __name__)
@@ -84,6 +84,14 @@ def chat():
     message = request.form.get("message", "").strip()
     if not 1 <= len(message) <= tutor.MAX_QUESTION_LENGTH:
         return jsonify(error=f"Ask in up to {tutor.MAX_QUESTION_LENGTH} characters."), 400
+    files = attachments.uploads()
+    if files:
+        if throttled(g.user["id"]):
+            return jsonify(error="Try again in a minute."), 429
+        try:
+            return jsonify(answer=attachments.explain(message, files))
+        except tutor.TutorUnavailable as exc:
+            return jsonify(error=exc.reason), exc.status
     try:
         turns = json.loads(request.form.get("history", "[]"))[-6:]
         history = [
@@ -431,6 +439,12 @@ def guide_chat():
     if throttled(g.user["id"]):
         return jsonify(error="Try again in a minute."), 429
     step = item["steps"][index]
+    files = attachments.uploads()
+    if files:
+        try:
+            return jsonify(answer=attachments.explain(message, files, item["name"] + " · " + step))
+        except tutor.TutorUnavailable as exc:
+            return jsonify(error=exc.reason), exc.status
     if not tutor.enabled():
         return jsonify(
             answer=guide_notes(key, item, step, message), source="Guide notes"

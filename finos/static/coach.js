@@ -10,17 +10,75 @@
     log.append(li); log.scrollTop = log.scrollHeight; return li;
   };
   const call = async (url, fields, controller = new AbortController()) => {
-    const body = new URLSearchParams({ csrf: dock.dataset.csrf, ...fields });
+    const {attachments=[],...params}=fields;
+    const body = attachments.length ? new FormData() : new URLSearchParams();
+    for(const [key,value] of Object.entries({csrf:dock.dataset.csrf,...params})) body.append(key,value);
+    attachments.forEach(file=>body.append("attachments",file));
     const timer = setTimeout(() => controller.abort(), 100000);
     try {
       const r = await fetch(url, { method: "POST", body, signal: controller.signal });
       return await r.json().catch(() => ({ error: r.status === 400 ? "This page expired. Reload it and ask again." : `The server returned an unexpected reply (HTTP ${r.status}).` }));
     } catch {
+      if(controller.signal.aborted) return {error:"Request stopped or timed out."};
       return { error: "The tutor connection was interrupted. Try again or use Study partner offline." };
     } finally { clearTimeout(timer); }
   };
   document.querySelector("[data-coach-open]").addEventListener("click", () => { dock.showModal(); input.focus(); });
   const make = (tag, props) => Object.assign(document.createElement(tag), props);
+  function dots(node) {
+    const indicator=make("span",{className:"tutor-dots"});
+    indicator.setAttribute("role","status");
+    indicator.setAttribute("aria-label","Waiting for tutor");
+    indicator.append(make("i"),make("i"),make("i"));
+    node.replaceChildren(indicator);
+  }
+  function picker(parent) {
+    const field=parent.elements.attachments, list=parent.querySelector(".tutor-files");
+    let picked=[];
+    function render(error="") {
+      const transfer=new DataTransfer();
+      list.replaceChildren();
+      picked.forEach((file,index)=>{
+        transfer.items.add(file);
+        const chip=make("span"), remove=make("button",{type:"button",textContent:"×"});
+        remove.setAttribute("aria-label","Remove "+file.name);
+        remove.onclick=()=>{ picked.splice(index,1); render(); field.focus(); };
+        chip.append(make("b",{textContent:file.name}),remove);
+        list.append(chip);
+      });
+      field.files=transfer.files;
+      if(picked.length) list.append(make("small",{textContent:"Shared with your model for this message only. Images require vision support."}));
+      if(error) list.append(make("small",{textContent:error,role:"alert"}));
+    }
+    function select(files) {
+      const next=picked.concat(Array.from(files));
+      if(next.length>3 || next.reduce((n,f)=>n+f.size,0)>4194304) return render("Choose up to 3 files totaling 4 MB.");
+      if(next.some(f=>!f.size || !/\.(pdf|docx|xlsx|txt|md|csv|tsv|json|png|jpe?g)$/i.test(f.name))) return render("Choose a nonempty document, spreadsheet, text file, PNG or JPEG.");
+      picked=next;
+      render();
+    }
+    field.onchange=()=>select(field.files);
+    parent.ondragover=e=>{ e.preventDefault(); };
+    parent.ondrop=e=>{ e.preventDefault(); select(e.dataTransfer.files); };
+    parent.onpaste=e=>{ if(e.clipboardData.files.length) {e.preventDefault(); select(e.clipboardData.files);} };
+    return {files:()=>picked.slice(),clear:()=>{picked=[]; render();},select};
+  }
+  const uploads=picker(form);
+  const lesson=document.querySelector("#lesson-chat");
+  if(lesson) {
+    picker(lesson);
+    lesson.onsubmit=()=>{
+      lesson.querySelector("button[type=submit]").hidden=true;
+      dots(lesson.querySelector(".lesson-wait"));
+    };
+    window.addEventListener("pageshow",()=>{
+      lesson.querySelector("button[type=submit]").hidden=false;
+      lesson.querySelector(".lesson-wait").replaceChildren();
+    });
+  }
+  input.onkeydown=e=>{
+    if(e.key==="Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); }
+  };
   const dismiss = row => {
     const button = make("button", { type: "button", className: "secondary", textContent: "Dismiss" });
     button.onclick = () => row.remove();
@@ -58,27 +116,23 @@
     if (current) return { error:"Finish the current task first." };
     const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), x=>x.toString(16).padStart(2,"0")).join("");
     current = id;
-    const row = add("tutor","Starting…");
+    const row = add("tutor","");
+    dots(row);
     const send=form.querySelector("button[type=submit]");
     send.disabled=true;
-    send.textContent="Working…";
+
     form.setAttribute("aria-busy","true");
     const endpoint = "/agent/run/"+id;
-    const timer = setInterval(async () => {
-      try {
-        const result = await (await fetch(endpoint)).json();
-        if (current === id) row.textContent = result.status + " · " + result.audit.requests + " model requests";
-      } catch { /* The task may still be registering. */ }
-    },1200);
+    const controller=new AbortController();
     stop.hidden = false;
-    stop.onclick = async () => {
-      const result = await call(endpoint,{});
-      if (current===id) row.textContent = result.status || "Check task status in Tutor controls.";
+    stop.onclick = () => {
+      controller.abort();
+      if (!fields.attachments?.length) call(endpoint,{});
     };
-    try { return await call(url,{...fields,task_id:id}); }
+    try { return await call(url,{...fields,task_id:id},controller); }
     finally {
-      clearInterval(timer); current=null; stop.hidden=true; row.remove();
-      send.disabled=false; send.textContent="Send"; form.removeAttribute("aria-busy");
+      current=null; stop.hidden=true; row.remove();
+      send.disabled=false; form.removeAttribute("aria-busy");
     }
   }
   async function demo(key) {
@@ -130,13 +184,20 @@
     const message = input.value.trim();
     if (!message || current) return;
     log.querySelectorAll("button").forEach(b=>{ if (b.textContent==="Start walkthrough") b.remove(); });
-    form.reset();
-    add("learner",message);
+    const attachments=uploads.files();
+    input.value="";
+    uploads.clear();
+    add("learner",[message,...attachments.map(f=>"File · "+f.name)].join("\n"));
     const items = /^(?:(?:please|can you|could you|would you|help me|i want (?:you )?to) )*(control|fill|set|submit|create|make|update|change|enter|configure|adjust|put|use|show me the controls)\b/i.test(message) ? pageForms() : [];
     const forms = JSON.stringify(items.map(({fields,purpose})=>({purpose,fields:fields.map(el=>el.name)})));
-    const data = await task(dock.dataset.chat,{message,forms,page:location.pathname,history:JSON.stringify(turns.slice(-2))});
+    const data = await task(dock.dataset.chat,{message,attachments,forms,page:location.pathname,history:JSON.stringify(turns.slice(-2))});
     const row = add("tutor",data.error || data.answer || data.result?.answer || "Check recent tasks for results.");
-    if (data.error) { row.setAttribute("role", "alert"); return; }
+    if (data.error) {
+      row.setAttribute("role","alert");
+      if(!input.value) input.value=message;
+      if(!uploads.files().length) uploads.select(attachments);
+      return;
+    }
     if (data.audit?.sources) {
       const sources=data.audit.sources.map(s=>[s.provider,s.as_of,s.currency].filter(Boolean).join(" "));
       const usage=data.audit.reported_tokens;
@@ -189,6 +250,7 @@
   const askStep = card.querySelector(".guide-ask"), chat = $("#step-chat");
   const stepForm = chat.querySelector("form"), stepInput = stepForm.elements.message;
   const stepLog = chat.querySelector("ol"), stepSend = stepForm.querySelector("button");
+  const stepUploads=picker(stepForm);
   let thread = [], stepRequest, threadKey;
   function expandChat(open) {
     chat.hidden=!open;
@@ -204,6 +266,7 @@
     stepRequest=null;
     thread=[];
     stepLog.replaceChildren();
+    stepUploads.clear();
     stepInput.value="";
     stepSend.disabled=false;
     expandChat(false);
@@ -224,9 +287,12 @@
     stepInput.value="";
     stepSend.disabled=true;
     stepInput.focus();
-    line("learner",message);
-    const pending=line("tutor","Thinking…");
-    const data=await call(stepForm.action,{message,guide:state.key,step:state.index,
+    const attachments=stepUploads.files();
+    stepUploads.clear();
+    line("learner",[message,...attachments.map(f=>"File · "+f.name)].join("\n"));
+    const pending=line("tutor","");
+    dots(pending);
+    const data=await call(stepForm.action,{message,attachments,guide:state.key,step:state.index,
       history:JSON.stringify(thread)},controller);
     if (controller!==stepRequest) return;
     stepRequest=null;
@@ -235,7 +301,8 @@
     if(data.error) {
       pending.setAttribute("role","alert");
       if(!stepInput.value) stepInput.value=message;
-    } else if(dock.dataset.memory==="1") {
+      if(!stepUploads.files().length) stepUploads.select(attachments);
+    } else if(!attachments.length && dock.dataset.memory==="1") {
       thread=[...thread.slice(-2),{role:"learner",text:message},{role:"tutor",text:data.answer}];
     }
     stepLog.scrollTop=stepLog.scrollHeight;

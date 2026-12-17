@@ -25,7 +25,7 @@ if errorlevel 1 goto setup_failed
 :verify_environment
 "%FINOS_PYTHON%" -c "import sys; raise SystemExit(sys.version_info < (3, 10))" >nul 2>&1
 if errorlevel 1 goto bad_environment
-"%FINOS_PYTHON%" -c "import flask,re,yfinance,exchange_calendars,cryptography; from importlib.metadata import version; match=re.fullmatch(r'3\.1\.(\d+)',version('Flask')); raise SystemExit(not match or int(match[1]) < 3)" >nul 2>&1
+"%FINOS_PYTHON%" -c "import flask,re,yfinance,exchange_calendars,cryptography,pypdf,PIL,defusedxml; from importlib.metadata import version; match=re.fullmatch(r'3\.1\.(\d+)',version('Flask')); raise SystemExit(not match or int(match[1]) < 3)" >nul 2>&1
 if not errorlevel 1 goto run_program
 echo Installing FinOS requirements...
 "%FINOS_PYTHON%" -m pip install -r requirements.txt

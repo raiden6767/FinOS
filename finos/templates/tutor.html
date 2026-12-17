@@ -1,6 +1,8 @@
 {% extends 'base.html' %}
 {% block title %}AI tutor · Learn · FinOS{% endblock %}
 {% block content %}
+{% from "_tutor_files.html" import files %}
+<div class="tutor-page">
 <div class="action-row"><a class="button secondary" href="/agent">Guides, demonstrations and tutor controls</a>
 <a class="button secondary" href="/learn/study">Study partner · Ask and practice offline</a></div>
 <div class="section-heading"><div>
@@ -9,7 +11,7 @@
 </div></div>
 <section class="terminal spotlight">
   {% if available %}
-  <form method="post" class="stack" action="{{ url_for('learn.ask_tutor') }}">
+  <form method="post" enctype="multipart/form-data" class="stack" id="lesson-chat" action="{{ url_for('learn.ask_tutor') }}">
     {{ csrf() }}
     <label>Lesson context
       <select name="lesson">
@@ -22,8 +24,10 @@
     <label>Your question
       <textarea name="question" rows="4" maxlength="{{ max_length }}" required>{{ question }}</textarea>
     </label>
-    <p class="muted">Your question, the selected lesson, your learning profile and simulated practice account data are sent to the configured model server. Avoid including personal information or API keys.</p>
-    <div><button type="submit">Ask the tutor</button></div>
+    <div class="composer-bar">{{ files() }}<small>Attach up to 3 files · 4 MB total</small></div>
+    <div class="tutor-files" aria-live="polite"></div>
+    <p class="muted">Your model receives your question and relevant lesson context. Leave out passwords and personal details.</p>
+    <div><button type="submit">Ask the tutor</button><span class="lesson-wait" role="status" aria-label="Waiting for tutor"></span></div>
   </form>
   {% else %}
   <p>The AI tutor is off. Choose a hosted API key or local model endpoint in <a href="{{ url_for('account.settings') }}">Settings</a>.</p>
@@ -35,4 +39,5 @@
   {% endif %}
 </section>
 <p class="lede-links"><a href="{{ url_for('learn.index') }}">Back to Learn</a></p>
+</div>
 {% endblock %}

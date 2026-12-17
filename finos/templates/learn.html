@@ -1,15 +1,22 @@
 {% extends 'base.html' %}
 {% block title %}Learn · FinOS{% endblock %}
 {% block content %}
-<div class="action-row"><a class="button" href="/practice-hub">Practice plan and final assessment</a>
-<a class="button secondary" href="/learn/study">Study partner · Ask and practice offline</a></div>
-<p><a href="/learn/workshop/plan">Personal study plan and workshops</a> · <a href="{{ url_for('real_labs.lessons') }}">Real-data lessons</a> · <a href="{{ url_for('real_labs.strategies') }}">Real-data strategy lab</a> · <a href="{{ url_for('real_labs.macro_lab') }}">Macro lab</a> · <a href="{{ url_for('real_labs.fundamentals') }}">Fundamentals lab</a> · <a href="{{ url_for('real_labs.portfolio_lab') }}">Portfolio lab</a> · <a href="{{ url_for('real_labs.exercises') }}">Market exercises</a> · <a href="{{ url_for('real_labs.india') }}">India lab</a></p>
 <div class="section-heading learn-heading">
   <div><h1>Learn</h1><p>Build investing and trading skills one decision at a time.</p></div>
   <a class="button" href="/learn/academy/campaign">Trading campaign</a>
   <a class="button secondary" href="{{ url_for('learn.skill_progress') }}">Learning progress</a>
 </div>
 
+<div class="action-row"><a class="button secondary" href="/practice-hub">Practice plan and final assessment</a>
+<a class="button secondary" href="/learn/study">Study partner · Ask and practice offline</a></div>
+<nav class="study-links" aria-label="Learning labs"><a href="/learn/workshop/plan">Personal study plan and workshops</a>
+<a href="{{ url_for('real_labs.lessons') }}">Real-data lessons</a>
+<a href="{{ url_for('real_labs.strategies') }}">Real-data strategy lab</a>
+<a href="{{ url_for('real_labs.macro_lab') }}">Macro lab</a>
+<a href="{{ url_for('real_labs.fundamentals') }}">Fundamentals lab</a>
+<a href="{{ url_for('real_labs.portfolio_lab') }}">Portfolio lab</a>
+<a href="{{ url_for('real_labs.exercises') }}">Market exercises</a>
+<a href="{{ url_for('real_labs.india') }}">India lab</a></nav>
 <div class="learn-feature-grid">
   <section class="terminal learn-feature" aria-labelledby="guided-lab-title">
     <div>

@@ -1,0 +1,89 @@
+/* Dusk. Newsreader is bundled under the SIL Open Font License. */
+@font-face{font-family:Newsreader;src:url(fonts/newsreader-normal.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:Newsreader;src:url(fonts/newsreader-italic.woff2) format("woff2");font-weight:500;font-style:italic;font-display:swap}
+:root{
+  --background:#050505;--surface:#141414;--raised:#222222;--glass-solid:#141414;
+  --ink:#fbfbfb;--muted:#b7b7b7;--accent:#ffdf24;--accent-hot:#ffed85;--accent-ink:#121100;
+  --accent-soft:#ffdf241f;--tint:#ffdf2412;--line:#ffed8520;--line-strong:#ffed8538;
+  --field-line:#ffed853b;--chart-fill:#ffdf242d;--chart-overlay:#fafafa;
+  --green:#9cdb91;--green-dark:#bde6ad;--sell-ink:#ff907b;--up-soft:#96dc811c;--down-soft:#ff86671d;
+  --glass:linear-gradient(140deg,#191919,#121212);--edge:linear-gradient(130deg,#ffed8531,#ffdf2412);
+  --shadow:0 8px 24px #00000026;--lift:var(--shadow);--editorial:Newsreader,Georgia,serif;
+}
+@media screen {
+html body .aurora {background:radial-gradient(ellipse 76% 45% at 86% 0%,#18170575,transparent),var(--background)}
+.aurora i,.aurora .glow,.aurora .grain,.aurora::before,.aurora::after {display:none!important}
+html body:is(.landing,.account-entry) .header, html body:not(.workspace) .header {background:#070707f7;border-bottom:1px solid var(--line)}
+html body :is(.brand-mark,.brand img) {filter:grayscale(1) sepia(1) saturate(5) hue-rotate(8deg)}
+html body .brand {color:var(--ink);font-weight:700;letter-spacing:-.045em}
+html body :is(.section-heading h1,.auth-layout h1,.auth h1,.market-heading h1,.landing-guide h2), #coach .tutor-welcome strong {
+  font-family:var(--editorial);font-weight:500;letter-spacing:-.035em;line-height:1.07;color:var(--ink);text-wrap:balance;
+}
+html body .section-heading h1 {font-size:clamp(2rem,3.3vw,3.5rem);}
+html .landing .landing-copy h1 {font-family:var(--editorial);font-size:clamp(3.1rem,5.45vw,5.5rem);letter-spacing:-.045em;font-weight:500;line-height:1.02}
+html body .landing-copy em,#coach .tutor-welcome em {color:var(--accent);font-weight:500}
+.landing-hero {isolation:isolate;position:relative;align-items:center;}
+.landing-hero::before,.tutor-welcome::before,.tutor-page .section-heading::before {
+  content:"";pointer-events:none;background:url(dusk.svg) center/cover no-repeat;
+  mask-image:linear-gradient(to bottom,transparent,black 20%,black 76%,transparent);
+}
+.landing-hero::before {position:absolute;inset:0 -1rem 0 44%;z-index:-1;background-size:cover;
+  mask-image:linear-gradient(90deg,transparent,#000 44%,#000 89%,transparent),linear-gradient(transparent,#000 20%,#000 72%,transparent);mask-composite:intersect;}
+html .landing .landing-stats {border:1px solid var(--line-strong);background:#111111e8;box-shadow:var(--lift);padding:.6rem 1.2rem;}
+html body .landing-stats dd {color:var(--accent-hot);font-weight:500;}
+html body .landing-copy p {max-width:48ch;color:var(--muted)}
+html body .landing-copy .button {padding-inline:1.25rem;min-height:3rem}
+html body :is(.terminal,.panel,.metrics,.session-card,.account,.auth,.landing-stats,.tape,.notice,.palette-card,.help-panel,.tour,.bar,.side-search,.landing-steps li) {
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+html .workspace main :is(.terminal,.panel,.metrics), html body :is(.auth-layout .auth,.landing-preview,.landing-steps li,.notice,.tour) {
+  background:linear-gradient(135deg,#171717,#121212 76%);border:1px solid var(--line);border-radius:1.05rem;box-shadow:var(--shadow);
+}
+html body :is(.terminal,.panel,.metrics,.session-card,.account,.auth,.tape)::before {display:none}
+html .workspace .bar {background:#111111;border:1px solid var(--line);box-shadow:none;border-radius:1.15rem;}
+html .workspace .bar nav a {border-radius:.6rem;color:var(--muted);}
+html .workspace .bar nav a[aria-current] {color:var(--accent-hot);background:#ffdf241a;box-shadow:inset 3px 0 var(--accent);}
+html .workspace .bar nav a:hover {color:#fafafa;background:#ffdf240b}
+html .workspace .bar .nav-label {color:#dec35b;opacity:1;font-size:.68rem;}
+html .workspace .bar .nav-hover {background:#ffdf2409;box-shadow:none;outline:0}
+html .workspace .bar :is(.session-card,.account,.side-search),html body .tape {background:#ffffff05;border:1px solid var(--line);box-shadow:none;border-radius:.8rem;}
+html body .avatar {background:#ffdf24;color:#131200}
+html body .session-steps li.on {background:var(--accent);box-shadow:none}
+html body .live-dot {background:var(--green);}
+html body :is(button,.button):not(.secondary,.quiet,.help-open,.signout,.side-search,.danger,.tutor-send,.guide-ask,.sell,.buy,[data-side],#coach *, .coach-step *, .tutor-page *),
+html .landing .landing-copy .button,html body .chips a[aria-current],html .workspace .chart-toolbar button[aria-pressed=true] {
+  background:var(--accent);color:var(--accent-ink);border:1px solid #ffdf2466;box-shadow:inset 0 1px #fff2,0 4px 9px #00000023;text-shadow:none;
+}
+html body :is(button,.button):hover {filter:brightness(1.08)}
+html body :is(button.secondary,.button.secondary,button.quiet,.chips a:not([aria-current]),.help-open) {
+  background:#212121;color:#eeeeee;box-shadow:none;border:1px solid var(--line-strong);backdrop-filter:none;
+}
+html body .help-open.coach-open {background:#ffdf24;color:#131200;border-color:#ffdf24;}
+html body :is(input,textarea,select):not([type=checkbox],[type=radio],[type=range],[type=file]) {
+  background-color:#0e0e0e;color:var(--ink);border-color:var(--field-line);box-shadow:none;
+}
+html body select option,html body .chart-shell:is(:fullscreen,.expanded),html body thead th {background:#151515;color:#dec35b;}
+html body :is(.terminal,.panel) tbody tr:hover {background:#ffdf240a}
+html body :is(.help-panel,.palette-card) {background:#141414;border-color:var(--line);color:var(--ink);}
+html body dialog::backdrop {background:#0000009c}
+html body input[type=checkbox]:checked {background:var(--accent);border-color:var(--accent-hot)}
+html body :focus-visible {outline-color:var(--accent)}
+html body .workspace .market-chart,.workspace main .market-chart {background:#0c0c0c}
+html body .market-views a[aria-current],html .workspace .market-views a[aria-current] {background:var(--accent-soft);color:var(--accent-hot);box-shadow:none;border-color:#ffdf2444}
+#coach .tutor-welcome {position:relative;max-width:none;}
+#coach .tutor-welcome::before {display:block;height:clamp(5rem,17vh,12rem);margin:0 0 1.2rem; background-position:center 48%;border-radius:1rem;}
+#coach .tutor-welcome strong {font-size:clamp(2.1rem,3.4vw,3rem)}
+#coach .tutor-welcome p {max-width:39ch;font-size:.95rem;}
+#coach .coach-form textarea {background:transparent;}
+.tutor-page .section-heading {position:relative;isolation:isolate;overflow:hidden;padding:1.7rem 0 1rem;}
+.tutor-page .section-heading::before {position:absolute;inset:0 0 0 50%;mask-image:linear-gradient(90deg,transparent,black 60%);z-index:-1;opacity:.78}
+.tutor-page .section-heading p {max-width:44ch;color:var(--muted);}
+html body .tutor-page .terminal {background:#131313;}
+@media(max-width:900px){.landing-hero::before{opacity:.35;inset:0 0 32% 25%}.landing-copy h1{overflow-wrap:anywhere}}
+@media(max-height:670px){#coach .tutor-welcome::before{display:none;}}
+
+.study-links {display:flex;flex-wrap:wrap;gap:.5rem;margin:1rem 0 1.5rem}
+.study-links a {font-size:.88rem;padding:.45rem .72rem;border:1px solid var(--line-strong);border-radius:2rem;text-decoration:none;color:var(--ink)}
+.study-links a:hover,.study-links a:focus-visible {color:var(--accent);background:var(--accent-soft)}
+.learn-heading > div {margin-right:auto}
+}

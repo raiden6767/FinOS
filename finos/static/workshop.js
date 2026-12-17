@@ -80,21 +80,48 @@
   }
   const coach=document.querySelector("#coach");
   if(coach){
-    const bar=Object.assign(document.createElement("div"),{className:"coach-tools"});coach.querySelector(".coach-form").before(bar);
+    const bar=Object.assign(document.createElement("div"),{className:"coach-tools"});coach.querySelector(".tutor-send").before(bar);
+    const audioButton=(name,path,action)=>{
+      const b=makeButton("",action);
+      b.title=name;
+      b.setAttribute("aria-label",name);
+      const ns="http://www.w3.org/2000/svg";
+      const svg=document.createElementNS(ns,"svg"), icon=document.createElementNS(ns,"path");
+      svg.setAttribute("viewBox","0 0 24 24");
+      svg.setAttribute("width","19");
+      svg.setAttribute("height","19");
+      svg.setAttribute("aria-hidden","true");
+      icon.setAttribute("d",path);
+      svg.append(icon);
+      b.append(svg);
+      return b;
+    };
     const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
     if(Speech){
-      bar.append(makeButton("Dictate",()=>{
+      bar.append(audioButton("Dictate","M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 10a7 7 0 0 0 14 0M12 17v5M9 22h6",()=>{
         if(!confirm("Your browser may send audio to its speech service. Start dictation?"))return;
         const rec=new Speech();rec.onresult=e=>{coach.querySelector("[name=message]").value=e.results[0][0].transcript.slice(0,600);};
         rec.onerror=()=>alert("Dictation unavailable. Type your question instead.");rec.start();
       }));
     }
     if(window.speechSynthesis) {
-      bar.append(makeButton("Read answer",()=>{
+      const read=audioButton("Read answer","M3 9h4l5-4v14l-5-4H3ZM16 8q4 4 0 8M19 5q7 7 0 14",()=>{
+        const answer=[...coach.querySelectorAll("li.tutor")].reverse().find(li=>li.textContent.trim());
+        if(!answer) return;
+        const speech=new SpeechSynthesisUtterance(answer.textContent);
+        speech.onend=speech.onerror=()=>{read.hidden=false;stop.hidden=true;};
+        read.hidden=true;
+        stop.hidden=false;
+        speechSynthesis.speak(speech);
+      });
+      const stop=audioButton("Stop audio","M5 5h14v14H5Z",()=>{
         speechSynthesis.cancel();
-        speechSynthesis.speak(new SpeechSynthesisUtterance([...coach.querySelectorAll("li.tutor")].at(-1).textContent));
-      }),makeButton("Stop audio",()=>speechSynthesis.cancel()));
-      coach.addEventListener("close",()=>speechSynthesis.cancel());
+        stop.hidden=true;
+        read.hidden=false;
+      });
+      stop.hidden=true;
+      bar.append(read,stop);
+      coach.addEventListener("close",()=>stop.click());
     }
   }
 })();

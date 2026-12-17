@@ -14,10 +14,11 @@
   <script defer src="{{ url_for('static', filename='tour.js') }}"></script>
   <script defer src="{{ url_for('static', filename='glass.js') }}"></script>
   <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
-  <meta name="theme-color" content="#101221">
+  <meta name="theme-color" content="#070707">
   <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='icon-192.png') }}">
-{% if g.user %}<link rel="stylesheet" href="/static/workshop.css"><script defer src="/static/workshop.js"></script>{% endif %}
+{% if g.user %}<link rel="stylesheet" href="/static/workshop.css"><link rel="stylesheet" href="/static/tutor.css"><script defer src="/static/workshop.js"></script>{% endif %}
+  <link rel="stylesheet" href="/static/dusk.css">
 </head>
 <body class="{% if g.user %}workspace{% endif %}{% if request.blueprint and request.blueprint.startswith('learn') %} learning{% endif %} {% block page_class %}{% endblock %}"{% if g.user %} data-auth="1"{% endif %}>
 {% if g.user %}<script defer src="/static/notifications.js" data-notice="{{ session.pop('price_notice', '') }}"></script>{% endif %}
@@ -96,8 +97,18 @@
     <div class="lp-cta"><button type="button" data-tour-next>Next</button><button type="button" class="secondary" data-tour-skip>Skip tour</button></div>
   </section>{% endif %}
   {% if g.user %}
+  {% from "_tutor_files.html" import files as attachment_picker, send as tutor_send %}
   <dialog id="coach" data-tab="{{ coach_tab }}" data-memory="{{ coach_memory }}" data-nudge="{{ coach_nudge or '' }}" class="help-panel coach" aria-label="AI tutor" data-csrf="{{ session.csrf }}" data-confirm="{{ url_for('coach.confirm') }}" data-chat="{{ url_for('coach.chat') }}" data-hint="{{ url_for('coach.hint') }}" data-auto="{{ 1 if side.coach and session.get('coach_trade') else 0 }}">
-    <header><h2>AI tutor</h2><a href="/agent">Tutor controls</a><button type="button" hidden data-stop>Stop</button><button type="button" hidden data-resume>Resume</button><form method="dialog"><button type="submit" class="secondary">Close</button></form></header>
+    <header>
+      <svg class="tutor-mark" viewBox="0 0 36 36" width="36" height="36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 12v14m10-21v25m10-21v13"/><path stroke-width="5" d="M8 16v5m10-9v11m10-10v4"/></svg>
+      <h2>FinOS Tutor</h2>
+      <button type="button" hidden data-stop>Stop</button><button type="button" hidden data-resume>Resume</button>
+      <a href="/agent" title="Tutor controls" aria-label="Tutor controls"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg></a>
+      <form method="dialog"><button type="submit" aria-label="Close" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></form>
+    </header>
+    <ol class="coach-log" aria-live="polite">
+      <li class="tutor-welcome"><strong>What would you like<br>to <em>explore?</em></strong><p>Ask a finance question, review a trade, or attach a file to work through together.</p></li>
+    </ol>
     <div class="coach-actions">
       {% if coach_page %}<button class="secondary" type="button" data-tour="{{ coach_page }}">Guide this page</button>{% endif %}
       <button class="secondary" type="button" data-question="Review my last trade">Review trade</button>
@@ -105,8 +116,11 @@
       <button class="secondary" type="button" data-demo="stop">Stop-loss demo</button>
     </div>
     <p class="muted" data-access>{% if coach_direct %}Direct control active · <a href="/agent">Stop direct control</a>{% elif coach_grant %}Delegation active · {{ coach_grant.category }} · USD {{ coach_grant.remaining/100 }} remaining · <a href="/agent">Revoke</a>{% else %}Virtual only · Confirmation required{% endif %}</p>
-    <ol class="coach-log" aria-live="polite"><li class="tutor">Ask any finance question or review your recorded FinOS activity. Try “Review my last trade”, “Buy 1 AAPL”, “Cancel order 3” or “Undo advance”. {% if coach_direct %}Supported virtual actions run immediately.{% else %}Review changes or enable direct control in Tutor controls.{% endif %} Delegated commands use your active grant. All trades use virtual money.</li></ol>
-    <form class="coach-form"><input name="message" maxlength="4000" required autocomplete="off" aria-label="Your question" placeholder="Ask the tutor…"><button type="submit">Send</button></form>
+    <form class="coach-form" method="post" action="{{ url_for('coach.chat') }}" enctype="multipart/form-data">
+      <div class="tutor-files" aria-live="polite"></div>
+      <textarea rows="2" name="message" maxlength="4000" required autocomplete="off" aria-label="Your question" placeholder="Ask FinOS Tutor…"></textarea>
+      <div class="composer-bar">{{ attachment_picker() }}<small>Up to 3 files · 4 MB total</small>{{ tutor_send() }}</div>
+    </form>
   </dialog>
   <aside class="coach-step" hidden role="dialog" aria-label="Page guide" tabindex="-1"><div class="guide-head"><p class="coach-count"></p>
       <button type="button" class="secondary guide-ask" aria-expanded="false" aria-controls="step-chat">
@@ -116,9 +130,10 @@
     <h3></h3><p class="coach-text"></p>
     <section id="step-chat" hidden aria-label="Ask about this step">
       <ol role="log" aria-label="Step conversation" aria-live="polite"></ol>
-      <form action="{{ url_for('coach.guide_chat') }}" method="post">
+      <form action="{{ url_for('coach.guide_chat') }}" method="post" enctype="multipart/form-data">
+        <div class="tutor-files" aria-live="polite"></div>
         <input name="message" aria-label="Question about this step" placeholder="Ask about this step…" maxlength="4000" autocomplete="off" required>
-        <button type="submit">Send</button>
+        {{ attachment_picker() }}{{ tutor_send() }}
       </form>
     </section>
     <div class="lp-cta"><button type="button" class="secondary" data-guide-back>Back</button><button type="button" data-guide-next>Next</button><button type="button" class="secondary" data-pause>Pause</button><button type="button" class="secondary" data-guide-end>End</button></div></aside>

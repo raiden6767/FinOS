@@ -174,6 +174,8 @@ def create_app(config=None):
 
     @app.before_request
     def load_user_and_check_csrf():
+        if request.endpoint in ("coach.chat","coach.guide_chat","learn.ask_tutor") and request.mimetype=="multipart/form-data":
+            request.max_content_length = 4 * 1024 * 1024 + 65536
         if request.endpoint == "admin.upload":
             user_id = session.get("user_id")
             if not user_id:
@@ -291,6 +293,8 @@ def create_app(config=None):
     @app.errorhandler(HTTPException)
     def http_error(error):
         """Styled error page for browsers, JSON for the API."""
+        if error.code == 413 and request.endpoint in ("coach.chat","coach.guide_chat"):
+            return jsonify(error="Attachments must total 4 MB or less."), 413
         if request.path.startswith("/api/"):
             return jsonify(error=error.name, message=error.description), error.code
         headline = {404: "That page does not exist", 403: "You cannot open that", 405: "That action is not allowed here",

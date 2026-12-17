@@ -3,7 +3,7 @@
 import json
 import logging
 import shutil
-from threading import Thread
+from threading import Event, Thread
 from unittest.mock import patch
 
 from playwright.sync_api import sync_playwright
@@ -33,6 +33,30 @@ if __name__ == "__main__":
                 form={"csrf": page.locator("[name=csrf]").first.input_value()},
             )
             page.goto(host + "/agent")
+            release = Event()
+
+            def review_file(url, payload, *args, **kwargs):
+                assert "annual_return" in str(payload)
+                release.wait(10)
+                return {"output_text": "Your fund returned eight percent."}
+
+            with patch.object(tutor, "configuration", return_value=(tutor.ENDPOINT, "test", "test", False)), patch.object(
+                tutor, "_post_model", side_effect=review_file
+            ):
+                page.locator("[data-coach-open]").click()
+                dock = page.locator("#coach")
+                dock.locator("input[type=file]").set_input_files(
+                    {"name": "fund.csv", "mimeType": "text/csv", "buffer": b"annual_return\n8%"}
+                )
+                dock.locator("textarea").fill("Review my fund.")
+                dock.locator("textarea").press("Enter")
+                try:
+                    dock.locator(".tutor-dots").wait_for(timeout=7000)
+                finally:
+                    release.set()
+                dock.get_by_text("Your fund returned eight percent.").wait_for()
+                page.keyboard.press("Escape")
+
             page.get_by_text("Allow direct control for 30 minutes", exact=True).click()
             page.get_by_role("button", name="Stop direct control").wait_for()
 
@@ -61,8 +85,8 @@ if __name__ == "__main__":
 
             def ask(text):
                 page.locator("[data-coach-open]").click()
-                page.locator(".coach-form input").fill(text)
-                page.locator(".coach-form button").click()
+                page.locator(".coach-form textarea").fill(text)
+                page.locator(".coach-form button[type=submit]").click()
 
             def call(op, **fields):
                 args = json.dumps(dict(operation=op, **fields))
