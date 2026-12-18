@@ -546,6 +546,34 @@ def guide_notes(key, item, step, message):
     return f"{item['purpose']} {step} {item['caution']}"
 
 
+@coach.post("/tutor/lesson-resume")
+def lesson_resume():
+    if not g.user:abort(401)
+    from .school import read
+    key=request.form.get("key","")
+    if not key.startswith("chat-lesson/"):abort(400)
+    state,version=read(key)
+    if not state or state.get("complete"):return jsonify(finished=True)
+    return jsonify(lesson_card=chat_lessons.card(key,state,version))
+
+
+@coach.post("/tutor/lesson-question")
+def lesson_question():
+    if not g.user:abort(401)
+    from .lesson_tools import followup
+    return followup()
+
+
+@coach.post("/tutor/lesson-refresh")
+def lesson_refresh():
+    if not g.user:abort(401)
+    from . import agent_runtime
+    if not agent_runtime.begin("lesson"):
+        g.pop("run",None)
+        return jsonify(error="Already requested."),409
+    return chat_lessons.start(request.form.get("topic",""),regenerate=True)
+
+
 @coach.post("/tutor/lesson-check")
 def lesson_check():
     if not g.user:

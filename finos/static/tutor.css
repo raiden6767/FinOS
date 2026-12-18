@@ -142,3 +142,30 @@
 #coach .lesson-step .reply-actions button {justify-content:flex-start;overflow-wrap:anywhere;}
 #coach .lesson-score {display:block;color:var(--honey);margin-top:.7rem;}
 #coach .lesson-score ~ a {display:inline-block;margin:.55rem .85rem 0 0;}
+
+/* Keep the log flexible while the learner adjusts the dock. */
+#coach[open]{width:min(var(--tutor-width,34rem),100vw);}
+#coach .tutor-grip {position:absolute;inset:1rem auto 1rem 0;width:10px;cursor:ew-resize;touch-action:none;}
+#coach .tutor-grip:hover,#coach .tutor-grip:focus-visible {background:var(--accent-soft);}
+#coach[open].tutor-full {inset:0;margin:0;width:100vw;max-width:none;height:100dvh;max-height:none;border-radius:0;padding-inline:max(1rem,calc((100vw - 52rem)/2));}
+#coach.tutor-full .tutor-grip {display:none;}
+#coach [data-expand-tutor]{font-size:.77rem;padding:.25rem .55rem;}
+#coach .lesson-step progress {width:100%;height:.45rem;accent-color:var(--honey);}
+#coach .lesson-step span,#coach .step-tools [role=status] {white-space:pre-line;}
+#coach .step-tools {display:flex;flex-wrap:wrap;gap:.45rem 1rem;}
+#coach .step-tools details[open] {flex-basis:100%;}
+#coach .step-tools summary,#coach .coach-log details summary {font-size:.85rem;color:var(--honey);cursor:pointer;}
+#coach .step-tools input {width:100%;min-width:0;}
+#coach .mini-bars meter {display:block;width:100%;height:1rem;}
+#coach .coach-log code {white-space:pre-wrap;color:var(--honey);overflow-wrap:anywhere;}
+#coach .coach-log .table-wrap {max-width:100%;overflow:auto;white-space:normal;}
+#coach .coach-log table {min-width:0;width:100%;}
+#coach .coach-log :is(th,td) {padding:.45rem;white-space:normal;}
+#coach .coach-log li {min-width:0;max-width:100%;}
+.study-agenda {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:1.5rem;align-items:center;}
+.study-agenda small,.lesson-library small {color:var(--accent);}
+.study-agenda a {line-height:2;}
+.study-agenda .action-row,.lesson-library .action-row {display:flex;gap:.7rem;align-items:center;flex-wrap:wrap;margin-block:.8rem;}
+.lesson-library article {padding-top:1rem;border-top:1px solid var(--line-strong);margin-top:1rem;}
+.lesson-library article[hidden] {display:none;}
+.lesson-library input {max-width:100%;}

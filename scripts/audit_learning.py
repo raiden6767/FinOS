@@ -40,6 +40,7 @@ if __name__ == "__main__":
             for path in [
                 "/learn/",
                 "/learn/progress",
+                "/learn/fieldwork",
                 "/markets/AAPL",
                 "/portfolio",
                 "/agent",

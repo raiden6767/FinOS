@@ -125,7 +125,7 @@ if __name__ == "__main__":
             ) as lesson_provider:
                 page.get_by_text("Interactive tutor lessons",exact=False).first.click()
                 page.locator("#topic-lesson input").fill("Credit spreads")
-                page.locator("#topic-lesson button").click()
+                page.locator("#topic-lesson button[type=submit]").click()
                 dock.locator(".lesson-step").last.get_by_text("2 points",exact=True).click()
                 dock.get_by_text("The gap is two percentage points.",exact=False).wait_for()
                 page.reload()

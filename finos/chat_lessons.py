@@ -2,13 +2,14 @@
 
 import json
 import re
-from hashlib import sha256
+from datetime import datetime, timezone
 from secrets import token_hex
+from threading import Lock
 
 from flask import current_app, g, jsonify, request, url_for
 from itsdangerous import BadData, URLSafeTimedSerializer
 
-from . import school, tutor
+from . import lesson_tools, school, tutor
 from .db import get_db
 from .lessons import BY_SLUG
 from .orchestrator import redact
@@ -25,7 +26,15 @@ REQUEST = re.compile(
 )
 
 ALIASES = {
-    "mutual-funds": ("mutual fund", "mutual funds", "mutual fund basics"),
+    "mutual-funds": (
+        "mutual fund",
+        "mutual funds",
+        "mutual fund basics",
+        "mutual fund investing",
+        "net asset value",
+        "nav",
+        "investing in mutual funds",
+    ),
     "orders": (
         "order types",
         "market orders",
@@ -53,7 +62,13 @@ ALIASES = {
     "behavioral-biases": ("trading psychology", "behavioral finance"),
     "shorts": ("short selling",),
     "fees-and-slippage": ("slippage", "fees"),
-    "dca": ("dollar cost averaging", "dollar-cost averaging"),
+    "dca": (
+        "dollar cost averaging",
+        "dollar-cost averaging",
+        "sip",
+        "sips",
+        "systematic investment plan",
+    ),
     "ipos": ("ipo",),
     "backtests": ("backtesting",),
     "options": ("options trading", "calls and puts"),
@@ -78,11 +93,7 @@ def requested(message):
 
 
 def resolve(topic):
-    name = re.sub(
-        r"^(?:the basics of |the )| (?:for beginners|from scratch|please)$",
-        "",
-        topic.casefold(),
-    )
+    name = lesson_tools.canonical(topic)
     return next(
         (
             slug
@@ -91,7 +102,7 @@ def resolve(topic):
             in (
                 slug,
                 slug.replace("-", " "),
-                item[1].casefold(),
+                lesson_tools.canonical(item[1]),
                 *ALIASES.get(slug, ()),
             )
         ),
@@ -106,6 +117,10 @@ PROMPT = (
     "Each step must contain heading, explanation (one new idea and a concrete example, under 55 words), "
     "question (a solvable application), choices (three distinct short strings), correct (integer index "
     "0 to 2), why (explain the answer in one sentence). Build from intuition to calculation to risk. "
+    "Include answer_text exactly matching the correct option. For single-operation numeric questions include "
+    "calculation as a string like 100*0.05 and a numeric answer option like 5, otherwise null. "
+    "Include simple (one tiny analogy), traps (three brief reasons tied to each choice), "
+    "and retry (a new question using the SAME choices and correct index). Keep these fields short. "
     "Check the arithmetic. No hints in choices, instructions to trade, links or claims of current prices."
 )
 
@@ -143,7 +158,23 @@ def parse(raw):
             or len({v.strip().casefold() for v in options}) != 3
         ):
             raise ValueError
-        clean.append({k: step[k] for k in (*fields, "choices", "correct")})
+        for field in ("simple", "retry"):
+            if field in step and not valid(step[field], 500):
+                raise ValueError
+        if "traps" in step and (
+            not isinstance(step["traps"], list)
+            or len(step["traps"]) != 3
+            or not all(valid(t, 350) for t in step["traps"])
+        ):
+            raise ValueError
+        lesson_tools.verify(step)
+        clean.append(
+            {
+                k: step[k]
+                for k in (*fields, "choices", "correct", "simple", "retry", "traps")
+                if k in step
+            }
+        )
     return dict(title=data["title"], practice=data["practice"], steps=clean)
 
 
@@ -181,27 +212,71 @@ def card(key, state, version):
     lesson = course(state["slug"]) if state.get("slug") else state["generated"]
     index = len(state["marks"])
     step = lesson["steps"][index]
+    simple = bool(
+        (state["marks"] and not state["marks"][-1])
+        or step["heading"] in state.get("weak", [])
+    )
+    if simple:
+        from .handbook import EXAMPLES
+
+        analogy = step.get("simple") or (
+            EXAMPLES[state["slug"]][0] if state.get("slug") else ""
+        )
+        step = {
+            **step,
+            "explanation": (analogy + "\n" if analogy else "")
+            + step["explanation"].replace(". ", ".\n"),
+        }
     return dict(
         title=lesson["title"],
+        resume_key=key,
         generated="generated" in state,
         number=index + 1,
         total=len(lesson["steps"]),
+        simplified=simple,
         token=signer().dumps([g.user["id"], key, version]),
         **{k: step[k] for k in ("heading", "explanation", "question", "choices")},
     )
 
 
-def start(topic):
+_pending = set()
+_pending_lock = Lock()
+
+
+def start(topic, *, regenerate=False):
     topic = redact(topic)
     if not topic or len(topic) > 180 or "[redacted]" in topic:
         return jsonify(
             error="Enter just a short finance topic without private details."
         ), 400
     slug = resolve(topic)
-    key = "chat-lesson/" + (slug or sha256(topic.casefold().encode()).hexdigest())
+    identity = (g.user["id"], slug or lesson_tools.canonical(topic))
+    with _pending_lock:
+        if identity in _pending:
+            return jsonify(
+                error="This lesson is already opening. Try again after it finishes."
+            ), 409
+        _pending.add(identity)
+    try:
+        return _open(topic, slug, regenerate)
+    finally:
+        with _pending_lock:
+            _pending.discard(identity)
+
+
+def _open(topic, slug, regenerate):
+    key = lesson_tools.key_for(topic, slug)
     state, version = school.read(key)
-    if not state:
-        state = {"marks": [], "slug": slug}
+    if regenerate and (
+        not state or slug or request.form.get("version", type=int) != version
+    ):
+        return jsonify(error="Lesson changed. Refresh the library."), 409
+    if not state or regenerate:
+        state = {
+            "marks": [],
+            "slug": slug,
+            "updated": datetime.now(timezone.utc).isoformat(),
+        }
         if not slug:
             if not tutor.enabled():
                 return jsonify(
@@ -221,14 +296,14 @@ def start(topic):
                 return jsonify(error=exc.reason), exc.status
             except (ValueError, TypeError, RecursionError):
                 return jsonify(
-                    error="The model returned an incomplete lesson. Please try again."
+                    error="The model returned an incomplete or inconsistent lesson. Please try again."
                 ), 502
             if not lesson:
                 return jsonify(
                     answer="Choose a finance topic for your lesson, such as bond yields or mutual funds."
                 )
             state.update(generated=lesson, topic=topic)
-    if not version or state.get("complete"):
+    if regenerate or not version or state.get("complete"):
         state.update(marks=[], complete=False)
         with get_db() as db:
             school.save(db, key, state, version)
@@ -268,6 +343,7 @@ def grade():
     correct = pick == step["correct"]
     state["marks"].append(correct)
     state["complete"] = len(state["marks"]) == len(lesson["steps"])
+    lesson_tools.schedule(state, lesson, index, correct)
     with get_db() as db:
         school.save(db, key, state, version)
         if slug:
@@ -277,10 +353,32 @@ def grade():
     result = dict(
         correct=correct, why=step["why"], answer=step["choices"][step["correct"]]
     )
+    if not correct:
+        from .handbook import EXAMPLES
+
+        result["hint"] = (
+            step["traps"][pick]
+            if "traps" in step
+            else "You chose "
+            + step["choices"][pick]
+            + ". Compare it with the example below."
+        )
+        if slug:
+            example, prediction, solution = EXAMPLES[slug]
+            result["example"] = example + " " + prediction
+            result["solution"] = solution
+        else:
+            result["example"] = step.get("simple", step["explanation"])
+        result["retry"] = lesson_tools.revision_step(step)
     if not state["complete"]:
         result["next"] = card(key, state, version + 1)
     else:
-        result.update(score=sum(state["marks"]), total=len(state["marks"]))
+        result.update(
+            score=sum(state["marks"]),
+            total=len(state["marks"]),
+            due=state["due"],
+            weak=state["weak"],
+        )
         if slug:
             item = BY_SLUG[slug]
             result.update(

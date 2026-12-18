@@ -140,13 +140,33 @@
 
   function showLesson(step, row=add("tutor","")) {
     row.classList.add("lesson-step");
+    row.dataset.activeStep="true";
+    try {sessionStorage.setItem(storageKey+"-lesson",step.resume_key);} catch {}
     const source = step.generated ? "AI lesson · Verify examples" : "FinOS lesson";
     row.replaceChildren(
       make("small",{textContent:source+" · "+step.number+" of "+step.total}),
+      make("progress",{value:step.number,max:step.total,ariaLabel:"Lesson step"}),
       make("strong",{textContent:step.title+" · "+step.heading}),
-      make("span",{textContent:step.explanation}),
+      make("span",{textContent:(step.simplified?"One idea at a time\n":"")+step.explanation}),
       make("strong",{textContent:step.question})
     );
+    const support=make("div",{className:"step-tools"});
+    const ask=make("details"),question=make("input",{maxLength:500,placeholder:"What is confusing?",required:true,ariaLabel:"Question about this step"});
+    const questionForm=make("form",{className:"stack"});
+    const response=make("div",{role:"status"});
+    const send=make("button",{type:"submit",textContent:"Ask tutor"});
+    questionForm.append(question,send);
+    ask.append(make("summary",{textContent:"Ask about this step"}),questionForm,response);
+    support.append(ask,lessonUI.visual(step));
+    questionForm.onsubmit=async event=>{
+      event.preventDefault();
+      if(current || !question.value.trim()) return;
+      send.disabled=true; dots(response);
+      const reply=await call("/tutor/lesson-question",{token:step.token,question:question.value.trim()});
+      send.disabled=false;
+      lessonUI.format(response,reply.answer||reply.error||"Could not load an answer.");
+    };
+    row.append(support);
     step.choices.forEach((choice,pick)=>button(row,choice,async()=>{
       if(current) return;
       const options=row.querySelectorAll("button");
@@ -157,18 +177,37 @@
         add("tutor",result.error);
         return;
       }
-      options[pick].setAttribute("aria-pressed","true");
+      delete row.dataset.activeStep;
+      row.querySelectorAll(".reply-actions button")[pick].setAttribute("aria-pressed","true");
       const note=add("tutor",(result.correct?"Correct. ":"The answer is "+result.answer+". ")+result.why);
+      if(result.hint){
+        note.append(make("p",{textContent:result.hint}),make("p",{textContent:result.example}));
+        const practice=make("details");
+        practice.append(make("summary",{textContent:"Try a follow-up"}));
+        if(result.solution)practice.append(make("p",{textContent:result.solution}));
+        practice.append(make("p",{textContent:result.retry.question}));
+        const verdict=make("p",{role:"status"});
+        result.retry.choices.forEach((choice,index)=>button(practice,choice,()=>{
+          verdict.textContent=index===result.retry.correct?"Correct. "+result.retry.why:"Try another choice. "+result.retry.why;
+        }));
+        practice.append(verdict);note.append(practice);
+      }
       if(result.next){
+        note.dataset.pendingNext="true";
         button(note,"Next step",event=>{
+          delete note.dataset.pendingNext;
           event.currentTarget.disabled=true;
           showLesson(result.next);
         });
       } else {
         note.append(make("strong",{className:"lesson-score",textContent:"Lesson complete · "+result.score+" of "+result.total+" correct"}));
+        try{sessionStorage.removeItem(storageKey+"-lesson");}catch{}
+        note.append(make("p",{textContent:"Review "+result.due+(result.weak.length?" · Revisit "+result.weak.join(", "):"")}));
         if(result.quiz) note.append(make("a",{href:result.quiz,textContent:"Take the graded quiz"}));
         if(result.destination) note.append(make("a",{href:result.destination,textContent:result.practice}));
         else note.append(make("p",{textContent:"Try it yourself — "+result.practice}));
+        note.append(make("a",{href:"/learn/fieldwork",textContent:"Cases and homework"}));
+        button(note,"Guide a virtual trade",()=>start("ticket"));
       }
       log.scrollTop=log.scrollHeight;
     }));
@@ -348,6 +387,7 @@
       if(!uploads.files().length) uploads.select(attachments);
       return;
     }
+    if(data.answer && !data.lesson_card) lessonUI.format(row,data.answer);
     if (data.audit?.sources) {
       const sources=data.audit.sources.map(s=>[s.provider,s.as_of,s.currency].filter(Boolean).join(" "));
       const usage=data.audit.reported_tokens;
@@ -377,6 +417,23 @@
   const card = $(".coach-step"), resume = $("[data-resume]");
   const storageKey = "finos-guide-"+dock.dataset.tab;
   let state, target, guide;
+  document.querySelector("[data-coach-open]").addEventListener("click",async()=>{
+    let key;
+    try{key=sessionStorage.getItem(storageKey+"-lesson");}catch{}
+    if(!key || current || log.querySelector("[data-active-step]") || log.querySelector("[data-pending-next]"))return;
+    const reply=await call("/tutor/lesson-resume",{key});
+    if(reply.lesson_card && !current && dock.open)showLesson(reply.lesson_card);
+    else if(reply.finished){try{sessionStorage.removeItem(storageKey+"-lesson");}catch{}}
+  });
+  document.querySelectorAll("[data-refresh-topic]").forEach(b=>b.onclick=async()=>{
+    if(current || !confirm("Replace this lesson and its progress with a new AI lesson?"))return;
+    dock.showModal();
+    const result=await task("/tutor/lesson-refresh",{topic:b.dataset.refreshTopic,version:b.form.elements.version.value,style:depth.value});
+    if(result.lesson_card){
+      showLesson(result.lesson_card);
+      b.closest("article").replaceChildren(make("a",{href:"/learn/",textContent:"Refresh lesson library"}));
+    }else add("tutor",result.error||result.answer||"Lesson unavailable.");
+  });
   try {
     for (let i=sessionStorage.length-1;i>=0;i--) {
       const key=sessionStorage.key(i);

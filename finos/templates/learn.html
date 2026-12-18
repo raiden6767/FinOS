@@ -7,21 +7,51 @@
   <a class="button secondary" href="{{ url_for('learn.skill_progress') }}">Learning progress</a>
 </div>
 
-<details class="panel"><summary>Interactive tutor lessons{% if saved_lessons %} · {{ saved_lessons|length }} saved AI lessons{% endif %}</summary>
-<p>Study one idea at a time. If there’s no matching lesson, your configured model will create one and save it here for practice.</p>
+<section class="panel study-agenda" aria-label="Today's plan">
+<div><small>TODAY · {{ today }}</small>
+<h2>{{ unfinished[0].title if unfinished else due_lessons[0].title if due_lessons else focus.name }}</h2>
+{% if unfinished %}<p>{{ unfinished[0].answered }} checks finished. Pick up where you left off.</p>
+{% elif due_lessons %}<p>Review due. {{ due_lessons[0].weak|join(' · ') }}</p>
+{% else %}<p>{{ focus.status }} · Start with a short explanation and a question.</p>{% endif %}
+<div class="action-row"><button data-question="Teach me {{ unfinished[0].topic if unfinished else due_lessons[0].topic if due_lessons else focus.name }}">{{ 'Resume lesson' if unfinished else 'Review now' if due_lessons else 'Start in tutor' }}</button>
+<a href="/learn/progress">Seven-day plan</a></div></div>
+<div><small>PRACTICE PATH · {{ level }}/{{ cases|length }}</small>
+<h3>{{ cases[level][0] if level<cases|length else 'All cases passed' }}</h3>
+<a href="/learn/fieldwork">Cases and skill tree →</a><br>
+<a href="/learn/fieldwork#assignment">{{ 'Check your AAPL fill' if homework in ('assigned','retry') else 'Trading homework' }}{{ ' · Passed' if homework=='passed' }}</a></div>
+</section>
+<details class="panel lesson-library"><summary>Interactive tutor lessons · {{ saved_lessons|length }} saved</summary>
+<p>Start a topic or search your library. New AI lessons use your configured model. Reopening a saved lesson and answering questions work locally.</p>
 <form class="action-row" id="topic-lesson">
-  <label>What do you want to learn?<input name="topic" placeholder="e.g. Credit spreads" maxlength="180" required></label>
+  <label>Topic<input name="topic" placeholder="e.g. Credit spreads" maxlength="180" required></label>
   <button type="submit">Start lesson</button>
+  <button class="secondary" type="button" data-question="Teach me mutual funds">Try mutual funds</button>
 </form>
-<div class="action-row"><button class="secondary" type="button" data-question="Teach me mutual funds">Try mutual funds</button>
-{% for lesson in saved_lessons %}<button class="secondary" type="button" data-question="Teach me {{ lesson.topic }}">{{ lesson.title }} · {{ 'Repeat' if lesson.answered==3 else 'Resume' }}</button>{% endfor %}</div></details>
+{% if saved_lessons %}
+<label>Search saved lessons<input id="library-filter" type="search" placeholder="Title or topic"></label>
+<p id="library-empty" hidden>No matching lessons.</p>
+{% for lesson in saved_lessons %}
+<article data-saved-topic="{{ lesson.topic }} {{ lesson.title }}">
+<small>{{ 'Course' if lesson.slug else 'AI practice' }} · {{ lesson.score }} correct from {{ lesson.answered }} answered{% if lesson.due %} · Review {{ lesson.due }}{% endif %}</small>
+{% if lesson.weak %}<p>Revisit {{ lesson.weak|join(' · ') }}</p>{% endif %}
+<div class="action-row">
+<button class="secondary" type="button" data-question="Teach me {{ lesson.topic }}">{{ lesson.title }} · {{ 'Repeat' if lesson.complete else 'Resume' }}</button>
+{% if not lesson.slug %}
+<details><summary>Manage</summary>
+<p>Regenerating uses your model and replaces this lesson and its progress. Deleting removes both.</p>
+<form class="action-row" action="/learn/remove-lesson" method="post">{{ csrf() }}
+<input type="hidden" name="key" value="{{ lesson.key }}"><input type="hidden" name="version" value="{{ lesson.version }}">
+<button type="button" class="secondary" data-refresh-topic="{{ lesson.topic }}">Regenerate</button>
+<button type="submit" class="danger">Delete lesson</button></form></details>
+{% endif %}</div></article>
+{% endfor %}{% endif %}</details>
 {% if reading.guided and reading.milestone<2 %}<section class="panel"><h2>One step at a time</h2><p>Try a lesson and its example. Follow the course to open more tools as you progress.</p><a class="button" href="/learn/lab/course">Continue the course</a></section>
 <details><summary>Explore all learning tools</summary>{% endif %}
-<nav class="school-nav" aria-label="Learning labs" data-learner="{{ g.user.id }}">
+<details class="panel"><summary>Browse learning labs</summary><nav class="school-nav" aria-label="Learning labs" data-learner="{{ g.user.id }}">
 {% for key,title in [('seminar', 'AI seminar'), ('wealth', 'Money plan'), ('valuation', 'Deal desk'), ('firm', 'Client challenge'), ('workspace', 'Market desk'), ('showcase', 'Project guide'),('course','Course & research'),('roadmap','My roadmap'),('analyst','Analyst lab'),('review','Mistake detective'),('exam','Oral exam'),('visual','Visual lab'),('story','From stand to IPO'),('arena','Market arena'),('exchange','Exchange day'),('quant','Strategy research'),('india','India desk'),('access','Reading & voice')] %}
 <a href="/learn/lab/{{ key }}">{{ title }}</a>
 {% endfor %}
-</nav>
+</nav></details>
 <div class="learn-feature-grid">
   <section class="terminal learn-feature handbook" aria-labelledby="book-title">
     <div>

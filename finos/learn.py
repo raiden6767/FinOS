@@ -82,17 +82,25 @@ def index():
                 break
     if not focus:
         focus = next((t for slug in COURSE_ORDER for t in stats if t["slug"] == slug and t["status"] == "New"), stats[0])
-    saved_lessons = get_db().execute(
-        """SELECT json_extract(payload,'$.topic') AS topic,
-                  json_extract(payload,'$.generated.title') AS title,
-                  json_array_length(payload,'$.marks') AS answered
-           FROM learning_lab WHERE user_id=? AND page LIKE 'chat-lesson/%'
-           AND json_extract(payload,'$.generated.title') IS NOT NULL ORDER BY rowid DESC""",
-        (g.user["id"],),
-    ).fetchall()
-    return render_template("learn.html", saved_lessons=saved_lessons, focus=focus, example=EXAMPLES[focus["slug"]],
+    from .fieldwork import plan
+    return render_template("learn.html", **plan(), focus=focus, example=EXAMPLES[focus["slug"]],
                            practice=teaching.PRACTICE.get(focus["slug"], BY_SLUG[focus["slug"]][4]),
                            term_count=len(handbook()), lessons=LESSONS, tracks=tracks, done=done, passed=passed, picks=recommended(g.user["id"], done))
+
+
+@learn.route("/fieldwork",methods=["GET","POST"])
+def fieldwork():
+    from .fieldwork import path
+    return path()
+
+
+@learn.post("/remove-lesson")
+def remove_lesson():
+    key=request.form.get("key","")
+    if not key.startswith("chat-lesson/"):abort(400)
+    with get_db() as db:
+        if not db.execute("DELETE FROM learning_lab WHERE user_id=? AND page=? AND version=? AND json_extract(payload,'$.generated.title') IS NOT NULL",(g.user["id"],key,request.form.get("version",type=int))).rowcount:abort(409)
+    return redirect(url_for(".index"),303)
 
 
 @learn.route("/<slug>", methods=["GET", "POST"])

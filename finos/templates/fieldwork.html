@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Practice path · FinOS{% endblock %}
+{% block content %}
+{% macro stamp() %}{{ csrf() }}<input type="hidden" name="version" value="{{ version }}">{% endmacro %}
+<div class="school">
+<a href="/learn/">← Learn</a>
+<h1>Practice path</h1>
+<p>Work from protecting savings to defending a portfolio. Each correct case answer unlocks the next challenge. Lessons remain available for review.</p>
+<section class="panel" id="case">
+<small>{{ level }} / {{ cases|length }} CASES PASSED</small>
+<progress value="{{ level }}" max="{{ cases|length }}" aria-label="Cases passed"></progress>
+{% if state.feedback %}<p role="status">{{ state.feedback }}</p>{% endif %}
+{% if task %}
+<h2>{{ task[0] }}</h2><p>{{ task[1] }}</p>
+<form method="post" class="stack">{{ stamp() }}
+<input type="hidden" name="op" value="{{ 'answer' if branch else 'choose' }}">
+{% if branch %}<h3>{{ branch[0] }}</h3><p>{{ branch[1] }}</p>{% endif %}
+{% for option in (branch[2] if branch else task[2]) %}<button name="pick" value="{{ loop.index0 }}" class="secondary">{{ option if branch else option[0] }}</button>{% endfor %}</form>
+{% else %}<h2>All four cases passed</h2><form method="post">{{ stamp() }}<button name="op" value="restart">Explore different decisions</button></form>{% endif %}
+</section>
+<section id="assignment" class="panel"><small>SIMULATED TRADING HOMEWORK</small>
+<h2>What did one share cost?</h2>
+<p>Start the assignment, then use the highlighted ticket to buy exactly one virtual AAPL share at market. Return here to reconcile your fill. The exercise changes your simulator balance.</p>
+{% if not homework %}<form method="post">{{ stamp() }}<button name="op" value="assign">Start assignment</button></form>
+{% elif not fill %}<div class="action-row"><button type="button" data-tour="ticket">Guide me through the order</button><a href="/markets/AAPL">Open AAPL</a><a href="/learn/fieldwork#assignment">Check for my fill</a></div>
+{% else %}<p>Fill #{{ fill.id }} · 1 AAPL at {{ fill.price|money }} · fee {{ fill.fee|money }}</p>
+{% if homework=='passed' %}<strong>Passed · total debit {{ (fill.total+fill.fee)|money }}</strong>
+{% else %}<form method="post" class="stack">{{ stamp() }}<label>Total paid in USD<input required name="amount" type="number" min="0" step=".01"></label><button name="op" value="evaluate">Check my calculation</button></form>{% endif %}{% endif %}
+</section>
+<section class="panel"><h2>Skill tree</h2>
+{% for name,slugs in tracks %}<details {% if loop.first %}open{% endif %}><summary>{{ loop.index }} · {{ name }}</summary>
+<ol>{% for slug in slugs %}<li><a href="/learn/{{ slug }}">{{ lessons[slug][1] }}</a> · {{ skills[slug].status }}</li>{% endfor %}</ol></details>{% endfor %}
+<h3>Upcoming reviews</h3>{% for item in due_lessons+upcoming %}<p>{{ item.due }} · {{ item.title }} <button class="secondary" data-question="Teach me {{ item.topic }}">Review</button></p>{% else %}<p>Finish a tutor lesson to schedule your first review.</p>{% endfor %}</section>
+</div>
+{% endblock %}
