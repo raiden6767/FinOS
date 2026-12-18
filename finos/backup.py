@@ -88,3 +88,20 @@ def verify_recovery(source):
         with closing(sqlite3.connect(restored.as_uri()+"?mode=ro",uri=True)) as connection:
             connection.row_factory=sqlite3.Row
             verify(connection)
+
+
+def daily_snapshot(source):
+    """Retain seven distinct startup days for each local database."""
+    from datetime import date
+
+    source = Path(source).resolve()
+    folder = source.parent / (source.name + ".snapshots")
+    folder.mkdir(mode=0o700, exist_ok=True)
+    if folder.is_symlink():
+        raise ValueError("Invalid snapshot directory")
+    target = folder / (date.today().isoformat() + ".sqlite3")
+    if not target.exists():
+        copy_verified(source, target)
+    for old in sorted(folder.glob("[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].sqlite3"))[:-7]:
+        old.unlink()
+    return target

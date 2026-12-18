@@ -490,3 +490,17 @@ Open **Learn → Practice plan and final assessment**. The plan prioritizes weak
 **Tutor controls → Model usage and diagnostics** shows the last 30 days of tasks grouped by endpoint hostname and model. Enter your provider's blended rate in USD per million tokens to estimate the cost of reported usage. Missing token counts are flagged. Settings also offers a lower-effects mode for slower computers. Charts support Home, End and the arrow keys.
 
 Run `python -m flask --app finos verify-recovery` to verify a disposable backup and restore without overwriting your database. Set `FINOS_VERIFY_RECOVERY=1` to perform that rehearsal automatically at startup. This needs temporary space for two database copies and does not replace a persistent backup.
+
+### Analyst lab
+
+Open **Learn → Analyst lab** to change the inputs of a fictional shop, compare a no-growth discounted cash flow model with a peer P/E, and see the effect of a rate shock. Test your current simulated spot holdings against selected S&P 500 declines and compare fixed weights across uneven historical intervals. The returns exclude costs and dividends. For execution practice, follow the links to Replay, Labs and synthetic market depth.
+
+**Final practical** checks six calculations locally. Generating a new case replaces the current one. The optional provider receives numerical constraints and a focus topic. Invalid or unavailable output produces a clearly labeled local exercise. The learner keeps the latest report and ten recent scores. My roadmap uses up to 20 matched spot exits and the latest skill gaps. Tutor memory follows the learner's activity and retention settings. See **Tutor controls → Model usage** for provider-reported tokens and estimated cost. HTTP 502 and 503 responses to an initial model request can trigger one retry within the existing task budget. Tool execution and ambiguous timeouts are never retried by this mechanism.
+
+### Local recovery and browser checks
+
+Launching through `run.cmd` or `python launch.py` saves a verified snapshot on the first launch of the day in a private directory beside the database, normally `instance/finos.sqlite3.snapshots/`. The latest seven startup dates are retained. The first snapshot precedes that day's work. Use the manual backup command above before important changes. Protect snapshots like the original database and keep the vault key private. A separate Flask CLI launch does not trigger a daily snapshot.
+
+To recover, stop FinOS. With the matching FinOS schema version, run `python -m flask --app finos restore-db instance/finos.sqlite3.snapshots/YYYY-MM-DD.sqlite3 instance/recovered.sqlite3` using an actual snapshot date. If the active database prevents Flask startup, point FINOS_DATABASE at a new temporary database first. Set FINOS_DATABASE to the recovered file before restarting. Check your holdings and journal before retiring any files.
+
+Developers with Chromium and Playwright can run `python -m scripts.school_browser` and `python -m scripts.audit_learning /path/to/axe.min.js` with a trusted local axe-core distribution. The second script prints automated accessibility findings, checks desktop overflow and samples JavaScript heap usage across repeated navigation. For a populated wallet use `python -m scripts.stress_practice`.

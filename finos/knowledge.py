@@ -92,7 +92,8 @@ def corpus():
 
 def search(message, limit=5):
     chunks, sets, idf = corpus()
-    want = words(message)
+    # Preserve the phrasal verb before the tokenizer drops two-letter words.
+    want = words(re.sub(r"\bback\s+up\b", "backup", message, flags=re.I))
     for trigger, extra in PHRASES:       # common ways learners ask for a feature without naming it
         if trigger <= want:
             want |= extra

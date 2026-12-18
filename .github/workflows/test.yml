@@ -23,3 +23,25 @@ jobs:
       - name: Verify the Windows launcher and local test suite
         shell: cmd
         run: run.cmd --check
+      - name: Start FinOS and verify a second launch on Windows
+        shell: pwsh
+        run: |
+          $env:FINOS_DATABASE = Join-Path $env:RUNNER_TEMP 'finos-smoke.sqlite3'
+          $env:BROWSER = 'echo'
+          foreach ($pass in 1,2) {
+            $server = Start-Process .venv\Scripts\python.exe -ArgumentList 'launch.py' -PassThru
+            try {
+              for ($i = 0; $i -lt 40; $i++) {
+                if ($server.HasExited) { throw 'Launcher stopped early' }
+                try {
+                  $page = Invoke-WebRequest http://127.0.0.1:5000/register -TimeoutSec 3
+                  if ($page.Content -match 'FinOS') { break }
+                } catch {}
+                Start-Sleep -Seconds 1
+              }
+              if ($i -eq 40) { throw 'FinOS did not respond' }
+            } finally {
+              if (!$server.HasExited) { Stop-Process -Id $server.Id; $server.WaitForExit() }
+            }
+          }
+          if (!(Test-Path "$env:FINOS_DATABASE.snapshots/*.sqlite3")) { throw 'Missing startup snapshot' }

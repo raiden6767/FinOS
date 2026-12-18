@@ -7,7 +7,17 @@
 <a href="/learn/">← Learn</a>
 <div class="section-heading"><div><h1>{{ pages[page][0] }}</h1><p>{{ pages[page][1] }}</p></div></div>
 <nav class="school-nav" aria-label="Learning labs">{% for key,info in pages.items() %}<a href="{{ url_for('.lab',page=key) }}" {% if page==key %}aria-current="page"{% endif %}>{{ info[0] }}</a>{% endfor %}</nav>
-{% if page=="roadmap" %}
+{% if page=="analyst" %}{% include "_analyst.html" %}
+{% elif page=="roadmap" %}
+{% if plan %}
+<section class="panel">
+<h2>{{ plan.focus }}</h2>
+<p>Last {{ plan.count }} simulated spot sales · {{ plan.losses }} closed at a loss · Net {{ plan.net|money }}</p>
+<p>{{ plan.task }}</p>
+<a href="{{ '/replay' if plan.focus=='Exit discipline' else '/learn/lab/analyst#stress' }}">Try the exercise →</a>
+</section>
+{% endif %}
+{% if signals or weak %}<section class="panel"><h2>Practice next</h2>{% if signals %}<p>{{ signals[0][2] }} Try a smaller allocation in the crisis test and compare drawdowns.</p>{% endif %}{% if weak %}<p>Review your last exam gaps · {{ weak|join(", ") }}</p>{% endif %}<a href="/learn/lab/analyst">Open analyst lab</a></section>{% endif %}
 {% if not state or repeat %}
 <section class="panel">
 <small>PLACEMENT · SIX QUESTIONS</small>

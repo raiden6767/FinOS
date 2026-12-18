@@ -41,6 +41,17 @@ if __name__ == "__main__":
                     "document.documentElement.scrollWidth <= innerWidth+1"
                 ), page_name
 
+            visit("analyst")
+            page.locator("#model [name=rate]").fill("8")
+            page.get_by_text("Recalculate", exact=True).click()
+            page.get_by_text("Equity value today · 500.00").wait_for()
+            for i, answer in enumerate(["120", "40", "400", "600", "333.33", "180"]):
+                page.locator(f'#final [name="{i}"]').fill(answer)
+            page.get_by_text("Get competency report").click()
+            page.get_by_text("Competency report · 6/6").wait_for()
+            page.goto(host + "/markets/AAPL")
+            page.locator("#order-size").fill("9999")
+            assert page.locator("[data-exposure]").is_visible()
             visit("visual")
             chart = page.locator("#compound-demo")
             initial = chart.locator("[aria-live]").inner_text()

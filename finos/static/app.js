@@ -20,6 +20,8 @@ if (ticket) {
   const formatter = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
   function updatePreview() {
+    const warning = ticket.querySelector("[data-exposure]");
+    if (warning) warning.hidden = true;
     const amount = Number(quantity.value);
     const usingLimit = orderType.value === "limit" || orderType.value === "stop_limit";
     const usingStop = orderType.value.startsWith("stop_");
@@ -49,6 +51,10 @@ if (ticket) {
     const total = Math.floor((estimatePrice * units + 500) / 1000);
     const fee = Math.floor((total * feeBps + 5000) / 10000);
     const remaining = buying ? cash - total - fee : waiting ? cash : cash + total - fee;
+    if (warning && buying && total + fee > cash / 4) {
+      warning.hidden = false;
+      warning.textContent = "Large purchase · Over a quarter of available cash. A 10% fall would cost about " + formatter.format(total / 1000) + " before fees at this estimate. Try reducing the quantity.";
+    }
     totalOutput.value = formatter.format(total / 100);
     feeOutput.value = formatter.format(fee / 100);
     if (buying && remaining < 0) {

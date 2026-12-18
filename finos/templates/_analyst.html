@@ -1,0 +1,57 @@
+<nav class="school-nav" aria-label="Analyst exercises">
+<a href="#model">01 · Value a business</a><a href="#stress">02 · Test a portfolio</a><a href="#option">03 · Price a call</a><a href="#final">04 · Final exam</a>
+</nav>
+<section class="panel" id="model">
+<h2>What is a small business worth?</h2>
+<p>Imagine a debt-free shop with no spare cash. The income statement tells you what it earned. The cash flow statement tells you what came in and what the shop spent on equipment. All company figures are in thousands.</p>
+<p>Try increasing the policy rate rise. Central banks can raise rates to slow borrowing and inflation. If investors then demand a higher return, the same future cash is worth less today.</p>
+<form method="post" action="#model" class="stack">{{ token() }}
+<div class="school-grid">{% for k,label,lo,hi,_ in fields %}
+<label>{{ label }}<input type="number" name="{{ k }}" min="{{ lo }}" max="{{ hi }}" required value="{{ model[k] }}"></label>
+{% endfor %}</div>
+<div class="action-row"><button name="op" value="model">Recalculate</button><button type="button" class="secondary" data-teach="page">Explain the model</button></div>
+</form>
+<div class="school-grid">{% for skill,label,hint,value in solutions %}
+<article><h3>{{ label }} · {{ "%.2f"|format(value) }}</h3><p>{{ hint }}</p></article>{% endfor %}</div>
+<h3>Check the balance sheet</h3>
+<p>Suppose the shop starts with 150 in equipment and 50 in inventory, all funded by its owner. It buys equipment with cash, has no depreciation and pays the owner its free cash flow. Assume the gap between earnings and operating cash flow is the change in customer balances.</p>
+<p>Closing book equity = starting equity + profit − payout = {{ 200 + model.sales - model.cost - model.cash + model.capex }}. Equipment now totals {{ 150 + model.capex }}. The remaining assets, net of customer advances, total {{ 50 + model.sales - model.cost - model.cash }}. Change capital spending and watch how a smaller payout keeps more value in the shop.</p>
+<p>We assume constant cash flows forever. Real companies change. Compare both estimates before relying on either.</p>
+<a href="{{ url_for('real_labs.fundamentals') }}">Work with company financials →</a>
+</section>
+<section class="panel" id="stress">
+<h2>Would your portfolio survive a crisis?</h2>
+<p>Your simulated spot positions total {{ stress[0]|money }}. We apply the same S&amp;P 500 fall to every holding and leave wallet cash unchanged. These are selected dates, excluding derivatives, pending settlement and fees.</p>
+{% for start,end,loss,amount,balance in stress[1] %}<p><strong>{{ start }} → {{ end }}</strong> · Index down {{ loss }}% · Loss {{ amount|money }} · Remaining {{ balance|money }}</p>{% endfor %}
+<h3>Compare strategies on 1,000</h3>
+<form method="get" action="#stress" class="action-row"><label>Historical episode<select name="year">{% for y in years %}<option {% if y==year %}selected{% endif %}>{{ y }}</option>{% endfor %}</select></label><button>Run comparison</button></form>
+<p>Your mix returns to {{ model.weight }}% shares after every observation. Change that weight above. Intervals are uneven. No dividends, costs or cash interest.</p>
+<div class="school-grid">{% for label,end,vol,dd in comparison %}<article><h3>{{ label }}</h3><p>Final {{ end }} · Volatility {{ vol }}% · Drawdown {{ dd }}%</p></article>{% endfor %}</div>
+<p>Volatility measures how widely step returns vary. Drawdown measures the largest fall from an earlier high. Which mix would you have been able to hold?</p>
+<nav class="school-nav" aria-label="Simulators"><a href="{{ url_for('labs.index') }}">Backtest strategies</a><a href="{{ url_for('replay.index') }}">Play historical charts</a><a href="{{ url_for('depth_ticket',symbol='AAPL') }}">Try partial fills and slippage in the order book</a></nav>
+</section>
+<section class="panel" id="option">
+<h2>What happens when time runs out?</h2>
+<p>A European call lets you buy at 100 on expiry day. Try a share price below 100. How much would you pay today for the chance it might rise?</p>
+<form method="get" action="#option" class="action-row"><label>Share price<input name="spot" type="number" min="1" max="200" required value="{{ spot }}"></label><label>Days left<input name="days" type="number" min="1" max="365" required value="{{ days }}"></label><button>Price call</button></form>
+<p>Black–Scholes at 25% volatility, 4% interest and no dividends. Premium {{ "%.2f"|format(call.price) }} per share. If the price stays here, expiry pays {{ [0,spot-100]|max }} and your net result is {{ "%.2f"|format([0,spot-100]|max-call.price) }} before costs.</p>
+{% for k,meaning in [('delta','price change per extra dollar of share price'),('gamma','delta change per extra dollar'),('theta','price change per day elapsed'),('vega','price change per volatility point'),('rho','price change per interest rate point')] %}<p><strong>{{ k|title }} {{ "%.4f"|format(call[k]) }}</strong> · {{ meaning }}</p>{% endfor %}
+<a href="/options">Practice an options trade →</a>
+</section>
+<section class="panel" id="final">
+<h2>Final practical · Investment analyst</h2>
+<p>{{ state.source|default("Local") }} case · Use the shop assumptions above. Round to two decimal places. Each skill earns one point.</p>
+<form method="post" action="#final">{{ token() }}<button class="secondary" name="op" value="generate">Start a new AI exam</button></form>
+<p>Replaces the current case. With personalization and sharing on, only the focus topic goes to the model. Scores stay here. <a href="/agent/usage">Check usage and cost</a></p>
+{% if state.report %}
+<h3>Competency report · {{ state.scores[0] }}/6</h3>
+<p>Recent scores, newest first · {{ state.scores|join(' / ') }}</p>
+{% for r in state.report %}<p><strong>{{ r.skill }} · {{ 'Correct' if r.ok else 'Review' }}</strong> · {{ r.label }} · You entered {{ r.actual }} · Expected {{ r.expected }}<br>{{ r.hint }}</p>{% endfor %}
+<a href="/learn/lab/roadmap">Review my plan →</a>
+{% else %}
+<div class="school-grid">{% for k,label,lo,hi,_ in fields %}<p>{{ label }} · <strong>{{ case[k] }}</strong></p>{% endfor %}</div>
+<form class="stack" method="post" action="#final">{{ token() }}
+{% for skill,label,hint,value in tasks %}<label>{{ label }}<input name="{{ loop.index0 }}" type="number" step="any" required></label>{% endfor %}
+<button name="op" value="grade">Get competency report</button></form>
+{% endif %}
+</section>

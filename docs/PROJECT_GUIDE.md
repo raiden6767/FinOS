@@ -146,3 +146,24 @@ The build writes to `finos/static/dist`. The repository also includes a Dockerfi
 The classroom workflow runs locally with simulated funds. Prices, liquidity, margins, sessions, options, corporate actions and taxes are simplified models. Imported historical data needs appropriate permission. FinOS includes neither a live market feed nor broker execution. Screen-reader evaluation and measured learning outcomes would require separate user studies. AI explanations may contain errors and should be checked against the simulator’s figures.
 
 For the academic submission, see the [project proposal](PROJECT_PROPOSAL.md).
+
+
+## Analyst lab and practical assessment
+
+**Learning objective**
+Can the learner explain why a profitable shop might be worth less after interest rates rise? The analyst lab asks students to connect accounting, valuation and portfolio risk in one worked case.
+
+**Worked example**
+The shop earns 200 in revenue and spends 80 in expenses. Its profit is 120. Operating cash flow of 60 less 20 spent on equipment leaves 40 in annual free cash flow. All company figures are in thousands.
+
+**Two ways to value the shop**
+With constant cash flow and no debt, 40 divided by a 10% required return gives 400. At 12%, the same cash flow is worth 333.33. A peer trading at five times earnings suggests 600. Discuss which growth or risk assumptions could explain the difference.
+
+**Simulation and assessment**
+Compare a fully invested portfolio with a mix of shares and cash during selected historical intervals. Then complete six numerical tasks. The report shows the calculation for each missed skill. A follow-up case can target that skill. Compare scores and ask the learner to explain the change.
+
+**Controls and limits**
+The optional model chooses bounded inputs. FinOS calculates answers locally and labels fallback cases. The simulation assumes a common market shock across spot holdings. It excludes derivatives and pending settlement. These exercises assess classroom skills and cannot establish professional readiness.
+
+**Demonstration**
+Open Learn > Analyst lab. Raise the policy shock, compare portfolio drawdowns, then submit a new exam. Return to My roadmap to see the next exercise. Use Tutor controls to inspect reported model usage.

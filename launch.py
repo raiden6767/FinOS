@@ -12,6 +12,12 @@ from finos import create_app
 
 def main():
     app = create_app()
+    from finos.backup import daily_snapshot
+    import sqlite3
+    try:
+        daily_snapshot(app.config["DATABASE"])
+    except (ValueError, OSError, sqlite3.Error):
+        print("Daily backup failed. Check database integrity and free disk space.", flush=True)
     try:
         server = make_server("127.0.0.1", 5000, app, threaded=True)
     except SystemExit as exc:

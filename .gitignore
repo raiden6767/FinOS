@@ -4,3 +4,4 @@ __pycache__/
 *.py[cod]
 .env
 .finos-vault
+*.sqlite3.snapshots/

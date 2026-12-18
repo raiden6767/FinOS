@@ -15,6 +15,7 @@ from flask import (
     url_for,
 )
 
+from . import analyst
 from . import sim_school as sim
 from .content import ASSETS, REGIONS
 from .db import get_db
@@ -25,6 +26,10 @@ from .spaced_review import remember_miss
 
 school = Blueprint("school", __name__, url_prefix="/lab")
 PAGES = {
+    "analyst": (
+        "Analyst lab",
+        "Read a business, price it and test what happens when rates rise or markets fall.",
+    ),
     "roadmap": (
         "My roadmap",
         "Find your starting point. Missed skills come first and recent results change your route.",
@@ -208,7 +213,62 @@ def analytics():
     }
 
 
+def trading_plan():
+    """Use matched lots, so open positions and deposits cannot inflate results."""
+    if not preferences()["personalize"]:
+        return None
+    exits = (
+        get_db()
+        .execute(
+            """
+        SELECT SUM(m.proceeds-m.cost) AS net, t.fee
+        FROM trades t JOIN spot_lot_matches m ON m.sell_id=t.id
+        WHERE t.user_id=? GROUP BY t.id ORDER BY t.id DESC LIMIT 20
+    """,
+            (g.user["id"],),
+        )
+        .fetchall()
+    )
+    if not exits:
+        return None
+    losses = sum(row["net"] < 0 for row in exits)
+    net = sum(row["net"] for row in exits)
+    if net < 0:
+        focus = "Position sizing"
+        task = "Repeat the crisis comparison with half your share weight. Record how much drawdown changes before your next order."
+    elif losses:
+        focus = "Exit discipline"
+        task = "Review your losing exits. Write an exit rule before replaying the same decision, then compare both results after fees."
+    else:
+        focus = "Portfolio risk"
+        task = "Check whether a single market shock could erase your gains. Compare your portfolio with the cash benchmark."
+    return {
+        "focus": focus,
+        "task": task,
+        "losses": losses,
+        "count": len(exits),
+        "net": net,
+    }
+
+
+def focus_area():
+    prefs = preferences()
+    if prefs["personalize"] and prefs["sharing"]:
+        for result in read("analyst")[0].get("report", []):
+            if not result["ok"]:
+                return result["skill"]
+        plan = trading_plan()
+        if plan:
+            return plan["focus"]
+        return "position sizing" if trade_signals() else roadmap()[0]["name"]
+    return "general finance"
+
+
 def change(page, state, form, db):
+    if page == "analyst":
+        return analyst.update(
+            state, form, db, focus_area() if form.get("op") == "generate" else ""
+        )
     action = form.get("op")
     if page == "roadmap":
         return placement(db, form)
@@ -261,8 +321,15 @@ def lab(page):
             flash("Check the choices and number ranges, then try again.", "error")
         return redirect(url_for(".lab", page=page), 303)
     data = {}
+    if page == "analyst":
+        data.update(analyst.view(state, get_db(), request.args))
     if page == "roadmap":
         data.update(
+            plan=trading_plan(),
+            signals=trade_signals() if preferences()["personalize"] else [],
+            weak=[
+                r["skill"] for r in read("analyst")[0].get("report", []) if not r["ok"]
+            ],
             route=roadmap(),
             placement=[BY_SLUG[k] for k in PLACING],
             repeat=request.args.get("retake") == "1",
@@ -298,6 +365,13 @@ def brief(page):
     if not prefs["sharing"] or not prefs["personalize"]:
         return title, parts
     state, _ = read(page)
+    if page == "analyst":
+        parts.append(
+            "Practice model inputs: " + json.dumps(state.get("model", analyst.DEFAULT))
+        )
+        parts.extend(
+            r["skill"] + " needs review" for r in state.get("report", []) if not r["ok"]
+        )
     if page == "arena" and state:
         parts.append(
             f"Observed point: {state['date']} at {state['price']}. {state['event']}. No later data or hints."
@@ -315,6 +389,9 @@ def brief(page):
             f"Cash INR {state['cash']}, founder holds 100 of {state['shares']} shares. Last decision: {state['steps'][-1]}"
         )
     if page == "roadmap":
+        plan = trading_plan()
+        if plan:
+            parts.append(plan["task"])
         parts.extend(t["name"] + " · " + t["status"] for t in roadmap()[:3])
     if page == "review":
         observations = analytics()

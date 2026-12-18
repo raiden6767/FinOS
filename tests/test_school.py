@@ -145,3 +145,60 @@ class SchoolTests(unittest.TestCase):
         self.assertEqual(loss["capital"], "3750.00")
         self.assertLess(float(loss["return_pct"]), -100)
         self.assertEqual(loss["charges"]["Illustrative income tax"], "0.00")
+
+    def test_analyst(self):
+        import json
+
+        from finos.analyst import DEFAULT, compare
+
+        self.register()
+        with patch.object(
+            tutor, "explain", return_value=json.dumps(DEFAULT)
+        ) as provider:
+            result = self.command("analyst", op="generate")
+            self.assertIn("AI-generated", result.text)
+            self.assertEqual(provider.call_args.args[1], {"intent": "education"})
+        answers = dict(enumerate(["120", "40", "400", "600", "333.33", "180"]))
+        result = self.command(
+            "analyst", 1, op="grade", **{str(i): a for i, a in answers.items()}
+        )
+        self.assertIn("Competency report · 6/6", result.text)
+        self.assertEqual(list(compare("2008", 0))[1][1:], (1000, 0, 0))
+        self.assertIn(
+            "Competency report · 6/6",
+            self.command("analyst", 2, op="model", rate="0").text,
+        )
+        with patch.object(tutor, "explain", return_value='{"sales":0}'):
+            self.assertIn(
+                "AI case unavailable", self.command("analyst", 2, op="generate").text
+            )
+        wrong = self.command(
+            "analyst", 3, op="grade", **{str(i): "0" for i in range(6)}
+        )
+        self.assertIn("Competency report · 0/6", wrong.text)
+        self.assertIn(
+            "Review your last exam gaps", self.client.get("/learn/lab/roadmap").text
+        )
+
+    def test_snapshots(self):
+        from finos.backup import daily_snapshot, verify_recovery
+
+        self.register()
+        first = daily_snapshot(self.path)
+        for i in range(1, 9):
+            (first.parent / f"2001-01-{i:02}.sqlite3").touch()
+        self.assertEqual(first, daily_snapshot(self.path))
+        self.assertEqual(len(list(first.parent.glob("*.sqlite3"))), 7)
+        verify_recovery(first)
+
+    def test_plan_uses_closed_sales(self):
+        self.register()
+        for side in ("buy", "sell"):
+            self.post(
+                "/markets/AAPL",
+                side=side,
+                units="1",
+                **base.FinOSTest.order(self, "AAPL"),
+            )
+            page = self.client.get("/learn/lab/roadmap")
+            self.assertEqual("Last 1 simulated spot" in page.text, side == "sell")

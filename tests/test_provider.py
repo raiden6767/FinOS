@@ -95,6 +95,11 @@ class ProviderTest(unittest.TestCase):
             url = tutor.build(HOST + suffix, "", KEY)[0]
             self.assertEqual(url.count("/chat/completions"), 1)
 
+    def test_transient_recovery(self):
+        self.send.side_effect = [failure(503), response('{"answer":"Recovered"}')]
+        self.assertEqual(self.ask().json["answer"], "Recovered")
+        self.assertEqual(self.send.call_count, 2)
+
     def test_provider_errors(self):
         for status in (400, 401, 402, 403, 404, 429, 500, 502, 503, 504):
             with self.subTest(status=status):

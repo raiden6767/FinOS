@@ -239,7 +239,9 @@ def _post_model(endpoint, payload, headers, timeout):
             detail = exc.read(4096).decode("utf-8", errors="replace").lower()
         except (OSError, HTTPException, AttributeError, ValueError):
             detail = ""
-        raise provider_error(exc.code, detail, payload) from None
+        error = provider_error(exc.code, detail, payload)
+        error.transient = exc.code in (502, 503)
+        raise error from None
     except (URLError, OSError, HTTPException, ValueError) as exc:
         reason = getattr(exc, "reason", exc)
         if isinstance(reason, TimeoutError) or "timed out" in str(reason).lower():
@@ -500,6 +502,11 @@ def explain(
         try:
             data = _post_model(endpoint, payload, headers, min(timeout, remaining))
         except TutorUnavailable as exc:
+            # Only replay a rejected first request. Never repeat a tool or an ambiguous timeout.
+            if (getattr(exc, "transient", False) and requests == 1
+                    and requests < rounds and deadline - time.monotonic() > 2):
+                time.sleep(0.35)
+                return transmit(payload, deadline - time.monotonic())
             if (
                 images
                 and exc.status in (400, 422)
