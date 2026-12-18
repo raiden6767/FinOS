@@ -107,7 +107,14 @@ def verify(step):
         if not isinstance(calc, str):
             raise ValueError
         m = re.fullmatch(NUMBER + r"\s*([+×*/÷-])\s*" + NUMBER, calc)
-        number = re.fullmatch(r"[$₹]?" + NUMBER + r"%?", choice.replace(",", ""))
+        # DeepSeek can label a numeric option "4 units" for 100*0.04.
+        # Only strip known units, never arbitrary prose or a second amount.
+        number = re.fullmatch(
+            r"[$₹€£]?"
+            + NUMBER
+            + r"(?:\s*(?:%|units?|shares?|(?:percentage |basis )?points?|bps|usd|inr|eur|gbp|jpy|dollars?|rupees?))?",
+            choice.replace(",", ""),
+        )
         if not m or not number or (m[2] in ("/", "÷") and not Decimal(m[3])):
             raise ValueError
         if abs(OPS[m[2]](Decimal(m[1]), Decimal(m[3])) - Decimal(number[1])) > Decimal(

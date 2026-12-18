@@ -196,7 +196,13 @@ def provider_error(status, detail, payload):
             r"unsupported|not support|does not support|unknown parameter|unrecognized|not allowed|not permitted",
             detail,
         ):
-            for parameter in ("tool_choice", "response_format", "max_tokens", "tools"):
+            for parameter in (
+                "tool_choice",
+                "response_format",
+                "max_tokens",
+                "tools",
+                "thinking",
+            ):
                 if parameter in payload and (
                     parameter in detail
                     or parameter == "tools"
@@ -590,6 +596,15 @@ def explain(
                 "max_tokens": output_limit,
                 "stream": False,
             }
+            # Short structured lessons can spend the entire output budget on reasoning.
+            if (
+                deepseek
+                and model in ("deepseek-v4-flash", "deepseek-flash")
+                and as_json
+                and not use_tools
+                and context.get("intent") == "lesson"
+            ):
+                payload["thinking"] = {"type": "disabled"}
             if as_json and not use_tools and (deepseek or probe is not None):
                 payload["response_format"] = {"type": "json_object"}
             if use_tools:

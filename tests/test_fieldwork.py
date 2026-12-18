@@ -119,6 +119,17 @@ class Fieldwork(unittest.TestCase):
             self.post("/learn/remove-lesson", key=key, version="2")
             self.assertTrue(self.post("/tutor/lesson-resume", key=key).json["finished"])
 
+    def test_labelled_calculation(self):
+        data = json.loads(sample())
+        step = data["steps"][0]
+        step.update(calculation="100*0.04", answer_text="4 units")
+        step["choices"][1] = "4 units"
+        chat_lessons.parse(json.dumps(data))
+        for choice in ("40 units", "4 units or 5", "4 times 3"):
+            step["choices"][1] = step["answer_text"] = choice
+            with self.assertRaises(ValueError):
+                chat_lessons.parse(json.dumps(data))
+
     def test_verification(self):
         for changes in (
             dict(answer_text="1 point"),

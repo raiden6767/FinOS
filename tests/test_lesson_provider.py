@@ -75,7 +75,7 @@ class LessonProvider(TestCase):
                     FINOS_TUTOR_MODEL="local-test",
                 ):
                     run()
-                self.assertEqual(len(received), 6)
+                self.assertEqual(len(received), 7)
             finally:
                 server.shutdown()
                 worker.join()

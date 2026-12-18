@@ -28,6 +28,7 @@ def run():
         def ask(text):
             return post("/tutor/chat", message=text)
 
+        assert not ask("Teach me mutual funds")["lesson_card"]["generated"]
         card = ask("Teach me currency carry trades")["lesson_card"]
         assert card["generated"] and card["total"] == 3
         assert post(
@@ -41,12 +42,44 @@ def run():
             ]
             == card["resume_key"]
         )
-        for i in range(3):
+        key = card["resume_key"]
+        # Use the isolated fixture's answer key to force a miss, then two passes.
+        saved = fixture.rows(
+            "SELECT payload FROM learning_lab WHERE page LIKE 'chat-lesson/%'"
+        )
+        steps = next(
+            state["generated"]["steps"]
+            for state in (json.loads(row[0]) for row in saved)
+            if "generated" in state
+        )
+        for i, step in enumerate(steps):
             assert card["number"] == i + 1 and "correct" not in card
-            grade = post("/tutor/lesson-check", token=card["token"], pick="0")
+            pick = (step["correct"] + int(i == 0)) % 3
+            grade = post("/tutor/lesson-check", token=card["token"], pick=str(pick))
+            assert grade["correct"] == (i != 0)
+            if i == 0:
+                retry = grade["retry"]
+                assert retry["choices"][retry["correct"]] == grade["answer"]
+                assert grade["example"] and grade["hint"]
+                resumed = post("/tutor/lesson-resume", key=key)["lesson_card"]
+                assert resumed["simplified"] and resumed["number"] == 2
+                stale = fixture.post(
+                    "/tutor/lesson-check", token=card["token"], pick="0"
+                )
+                assert stale.status_code == 409
             card = grade.get("next")
         assert grade["total"] == 3 and card is None
-        print("Generation, follow-up, reuse and grading passed")
+        assert grade["score"] == 2 and grade["weak"] == [steps[0]["heading"]]
+        assert grade["due"] and grade["practice"]
+        print("Generation, follow-up, reuse, recovery and review passed")
+        fresh = post(
+            "/tutor/lesson-refresh", topic="currency carry trades", version="4"
+        )
+        assert fresh["lesson_card"]["number"] == 1
+        assert fresh["lesson_card"]["resume_key"] == key
+        fixture.post("/learn/remove-lesson", key=key, version="5")
+        assert post("/tutor/lesson-resume", key=key)["finished"]
+        print("Regeneration and removal passed")
         file = post(
             "/tutor/chat",
             message="What is the return in the attached CSV? Include the number.",

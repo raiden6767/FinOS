@@ -65,6 +65,19 @@ class ProviderTest(unittest.TestCase):
     def request(self, i=0):
         return self.send.call_args_list[i].args[0]
 
+    def test_lesson_thinking_fallback(self):
+        from tests.test_chat_lessons import sample
+
+        self.send.side_effect = [
+            failure(400, "unsupported thinking"),
+            response(sample()),
+        ]
+        result = self.post("/tutor/chat", message="Teach me currency carry trades")
+        self.assertTrue(result.json["lesson_card"]["generated"])
+        first, second = (json.loads(self.request(i).data) for i in range(2))
+        self.assertEqual(first.pop("thinking"), {"type": "disabled"})
+        self.assertEqual(first, second)
+
     def test_legacy_tuple(self):
         with patch(
             "finos.coach.ask", side_effect=lambda *_: (jsonify(error="No credits"), 402)
