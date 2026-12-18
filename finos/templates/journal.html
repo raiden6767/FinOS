@@ -24,6 +24,8 @@
     </label>
     {% if name == 'tags' %}<p id="journal-tags-help">Separate up to eight tags with commas.</p>{% endif %}
     {% endfor %}
+    {% if has_image %}<img class="journal-shot" src="{{ url_for('journal.screenshot',entry_id=entry.id) }}" alt="Saved trading screenshot"><label><input type="checkbox" name="remove_image"> Remove screenshot</label>{% endif %}
+    <label>Optional screenshot · PNG or JPEG up to 4 MiB<input type="file" name="screenshot" accept="image/png,image/jpeg"></label>
     <button type="submit">Save entry</button>
     <a class="button secondary" href="{{ url_for('journal.index') }}">Back to journal</a>
   </form>

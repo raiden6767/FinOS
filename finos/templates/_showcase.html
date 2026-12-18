@@ -1,0 +1,20 @@
+<script defer src="/static/studio.js"></script>
+<section class="panel"><h2>Project report · FinOS</h2>
+<p>FinOS teaches financial decisions through simulated orders, worked examples and graded practice. Flask serves the lessons and enforces account ownership. SQLite records progress. Optional model calls explain selected evidence. Simulated returns cannot establish real-world performance.</p>
+<p>{{ tables|length }} database tables · {{ routes|length }} routes · {{ report.secure }}/{{ report.skills|length }} skills secure · {{ report.research }} research checks passed · {{ state.done|default([])|length }}/{{ steps|length }} demo steps rehearsed</p>
+<p>Next topic · {{ report.week[0].skill.name }} — {{ report.week[0].reason }}</p>
+<button type="button" data-print>Print or save report</button></section>
+<section class="panel"><h2>Demo rehearsal and viva</h2>
+<form method="post" class="stack">{{ token() }}
+{% for name,task,url in steps %}<div><label><input type="checkbox" name="{{ loop.index0 }}" {% if loop.index0 in state.done|default([]) %}checked{% endif %}> {{ name }}</label><p>{{ task }} <a target="_blank" rel="noopener" href="{{ url }}">Open example ↗</a></p></div>{% endfor %}
+<button>Save rehearsal</button></form></section>
+<section class="panel" id="schema"><h2>Database relationships</h2><p>Follow each reference to its parent table. Only schema metadata is shown.</p>
+{% for name,(columns,links) in tables.items() %}<details id="table-{{ name }}"><summary>{{ name }} · {{ links|length }} references</summary><p>{{ columns|join(', ') }}</p>{% for col,parent,key in links %}<p>{{ col }} → <a href="#table-{{ parent }}">{{ parent }}.{{ key or 'primary key' }}</a></p>{% endfor %}</details>{% endfor %}</section>
+<section class="panel"><h2>Route reference</h2><p>Use an authenticated session for private labs. GET /learn/lab/valuation.csv returns spreadsheet formulas. POST /learn/lab/wealth accepts integer form inputs with CSRF and the displayed version. A stale version returns 409. Successful saves redirect with 303.</p>
+<details><summary>Market data API examples</summary>
+<p><a href="/api/instruments?q=Apple&amp;class=equity">GET /api/instruments</a> searches the catalog. Pass q, class and a numeric cursor. Continue with next_cursor.</p>
+<p><a href="/api/quotes?symbols=AAPL,MSFT">GET /api/quotes</a> takes comma-separated symbols and returns the simulated stage and a map of base and current prices in cents.</p>
+<p><a href="/api/market/AAPL/candles?tf=5m">GET /api/market/AAPL/candles</a> accepts tf of 1D, 1m, 5m or 15m and returns synthetic OHLC bars. Invalid intervals return 400 and unavailable instruments return 404.</p>
+<p>GET /api/market-data/quote accepts symbol and optional provider, currency and asset_class. It requests external data. Check ok before reading results. Missing authentication returns 401. Provider outages can return 503.</p></details>
+<a href="/learn/lab/routes.json">Open JSON route inventory</a>
+{% for group in routes|groupby(2) %}<details><summary>{{ group.grouper }}</summary>{% for path,methods,endpoint in group.list %}<p>{{ methods }} · {{ path }}</p>{% endfor %}</details>{% endfor %}</section>

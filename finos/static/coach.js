@@ -243,6 +243,7 @@
     for (const step of data.result?.steps || []) add("tutor",step);
   }
   document.querySelectorAll("[data-question]").forEach(b=>b.onclick=()=>{
+    if (!dock.open) dock.showModal();
     input.value=b.dataset.question; form.requestSubmit();
   });
   // Only describe editable field names. Values and hidden fields stay in the tab.

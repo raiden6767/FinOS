@@ -174,7 +174,7 @@ def create_app(config=None):
 
     @app.before_request
     def load_user_and_check_csrf():
-        if request.endpoint in ("coach.chat","coach.guide_chat","learn.ask_tutor") and request.mimetype=="multipart/form-data":
+        if request.endpoint in ("coach.chat","coach.guide_chat","learn.ask_tutor","journal.create","journal.edit") and request.mimetype=="multipart/form-data":
             request.max_content_length = 4 * 1024 * 1024 + 65536
         if request.endpoint == "admin.upload":
             user_id = session.get("user_id")

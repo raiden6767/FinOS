@@ -1,6 +1,11 @@
 """Owner-scoped trading notes with optional immutable spot fill references."""
 
+import base64
 import re
+
+from flask import Response
+from PIL import Image
+from . import attachments, tutor
 
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 
@@ -82,6 +87,15 @@ def index():
     return render_template("journal.html", entries=rows[:PAGE_SIZE], cursor=cursor, tag=tag)
 
 
+@journal.get("/<int:entry_id>/screenshot")
+def screenshot(entry_id):
+    entry_for(entry_id)
+    row = get_db().execute("SELECT image FROM journal_images WHERE entry_id=?", (entry_id,)).fetchone()
+    if not row:
+        abort(404)
+    return Response(row[0], mimetype="image/jpeg", headers={"Cache-Control": "private, no-store"})
+
+
 def editor(entry=None):
     values = dict(entry) if entry else {}
     fill_id = request.args.get("fill", "") if not entry else entry["trade_id"]
@@ -98,6 +112,16 @@ def editor(entry=None):
                     raise ValueError(f"{label} is limited to {limit} characters.")
             if not values["title"]:
                 raise ValueError("Enter a title.")
+            upload = request.files.get("screenshot")
+            image = None
+            if upload:
+                raw = upload.read(4194305)
+                if len(raw) > 4194304:
+                    raise ValueError("Choose a screenshot up to 4 MiB.")
+                try:
+                    image = base64.b64decode(attachments.image_url(raw).split(",", 1)[1])
+                except (OSError, ValueError, SyntaxError, Image.DecompressionBombError, tutor.TutorUnavailable):
+                    raise ValueError("Choose a valid PNG or JPEG up to 12 megapixels.") from None
             tags = list(dict.fromkeys(tag_name(tag) for tag in values["tags"].split(",") if tag.strip()))
             if len(tags) > 8:
                 raise ValueError("Use no more than eight tags.")
@@ -126,10 +150,14 @@ def editor(entry=None):
                         (*inputs, g.user["id"], fill["id"] if fill else None),
                     )
                     entry_id = saved.lastrowid
+                if image:
+                    connection.execute("INSERT OR REPLACE INTO journal_images VALUES (?,?)", (entry_id, image))
+                elif request.form.get("remove_image"):
+                    connection.execute("DELETE FROM journal_images WHERE entry_id=?", (entry_id,))
             flash("Journal entry saved.", "success")
             return redirect(url_for("journal.edit", entry_id=entry_id), code=303)
     return render_template("journal.html", fields=FIELDS, values=values, fill=fill,
-                           entry=entry, error=error), 422 if error else 200
+                           entry=entry, has_image=entry and get_db().execute("SELECT 1 FROM journal_images WHERE entry_id=?", (entry["id"],)).fetchone(), error=error), 422 if error else 200
 
 
 @journal.route("/new", methods=["GET", "POST"])

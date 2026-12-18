@@ -6,6 +6,7 @@ from secrets import token_hex
 
 from flask import (
     Blueprint,
+    Response,
     abort,
     flash,
     g,
@@ -15,7 +16,8 @@ from flask import (
     url_for,
 )
 
-from . import analyst, exchange_lab, quant_lab
+from . import analyst, exchange_lab, firm, lab_views, quant_lab, seminar
+from . import finance_studio as studio
 from . import research_course as course
 from . import sim_school as sim
 from .content import ASSETS, REGIONS
@@ -27,6 +29,21 @@ from .spaced_review import remember_miss
 
 school = Blueprint("school", __name__, url_prefix="/lab")
 PAGES = {
+    "seminar": (
+        "AI seminar",
+        "Learn through questions, defend a thesis or take a fresh exam.",
+    ),
+    "wealth": (
+        "Money plan",
+        "Build a household plan from monthly spending to retirement.",
+    ),
+    "valuation": ("Deal desk", "Explore valuation, funding, bonds and uncertainty."),
+    "firm": (
+        "Client challenge",
+        "Manage three mandates and compete against two virtual funds.",
+    ),
+    "workspace": ("Market desk", "Scan simulated stocks and compare price windows."),
+    "showcase": ("Project guide", "Rehearse a demo and explore how FinOS works."),
     "course": (
         "Course & research",
         "Follow the lessons, investigate two annual reports and defend a trading decision.",
@@ -117,6 +134,15 @@ def settings():
         return DEFAULTS
     if "reading" not in g:
         g.reading = {**DEFAULTS, **read("access")[0]}
+        rate = (
+            get_db()
+            .execute(
+                "SELECT json_extract(payload, '$.rate') FROM learning_lab WHERE page='seminar' AND user_id=?",
+                (g.user["id"],),
+            )
+            .fetchone()
+        )
+        g.reading["rate"] = rate[0] if rate else 0
     if g.reading.get("guided") and "milestone" not in g.reading:
         passed = course.path(get_db(), g.user["id"])["passed"]
         g.reading["milestone"] = (
@@ -283,6 +309,19 @@ def focus_area():
 
 
 def change(page, state, form, db):
+    if page == "seminar":
+        return seminar.update(state, form, roadmap())
+    if page == "firm":
+        return firm.update(state, form)
+    if page == "showcase":
+        return {"done": [i for i in range(len(lab_views.STEPS)) if str(i) in form]}
+    if page in ("wealth", "valuation"):
+        values = studio.inputs(
+            studio.WEALTH if page == "wealth" else studio.MODEL, form
+        )
+        if page == "valuation":
+            studio.deal(values)
+        return values
     if page == "exchange":
         return exchange_lab.update(state, form)
     if page == "course":
@@ -332,6 +371,20 @@ def change(page, state, form, db):
     return state
 
 
+@school.get("/valuation.csv")
+def spreadsheet():
+    return Response(
+        studio.sheet(read("valuation")[0] or studio.inputs(studio.MODEL)),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=finos-dcf.csv"},
+    )
+
+
+@school.get("/routes.json")
+def routes():
+    return [dict(path=p, methods=m, endpoint=e) for p, m, e in lab_views.manifest()]
+
+
 @school.route("/<page>", methods=["GET", "POST"])
 def lab(page):
     if page not in PAGES:
@@ -347,6 +400,25 @@ def lab(page):
             flash("Check the choices and number ranges, then try again.", "error")
         return redirect(url_for(".lab", page=page), 303)
     data = {}
+    if page == "seminar":
+        data.update(route=roadmap(), task_id=token_hex(16))
+    if page == "firm":
+        state = firm.desk(state)
+        data.update(client=firm.mandate(state))
+    if page == "showcase":
+        data.update(lab_views.showcase(get_db()))
+    if page == "workspace":
+        data.update(lab_views.market(request.args, g.user["stage"]))
+    if page in ("wealth", "valuation"):
+        fields = studio.WEALTH if page == "wealth" else studio.MODEL
+        v = state or studio.inputs(fields)
+        data.update(
+            fields=fields,
+            v=v,
+            r=(studio.wealth if page == "wealth" else studio.deal)(v),
+            modules=studio.LESSONS,
+            dcf=studio.dcf,
+        )
     if page == "exchange":
         state = state or exchange_lab.initial()
         data.update(
@@ -419,6 +491,19 @@ def brief(page):
     if not prefs["sharing"] or not prefs["personalize"]:
         return title, parts
     state, _ = read(page)
+    if page == "firm" and firm.desk(state)["history"]:
+        parts.append(
+            "Review the last completed fictional mandate only. "
+            + json.dumps(state["history"][-1])
+        )
+    if page == "valuation":
+        parts.append(
+            "Walk through discounting five years of cash flows and a growing perpetuity. Contrast this with the equity cheque after borrowing."
+        )
+    if page == "wealth":
+        parts.append(
+            "Use fictional numbers for an emergency fund and monthly surplus. Do not request personal balances."
+        )
     if page == "analyst":
         parts.append(
             "Practice model inputs: " + json.dumps(state.get("model", analyst.DEFAULT))

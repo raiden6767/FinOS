@@ -66,6 +66,7 @@ MIGRATIONS = (
     (54, ROOT / "migrations/054_practice.sql"),
     (55, ROOT / "migrations/055_tutor.sql"),
     (56, ROOT / "migrations/056_lab.sql"),
+    (57, ROOT / "migrations/057_journal_image.sql"),
 )
 
 
@@ -91,6 +92,7 @@ def migrate(connection):
     connection.execute("PRAGMA foreign_keys = OFF")
     try:
         _migrate(connection)
+        connection.execute("PRAGMA optimize")
         if connection.execute("PRAGMA foreign_key_check").fetchall():
             raise RuntimeError("Migration left foreign key violations.")
     finally:

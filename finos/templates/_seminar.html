@@ -1,0 +1,29 @@
+<section class="panel">
+<h2>Choose a learning activity</h2>
+<p>Start with a question or write a thesis you want challenged. Your selected topic, its introduction and your input go to the model. Personalization adds a skill band. Follow-ups can include the last exchange when memory and personalization are on. Work stays on this account until cleared or replaced.</p>
+<form method="post" class="stack" action="#session" id="generate-session">{{ token() }}<input type="hidden" name="task_id" value="{{ task_id }}">
+<label>Topic<select name="topic">{% if not state.topic %}<option value="">Suggested topic</option>{% endif %}{% for t in route %}<option value="{{ t.slug }}" {% if state.topic==t.slug %}selected{% endif %}>{{ t.name }} · {{ t.status }}</option>{% endfor %}</select></label>
+<label>Question, attempt or thesis<textarea name="text" maxlength="1200" rows="3" placeholder="If a stock has fallen by half, is it cheap?"></textarea></label>
+<label><input name="simple" type="checkbox" checked> Use everyday examples</label>
+{% if state.rate %}<small>At your blended rate, a 2,000-token exchange would cost about USD {{ '%.4f'|format(state.rate/500) }}. Reasoning and retries can increase usage.</small>{% endif %}
+<div class="action-row"><button name="op" value="lesson">Teach me</button>{% if state.thread %}<button name="op" value="continue">Discuss my answer</button>{% endif %}
+{% for k,v in [('debate','Challenge my thesis'),('case','New mystery case'),('exam','New six-question exam')] %}<button class="secondary" name="op" value="{{ k }}">{{ v }}</button>{% endfor %}</div></form>
+<details><summary>Seminar model and cost settings</summary>
+<p>Primary uses your tutor settings. Smart sends lessons and follow-ups to the local model. Smart and fallback retry temporary primary failures on your local model. Local requests never fall back to a hosted provider.</p>
+<form method="post" class="stack">{{ token() }}<label>Routing<select name="routing">{% for k in ['primary','local','fallback','smart'] %}<option {% if state.routing==k %}selected{% endif %}>{{ k }}</option>{% endfor %}</select></label>
+<label>Local OpenAI-compatible URL<input name="url" value="{{ state.url or 'http://127.0.0.1:11434/v1' }}"></label>
+<label>Local model<input name="model" value="{{ state.model|default('') }}"></label>
+<label>Seminar and chat estimate · USD per million tokens (whole dollars)<input name="rate" type="number" min="0" max="10000" value="{{ state.rate|default(0) }}"></label>
+<button name="op" value="settings">Save settings</button></form></details></section>
+<div id="session">{% if state.source %}<p>Latest response · {{ state.source }} · Verify model-generated questions and answers.</p>
+<form method="post">{{ token() }}<button class="secondary" name="op" value="clear">Clear seminar work</button></form>{% endif %}</div>
+{% if state.thread %}<section class="panel"><h2>Discussion</h2>{% for message in state.thread %}<p class="seminar-message">{{ message }}</p>{% endfor %}</section>{% endif %}
+{% if state.case %}<section class="panel"><h2>Mystery case</h2><p>{{ state.case.situation }}</p><p>{{ state.case.question }}</p>
+{% if state.prediction %}<p>Your decision · {{ state.prediction }}</p><p>One possible outcome · {{ state.case.outcome }}</p>{% else %}
+<form method="post" action="#session">{{ token() }}<label>Predict the outcome<textarea name="prediction" required minlength="3" maxlength="800"></textarea></label><button name="op" value="reveal">Compare decisions</button></form>{% endif %}</section>{% endif %}
+{% if state.exam %}<section class="panel"><h2>Independent practice {% if state.score is defined %}· {{ state.score }}/6{% endif %}</h2>
+<form method="post" action="#session" class="stack">{{ token() }}
+{% for q in state.exam %}{% set i=loop.index0 %}<fieldset><legend>{{ loop.index }} · {{ q.prompt }}</legend>
+{% for choice in q.choices %}<label><input type="radio" name="{{ i }}" value="{{ loop.index0 }}" required {% if state.picks %}disabled {% if state.picks[i]==loop.index0 %}checked{% endif %}{% endif %}> {{ choice }}</label>{% endfor %}
+{% if state.picks %}<p>Answer · {{ q.choices[q.correct] }} — {{ q.why }}</p>{% endif %}</fieldset>{% endfor %}
+{% if state.score is undefined %}<button name="op" value="grade">Grade my answers</button>{% endif %}</form></section>{% endif %}

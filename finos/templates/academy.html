@@ -40,7 +40,8 @@
 {% if page=='candles' %}{{ candles(patterns[feedback[5]][2]) }}{% endif %}
 <p>Your answer · {{ feedback[1] }}</p><p><strong>{{ feedback[2] }}</strong> · {{ feedback[3] }}</p></section>{% endif %}
 <section class="terminal">
-{% if page=='daily' and state.last==day %}<h2>Completed · {{ day }}</h2><p>Come back after midnight UTC. Your streak counts unique consecutive days.</p>
+{% if page=='daily' %}<p>Earn one shield every five streak days. It bridges one missed day. Shield · {{ 'ready' if state.shield else 'empty' }}</p>{% endif %}
+{% if page=='daily' and state.last==day %}<h2>Completed · {{ day }}</h2><p>Come back after midnight UTC. Each completed challenge adds one day.</p>
 {% else %}
 <h2>{{ title }}</h2>
 {% if page=='candles' %}{{ candles(pattern) }}

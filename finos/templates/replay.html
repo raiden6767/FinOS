@@ -90,6 +90,7 @@
     <header class="terminal-heading"><h2 id="replay-chart-heading">Historical daily prices</h2><span>USD</span></header>
     {% if mark %}
     <div class="quote-value">{{ mark.close | money }}</div>
+    <button type="button" class="secondary" data-question="Coach my replay decision for {{ instrument.symbol }} through {{ workspace.as_of }}. Last observed close {{ mark.close|money }} on {{ mark.date }}. Use only these facts. Ask me for a risk limit without discussing future prices.">Ask tutor about this close</button>
     <p class="chart-note">Workspace date <time datetime="{{ workspace.as_of }}">{{ workspace.as_of }}</time> · Last close <time datetime="{{ mark.date }}">{{ mark.date }}</time>. <a href="{{ mark.source_url }}">Data source</a></p>
     {% set chart_label = instrument.symbol ~ ' historical replay prices' %}
     {% include 'chart_panel.html' %}

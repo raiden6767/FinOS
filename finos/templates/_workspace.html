@@ -1,0 +1,20 @@
+<script defer src="/static/desk.js"></script>
+<div class="action-row"><button type="button" data-focus>Focus charts · F8</button><label>Layout<select id="layout"><option>Research</option><option>Review</option><option>Presentation</option></select></label>
+<button class="secondary" id="save-layout">Save sizes</button><button class="secondary" id="restore-layout">Reset sizes</button>
+<a href="{{ request.full_path }}" target="_blank" rel="noopener">Open separate window ↗</a></div>
+<p>Drag the lower right corner of a panel to resize. Changes reflect the last simulated session, in percent. Sector returns are equally weighted.</p>
+<div id="desk" data-owner="{{ g.user.id }}">
+<section class="panel" id="sectors"><h2>Sector map</h2><div class="heat">{% for name,move in sectors.items() %}<a class="{{ 'rise-cell' if move>0 else 'fall-cell' if move<0 }}" href="?sector={{ name|urlencode }}">{{ name }}<br>{{ '%+.2f'|format(move) }}%</a>{% endfor %}</div></section>
+<section class="panel" id="scanner"><h2>Stock scanner</h2>
+<form class="stack"><label>Company or ticker<input name="q" maxlength="60" value="{{ request.args.q }}"></label>
+<label>Sector<select name="sector"><option value="">All</option>{% for name in sectors %}<option {% if request.args.sector==name %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+<label>Movement<select name="direction"><option value="">Both</option>{% for d in ['up','down'] %}<option {% if request.args.direction==d %}selected{% endif %}>{{ d }}</option>{% endfor %}</select></label><button>Scan</button></form>
+{% for a,m in rows %}<p><a href="{{ url_for('.lab',page='workspace',symbol=a.symbol,q=request.args.q|default(''),sector=request.args.sector|default(''),direction=request.args.direction|default('')) }}#charts">{{ a.symbol }} · {{ a.name }}</a> {{ '%+.2f'|format(m) }}%</p>{% else %}<a href="?">Clear filters</a>{% endfor %}</section>
+<section class="panel" id="charts">{% if selected %}<h2>{{ selected.symbol }} · {{ selected.name }}</h2>
+<p><a href="{{ url_for('ticket',symbol=selected.symbol) }}">Open practice ticket</a> · <a href="{{ url_for('market_data.research',feature='quote',symbol=selected.symbol) }}">Check external quote</a></p><small>Provider coverage and delays vary. Verify the exchange and ticker before comparing prices.</small>
+<label>Price history<select id="timescale" data-symbol="{{ selected.symbol }}"><option value="1D">Session closes</option><option value="1m">One minute</option><option value="5m">Five minutes</option><option value="15m">Fifteen minutes</option></select></label>
+<p role="status" id="chart-status"></p>
+<label>Shared end date<input id="cursor" type="range" min="1" max="{{ bars|length-1 }}" value="{{ bars|length-1 }}" data-series="{{ bars|tojson|forceescape }}"></label>
+<output id="readout"></output>
+{% for n in [5,60] %}<h3>Last {{ n }} bars or fewer</h3><canvas data-period="{{ n }}" width="760" height="210" aria-label="Price chart for up to {{ n }} bars"></canvas><p></p>{% endfor %}
+{% else %}<h2>No matching stocks</h2>{% endif %}</section></div>

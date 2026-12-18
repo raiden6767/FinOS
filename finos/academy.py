@@ -188,7 +188,12 @@ def grade(state, page, day, form):
         if state.get("last")==day.isoformat():
             raise ValueError("Today's challenge is already complete.")
         if correct:
+            protected = state.get("shield") and state.get("last") == (day-timedelta(days=2)).isoformat()
             state["streak"] = current_streak(state,day)+1
+            if protected:
+                state["shield"] = False
+            elif state["streak"] % 5 == 0:
+                state["shield"] = True
             state["last"] = day.isoformat()
             state["days"] = state.get("days",0)+1
     else:
@@ -209,6 +214,8 @@ def grade(state, page, day, form):
 
 
 def current_streak(state, day):
+    if state.get("shield") and state.get("last") == (day-timedelta(days=2)).isoformat():
+        return state.get("streak",0)
     return state.get("streak",0) if state.get("last") in (day.isoformat(),(day-timedelta(days=1)).isoformat()) else 0
 
 

@@ -8,6 +8,12 @@
 </section>
 <div class="overview-grid">
   <section class="terminal spotlight wide-2" aria-label="Lesson">{% for heading, text in item[7] %}<h2>{{ heading }}</h2><p>{{ text }}</p>{% endfor %}
+    <details><summary>Quick compound growth calculator</summary>
+    <form id="inline-growth" class="stack">
+    <label>Starting amount<input type="number" min="0" max="1000000000" required name="principal" value="1000"></label>
+    <label>Annual return %<input type="number" min="-100" max="100" required step="0.1" name="rate" value="8"></label>
+    <label>Full years<input type="number" min="1" max="80" name="years" required value="10"></label>
+    <label>Final balance at a constant annual rate <output name="balance"></output></label></form></details>
     {% include "_study_note.html" %}<a href="{{ url_for('learn.study',topic=item[0]) }}">Practice with Study partner</a>
     <p class="action-row"><a class="button secondary" href="{{ url_for(item[4]) }}">{{ item[5] }} to try it</a> <a class="button secondary" href="{{ url_for('learn.ask_tutor', lesson=item[0]) }}">Ask the AI tutor</a>{% if real_topic %} <a class="button secondary" href="{{ url_for('real_labs.lesson_topic', slug=real_topic) }}">Explore with real market data</a>{% endif %}</p></section>
   <section class="terminal spotlight wide-2" aria-label="Quiz"><h2>Quiz</h2>

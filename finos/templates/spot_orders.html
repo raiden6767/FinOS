@@ -3,6 +3,7 @@
 {% block content %}
 <div class="section-heading market-heading"><h1 id="orders-list">Synthetic orders</h1><a class="button" href="{{ url_for('markets') }}">Browse markets</a></div>
 <p>Limit and stop orders reserve cash or settled shares. The scenario checks its displayed quote when a stage advances.</p>
+<p>On this page · {% for group in orders|groupby('status') %}{{ group.grouper|capitalize }} {{ group.list|length }} {{ ' · ' if not loop.last }}{% else %}0 orders{% endfor %}</p>
 <form class="filters" method="get">
   <label>Status<select name="status">
     {% for value, label in [('', 'All orders'), ('open', 'Open'), ('filled', 'Filled'), ('partial', 'Partially filled'), ('cancelled', 'Cancelled'), ('expired', 'Expired')] %}

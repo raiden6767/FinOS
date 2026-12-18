@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='experience.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='glass.css') }}">
+  <script defer src="/static/learning-tools.js"></script>
   <script defer src="{{ url_for('static', filename='app.js') }}"></script>
   <script defer src="{{ url_for('static', filename='fx.js') }}"></script>
   <script defer src="{{ url_for('static', filename='live.js') }}"></script>
@@ -124,6 +125,7 @@
     <form class="coach-form" method="post" action="{{ url_for('coach.chat') }}" enctype="multipart/form-data">
       <div class="tutor-files" aria-live="polite"></div>
       <textarea rows="2" name="message" maxlength="4000" required autocomplete="off" aria-label="Your question" placeholder="Ask FinOS Tutor…"></textarea>
+      {% if reading.rate %}<small data-estimate="{{ reading.rate }}"></small>{% endif %}
       <div class="composer-bar">{{ attachment_picker() }}<small>Up to 3 files · 4 MB total</small>{{ tutor_send() }}</div>
     </form>
   </dialog>

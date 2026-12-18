@@ -1,0 +1,16 @@
+<section class="panel">
+<small>{{ state.month }} UTC · {{ state.history|length }} / 12 decisions · {{ ['Associate','Manager','Partner'][[2,state.history|length//4]|min] }}</small>
+<h2>{{ client[0] if state.history|length<12 else 'Mandates complete' }}</h2>
+<p>Manage a fictional firm starting with ₹100,000. Every four rounds you unlock a new client. Carry the combined balance forward. Everyone sees the same monthly sequence. Cash earns zero and trading is free.</p>
+<div class="school-grid">{% for label in ['Your firm','Half the stock cap','Adaptive rival'] %}<div><small>{{ label }}</small><h3>₹{{ "{:,.2f}".format(state.balances[loop.index0]) }}</h3></div>{% endfor %}</div>
+<p>The adaptive rival uses the full stock allowance when stocks have beaten bonds on average in earlier rounds. Both rivals keep the minimum cash.</p>
+{% if state.history|length<12 %}
+<p>Hold at most {{ client[1] }}% stocks and at least {{ client[2] }}% cash. The rest goes into bonds. Try estimating how much a 10% stock decline would cost.</p>
+<form method="post" class="stack">{{ token() }}<input name="month" type="hidden" value="{{ state.month }}">
+<div class="school-grid"><label>Strategy<select name="mode"><option value="manual">My weights</option><option value="balanced">Half the cap</option><option value="momentum">Full cap if stocks won last round, else zero</option><option value="adaptive">Match adaptive rival</option></select></label>
+<label>Manual stocks %<input type="number" name="weight" value="{{ client[1]//2 }}" min="0" max="{{ client[1] }}"></label>
+<label>Manual cash %<input type="number" name="cash" value="{{ client[2] }}" min="{{ client[2] }}" max="100"></label></div>
+<label><input type="checkbox" name="auto" value="1"> Run a preset strategy through all remaining clients</label><button>Invest virtual funds</button></form>
+{% else %}<p>Rank {{ 1+(state.balances[1:]|select('gt',state.balances[0])|list|length) }} of 3. The next competition starts next month.</p>{% endif %}</section>
+{% if state.history %}<section class="panel"><h2>Decision log</h2>{% for h in state.history|reverse %}<p>{{ h.client }} · {{ h.mode }} · {{ h.weight }}% stocks / {{ 100-h.weight-h.cash }}% bonds / {{ h.cash }}% cash → ₹{{ h.nav }}<br>Stocks returned {{ h.stocks }}% and bonds {{ h.bonds }}%.</p>{% endfor %}</section>{% endif %}
+{% for m,b,n in state.archive %}<p>{{ m }} · {{ n }} decisions · ₹{{ b[0] }} vs ₹{{ b[1] }} and ₹{{ b[2] }}</p>{% endfor %}

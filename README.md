@@ -1,5 +1,7 @@
 # FinOS
 
+[Learning labs, AI routing and demo walkthrough](docs/LEARNING_LABS.md)
+
 **Start learning** in Learn → Study partner. Search for a topic, try an ungraded question and review missed answers. After a synthetic spot trade, return to see how fees affect your result. This works offline without an AI key. See the [local learning and replay guide](HANDOVER.md#local-learning-workflow) for historical practice, alert delivery and simulation controls.
 
 [Project guide](docs/PROJECT_GUIDE.md) · [University project proposal](docs/PROJECT_PROPOSAL.md)

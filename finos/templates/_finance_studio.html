@@ -1,0 +1,35 @@
+{% macro amount(x) %}{{ "{:,.2f}".format(x) }}{% endmacro %}
+<section class="panel"><small>{{ 'INR · FICTIONAL HOUSEHOLD' if page=='wealth' else 'ANNUAL FIGURES · MILLIONS' }}</small>
+<h2>{{ 'Where does the next rupee go?' if page=='wealth' else 'Would you buy this business?' }}</h2>
+<p>{{ 'Try sample values only. Model a monthly budget, fund a cash reserve and invest the remainder. Change one expense and compare the projected retirement balance.' if page=='wealth' else 'Value a debt-free target. Compare the price implied by its operating earnings with discounted cash flow. Then decide how much debt a buyer could sustain.' }}</p>
+<form method="post" action="#results" class="stack">{{ token() }}
+<div class="school-grid">{% for k,label,default,lo,hi in fields %}<label>{{ label }}<input type="number" name="{{ k }}" min="{{ lo }}" max="{{ hi }}" required value="{{ v[k] }}"></label>{% endfor %}</div>
+{% if page=='valuation' %}<p>Use a discount rate above perpetual growth and keep borrowing below EBITDA × purchase multiple.</p>{% endif %}
+<button>Recalculate scenario</button></form>
+</section>
+{% if page=='wealth' %}
+<section class="panel" id="results"><h2>Your wealth roadmap</h2>
+<h3>1 · Balance each month</h3><p>Loan payment ₹{{ amount(r.emi) }} · total interest ₹{{ amount(r.interest) }}. After expenses and the EMI, you have ₹{{ amount(r.free) }} per month. {{ 'Reduce spending or restructure debt before investing.' if r.free<0 else 'Build the reserve before increasing investments.' }}</p>
+<h3>2 · Prepare for interruptions</h3><p>Emergency fund gap ₹{{ amount(r.gap) }} based on essentials plus current EMI. Extra life cover estimate ₹{{ amount(r.insurance) }} covers family essentials and debt after investments and existing cover. Health and disability insurance address different risks. Compare exclusions, waiting periods and deductibles.</p>
+<h3>3 · Understand credit and tax</h3><p>Credit utilization {{ amount(r.utilization) }}%. High utilization and missed payments can hurt a credit profile. Pay on time and check your credit report for errors. This is not a score prediction.</p>
+<p>Illustrative flat tax ₹{{ amount(r.tax) }} after deductions, saving ₹{{ amount(r.saving) }}. Check which deductions apply under the actual regime. Take-home income is already net of tax.</p>
+<h3>4 · Compare property and investing</h3><p>Net rental yield {{ amount(r.rental) }}% before financing, tax and appreciation. Compare maintenance and vacancy risk with the liquidity of a diversified portfolio.</p>
+<h3>5 · Financial independence</h3><p>Target ₹{{ amount(r.goal) }} for annual spending divided by the withdrawal rate. Projected investments ₹{{ amount(r.balance) }}. {% if r.hit is not none %}First reached in month {{ r.hit }}.{% else %}Target not reached within this horizon.{% endif %}</p>
+{% for amount_now in r.annual %}{% if loop.index0%5==0 or loop.last %}<label>Year {{ loop.index0 }} · ₹{{ amount(amount_now) }}<meter min="0" max="{{ [r.goal,r.annual|max]|max }}" value="{{ amount_now }}"></meter></label>{% endif %}{% endfor %}
+<p>Constant purchasing power and fixed real returns. The model redirects the EMI after payoff. Deficits draw investments down to zero and any additional shortfall is unfunded. No property income is added to the budget. Withdrawal rates do not guarantee lasting income.</p></section>
+{% else %}
+<section class="panel" id="results"><h2>DCF sensitivity</h2>
+<p>Five annual cash flows plus the discounted value of a growing perpetuity. Each cell is enterprise value. A dash marks invalid perpetual growth.</p>
+<div class="table-wrap"><table><thead><tr><th>Growth / discount</th>{% for rate in r.rates %}<th>{{ rate }}%</th>{% endfor %}</tr></thead><tbody>
+{% for growth in r.gs %}<tr><th>{{ growth }}%</th>{% for rate in r.rates %}{% set value=dcf(v,rate,growth) %}<td>{{ amount(value) if value is not none else '—' }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+<a class="button secondary" href="/learn/lab/valuation.csv">Download spreadsheet formulas</a></section>
+<section class="panel" id="deal"><h2>Acquisition and leveraged buyout</h2>
+<p>EBITDA × multiple gives a price of {{ amount(r.price) }}. Standalone value {{ amount(r.value) }} leaves {{ amount(r.buffer) }} above price. A negative gap is the present value of synergies required to break even before integration costs.</p>
+<p>Equity cheque {{ amount(r.equity) }} · year-five equity proceeds {{ amount(r.payoff) }} · annualized equity return {{ amount(r.irr) }}%. Assume EBITDA grows with cash flow, the exit multiple stays fixed, borrowing is repaid at exit and operating cash services interest and reinvestment. No interim distributions.</p></section>
+<section class="panel" id="bond"><h2>Rates and uncertainty</h2>
+<p>Per 100 face value with annual coupons, bond price {{ amount(r.bond) }} · Macaulay duration {{ amount(r.duration) }} years · modified duration {{ amount(r.modified) }}. A one-point yield increase gives an exact price of {{ amount(r.shock) }}. Compare the percentage fall with modified duration.</p>
+<p>CAPM cost of equity {{ amount(r.capm) }}% = risk-free rate + beta × market premium. Your separate two-outcome scenario has expected return {{ amount(r.expected) }}% and standard deviation {{ amount(r.risk) }} percentage points.</p>
+<a href="/learn/lab/quant#frontier">Compare efficient portfolios</a></section>
+<section class="panel"><h2>Professional finance workshops</h2>
+{% for name,text,url in modules %}<details><summary>{{ name }}</summary><p>{{ text }}</p><a href="{{ url }}">Try the exercise →</a></details>{% endfor %}</section>
+{% endif %}

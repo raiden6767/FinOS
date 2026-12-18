@@ -55,3 +55,19 @@ html[data-size="150"] {font-size:150%}
 .school .revision-list {padding:0;margin-block:1.3rem 0}
 .school .revision-list li {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(13rem,100%),1fr));gap:.6rem;padding:.8rem 0;border-top:1px solid var(--line-strong)}
 @media print {.school .skill-map a,.school .revision-list li {break-inside:avoid}.school .skill-map {display:block}.school .skill-map a {display:flex;justify-content:space-between}}
+.seminar-message {white-space:pre-wrap}
+#desk {display:flex;flex-wrap:wrap;gap:1rem;margin-block:1rem}
+.workspace #desk .panel {resize:both;overflow:auto;min-width:min(17rem,100%);max-width:100%;width:27%;min-height:16rem;height:44rem;padding:1rem}
+.workspace #desk #charts {flex-grow:1}
+#desk canvas {width:100%;height:auto;background:#101010;border-radius:10px}
+#cursor {width:100%;accent-color:#ffdf36}
+.heat {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(8rem,100%),1fr));gap:.4rem}
+.heat a {padding:.65rem;color:var(--ink);border-radius:.6rem;border:1px solid var(--line-strong)}
+.heat .rise-cell {background:#ffdd2424}
+.heat .fall-cell {background:#ff694122}
+.desk-focus .school > :is(.school-nav,.section-heading,p),.desk-focus #desk section:not(#charts){display:none}
+.workspace.desk-focus #desk #charts {height:auto!important;resize:none}
+.journal-shot {max-width:100%;height:auto}
+@media print {body.workspace .school-nav,body.workspace .school button {display:none}}
+.single-panel .school > :is(.school-nav,.section-heading,p,.action-row),.single-panel #desk section:not(.detached){display:none}
+.workspace.single-panel #desk .detached {width:100%!important;height:auto!important;resize:none}

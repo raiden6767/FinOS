@@ -366,8 +366,9 @@ def explain(
     probe=None,
     attachments=False,
     images=(),
+    config_override=None,
 ):
-    config = configuration()
+    config = config_override or configuration()
     if config is None:
         raise TutorUnavailable
     endpoint, model, key, chat_completions = config
@@ -497,7 +498,7 @@ def explain(
         requests += 1
         if tracked:
             g.audit.update(
-                requests=requests, peak_bytes=max(size, g.audit.get("peak_bytes", 0))
+                requests=g.audit.get("requests", 0) + 1, peak_bytes=max(size, g.audit.get("peak_bytes", 0))
             )
         try:
             data = _post_model(endpoint, payload, headers, min(timeout, remaining))

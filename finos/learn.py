@@ -375,7 +375,8 @@ def certificate():
         flash(f"Pass all {len(LESSONS)} lessons to earn the certificate. You have passed {passed}.", "error")
         return redirect(url_for("learn.index"))
     latest = max(r["updated_at"] for r in done.values())[:10]
-    return render_template("certificate.html", date=latest, lessons_total=len(LESSONS))
+    from .learning_report import snapshot
+    return render_template("certificate.html", report=snapshot(), date=latest, lessons_total=len(LESSONS))
 
 
 @learn.route("/studio", methods=["GET", "POST"])

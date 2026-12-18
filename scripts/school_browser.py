@@ -41,6 +41,41 @@ if __name__ == "__main__":
                     "document.documentElement.scrollWidth <= innerWidth+1"
                 ), page_name
 
+            visit("workspace")
+            cursor = page.locator("#cursor")
+            end = page.locator("#readout").inner_text()
+            cursor.press("ArrowLeft")
+            assert page.locator("#readout").inner_text() != end
+            page.select_option("#timescale", "5m")
+            page.get_by_text("Simulated intraday snapshot", exact=False).wait_for()
+            assert page.locator("#cursor").get_attribute("max") == "59"
+            page.keyboard.press("F8")
+            assert not page.locator("#scanner").is_visible()
+            page.keyboard.press("F8")
+            page.select_option("#layout", label="Review")
+            page.locator("#save-layout").click()
+            page.reload()
+            assert page.input_value("#layout") == "Review"
+            with page.expect_popup() as popup:
+                page.locator("#charts a").first.click()
+            detached = popup.value
+            detached.wait_for_selector("#charts.detached")
+            assert not detached.locator("#scanner").is_visible()
+            detached.close()
+            page.goto(host + "/learn/compounding")
+            page.get_by_text("Quick compound growth calculator").click()
+            page.fill("#inline-growth [name=years]", "1")
+            assert "1,080" in page.inner_text("#inline-growth output")
+            visit("firm")
+            page.select_option("select[name=mode]", "balanced")
+            page.check("[name=auto]")
+            page.get_by_text("Invest virtual funds").click()
+            page.get_by_text("Mandates complete").wait_for()
+            with patch.object(tutor, "explain", return_value="Practice feedback"):
+                visit("seminar")
+                page.locator(".school textarea[name=text]").fill("What is a limit?")
+                page.locator("button[value=lesson]").click()
+                page.get_by_text("Tutor · Practice feedback").wait_for()
             visit("course")
             page.keyboard.press("/")
             search = page.locator(".palette-card input")

@@ -9,8 +9,8 @@
 
 {% if reading.guided and reading.milestone<2 %}<section class="panel"><h2>One step at a time</h2><p>Try a lesson and its example. Follow the course to open more tools as you progress.</p><a class="button" href="/learn/lab/course">Continue the course</a></section>
 <details><summary>Explore all learning tools</summary>{% endif %}
-<nav class="school-nav" aria-label="Learning labs">
-{% for key,title in [('course','Course & research'),('roadmap','My roadmap'),('analyst','Analyst lab'),('review','Mistake detective'),('exam','Oral exam'),('visual','Visual lab'),('story','From stand to IPO'),('arena','Market arena'),('exchange','Exchange day'),('quant','Strategy research'),('india','India desk'),('access','Reading & voice')] %}
+<nav class="school-nav" aria-label="Learning labs" data-learner="{{ g.user.id }}">
+{% for key,title in [('seminar', 'AI seminar'), ('wealth', 'Money plan'), ('valuation', 'Deal desk'), ('firm', 'Client challenge'), ('workspace', 'Market desk'), ('showcase', 'Project guide'),('course','Course & research'),('roadmap','My roadmap'),('analyst','Analyst lab'),('review','Mistake detective'),('exam','Oral exam'),('visual','Visual lab'),('story','From stand to IPO'),('arena','Market arena'),('exchange','Exchange day'),('quant','Strategy research'),('india','India desk'),('access','Reading & voice')] %}
 <a href="/learn/lab/{{ key }}">{{ title }}</a>
 {% endfor %}
 </nav>
