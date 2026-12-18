@@ -504,3 +504,13 @@ Launching through `run.cmd` or `python launch.py` saves a verified snapshot on t
 To recover, stop FinOS. With the matching FinOS schema version, run `python -m flask --app finos restore-db instance/finos.sqlite3.snapshots/YYYY-MM-DD.sqlite3 instance/recovered.sqlite3` using an actual snapshot date. If the active database prevents Flask startup, point FINOS_DATABASE at a new temporary database first. Set FINOS_DATABASE to the recovered file before restarting. Check your holdings and journal before retiring any files.
 
 Developers with Chromium and Playwright can run `python -m scripts.school_browser` and `python -m scripts.audit_learning /path/to/axe.min.js` with a trusted local axe-core distribution. The second script prints automated accessibility findings, checks desktop overflow and samples JavaScript heap usage across repeated navigation. For a populated wallet use `python -m scripts.stress_practice`.
+
+### Guided learning and research
+
+Open **Learn → Course & research** for a 22-lesson sequence, FY2024 Apple and Microsoft statement extracts, fictional accounting investigations and an integrated final. Review due questions from Overview. The course uses published historical figures and runs without external AI. Research memos are ungraded and stay in the account. A wrong calculation or missed accounting check keeps the final closed until corrected.
+
+Enable **Learn → Reading & voice → Beginner navigation** for a smaller menu. Search with **/** to reach any tool or look up a company, term or lesson. On Overview use **Customize layout** to select cards, restore defaults or reorder cards with Alt and the arrow keys. In **Mistake detective** compare your last sale with the same lots held to the current simulated stage.
+
+Ask the tutor for a hint or say “I'm confused” to change the teaching approach. A second missed tutor check offers a practical exercise. Local arithmetic checks cover simple standalone equations. Recorded spot details provide an independent reference on relevant reviews. These checks cannot validate every statement a model generates. For maintenance open **Learn → Workshop → System** or search for Database health.
+
+See the [engineering supplement](docs/ENGINEERING.md) and [printable submission booklet](docs/submission/FinOS_Engineering.pdf) for requirements, five design diagrams, test procedures, the demonstration script and viva preparation.

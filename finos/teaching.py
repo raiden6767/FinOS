@@ -516,7 +516,22 @@ def check():
             ), 409
         if pick != answer:
             remember_miss(db, owner, f"lesson/{slug}/{index}")
+        support = None
+        if pick != answer:
+            recent = db.execute(
+                "SELECT score FROM proficiency WHERE user_id=? AND topic=? AND kind='coach' ORDER BY id DESC LIMIT 2",
+                (owner, slug),
+            ).fetchall()
+            repeated = len(recent) == 2 and all(not row[0] for row in recent)
+            support = {
+                "example": EXAMPLES[slug][0],
+                "prediction": EXAMPLES[slug][1],
+                "solution": EXAMPLES[slug][2],
+                "practice": url_for(PRACTICE.get(slug, BY_SLUG[slug][4])),
+                "repeat": repeated,
+            }
     return jsonify(
+        support=support,
         correct=pick == answer,
         why=why,
         topic=slug,
@@ -557,7 +572,12 @@ def explanation(task, context, style):
         if entry and monotonic() - entry[0] < 3600 and request.form.get("fresh") != "1":
             cache.move_to_end(key)
             return entry[1], "Saved explanation"
-    answer = tutor.explain(task, context)
+    # Deduplicate simultaneous reads of identical authored content. Personal requests bypass this path.
+    from .market_data.cache import SingleFlight
+
+    with _cache_lock:
+        flight = current_app.extensions.setdefault("lesson_flight", SingleFlight())
+    answer = flight.run(key, lambda: tutor.explain(task, context))
     with _cache_lock:
         cache[key] = (monotonic(), answer)
         cache.move_to_end(key)
@@ -640,6 +660,8 @@ def teach():
             STYLES[style]
             + " Create one new short corrective exercise about this topic with fresh numbers. Give one hint and ask for a prediction. Withhold the answer until the learner attempts it."
         )
+    if request.form.get("subject") == "lesson" and not reasoning:
+        task += " Use one analogy, then ask the learner to predict the outcome before giving a solution."
     if request.form.get("module") == "review":
         task += " Discuss possible behavior patterns only as questions, never as psychological diagnoses."
     if request.form.get("module") == "arena":
@@ -668,6 +690,10 @@ def teach():
                 context["lesson"]
                 + " · Open Info for the local guide, or connect a model in Settings."
             )
+    if source != "Offline notes":
+        from .tutor_review import check as check_answer
+
+        answer = check_answer(answer, context)
     result = {"answer": answer, "source": source, "style": style}
     if slug:
         result.update(

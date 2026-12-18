@@ -153,6 +153,17 @@
       buttons[pick].setAttribute("aria-pressed","true");
       const note = add("tutor",(grade.correct ? "Correct. " : "Let’s revisit that. ") + grade.why);
       button(note,"Explain my answer",()=>teach({subject:"quiz",topic:grade.topic,index:grade.index,pick}));
+      if (grade.support) {
+        const help=grade.support;
+        const prompt=add("tutor",help.example+" "+help.prediction);
+        const reveal=make("details");
+        reveal.append(make("summary",{textContent:"Check my prediction"}),make("p",{textContent:help.solution}));
+        prompt.append(reveal);
+        if(help.repeat) {
+          prompt.append(make("a",{href:help.practice,textContent:"Try it hands-on before the next question"}));
+          prompt.append(make("a",{href:"/learn/lab/visual",textContent:"Explore risk and growth visually"}));
+        }
+      }
       if (grade.next) button(note,"Next question",()=>practiceCheck(grade.next));
       else note.append(make("a",{href:"/learn/"+grade.topic,textContent:"Take the lesson quiz"}));
     }));
@@ -189,6 +200,7 @@
     if (result.error) {
       row.setAttribute("role","alert");
       button(row,"Retry",()=>teach(fields,style));
+      row.append(make("a",{href:"/learn/lab/course",textContent:"Continue with local lessons"}));
       return;
     }
     const tokens = result.audit?.reported_tokens;
@@ -281,6 +293,7 @@
     if (data.error) {
       row.setAttribute("role","alert");
       if(!input.value) input.value=message;
+      row.append(make("a",{href:"/learn/study",textContent:"Open offline Study partner"}));
       if(!uploads.files().length) uploads.select(attachments);
       return;
     }

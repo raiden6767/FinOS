@@ -1,0 +1,18 @@
+digraph FinOS {
+ graph [bgcolor="transparent" ranksep=.28 nodesep=.52 pad=.12]
+ node [shape=box style="rounded,filled" fillcolor="#f6f6f1" color="#aaaaa3" fontname="Helvetica" fontsize=12 margin=".16,.08"]
+ edge [fontname="Helvetica" fontsize=10 color="#555555" arrowsize=.65]
+ start [shape=circle fillcolor=black label="" width=.2]
+ finish [shape=doublecircle fillcolor=black label="" width=.2]
+ inputs [label="Read two reports and calculate margin and free cash flow"]
+ evidence [label="Investigate three accounting warnings"]
+ gate [shape=diamond fillcolor="#ffe04b" label="Four calculations and three\nchecks correct?"]
+ retry [label="Read feedback and revise"]
+ exam [label="Submit six final decisions"]
+ score [label="Review theory, analysis and decision scores"]
+ start -> inputs -> evidence -> gate
+ gate -> retry [label=" No"]
+ retry -> inputs
+ gate -> exam [label=" Yes"]
+ exam -> score -> finish
+}

@@ -41,6 +41,32 @@ if __name__ == "__main__":
                     "document.documentElement.scrollWidth <= innerWidth+1"
                 ), page_name
 
+            visit("course")
+            page.keyboard.press("/")
+            search = page.locator(".palette-card input")
+            search.fill("Microsoft")
+            page.locator(".palette-card a").filter(
+                has_text="Microsoft"
+            ).first.wait_for()
+            search.fill("volatility")
+            page.locator(".palette-card a").filter(
+                has_text="Definition"
+            ).first.wait_for()
+            page.keyboard.press("Escape")
+            for i, (margin, fcf) in enumerate([("24.0", "108807"), ("36.0", "74071")]):
+                form = page.locator("#reports form").nth(i)
+                form.locator("[name=margin]").fill(margin)
+                form.locator("[name=fcf]").fill(fcf)
+                form.locator("textarea").fill(
+                    "Check how receivables and capital expenditure changed."
+                )
+                form.locator("button").click()
+                page.get_by_text("Margin correct.", exact=False).nth(i).wait_for()
+            for key, choices in (("flags", (1, 0, 2)), ("final", (1, 0, 2, 1, 0, 2))):
+                for i, choice in enumerate(choices):
+                    page.locator(f"#{key} [name=q{i}]").nth(choice).check()
+                page.locator(f"#{key} button").click()
+            page.get_by_text("Decisions 3/3", exact=False).wait_for()
             visit("analyst")
             page.locator("#model [name=rate]").fill("8")
             page.get_by_text("Recalculate", exact=True).click()

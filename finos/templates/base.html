@@ -56,9 +56,10 @@
           ('account.settings', 'Settings', 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1-2-4-2 .5-1.5-1L15 4H9l-.5 2.5-1.5 1L5 7 3 11l2 1v0l-2 1 2 4 2-.5 1.5 1L9 20h6l.5-2.5 1.5-1 2 .5 2-4z', ['account.settings'])])] %}
       <button class="side-search" type="button" data-palette-open aria-label="Search and jump"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Search</span><kbd>/</kbd></button>
       <nav aria-label="Main navigation">
-        {% for label, items in groups %}
+        {% if reading.guided %}<a href="/learn/lab/access">Beginner mode · Edit</a>{% endif %}
+        {% for label, items in groups if not reading.guided or reading.milestone==2 or label=='Trade' %}
         <div class="nav-group"><p class="nav-label">{{ label }}</p>
-          {% for endpoint, text, icon, match in items %}
+          {% for endpoint, text, icon, match in items if not reading.guided or reading.milestone==2 or endpoint in ('learn.index','insights.overview') or (reading.milestone==1 and endpoint in ('markets','portfolio')) %}
             <a href="{{ url_for(endpoint) }}"{% if endpoint in ('insights.overview', 'markets', 'portfolio', 'learn.index') %} data-primary-nav{% endif %}{% if request.endpoint in match or request.blueprint in match or (endpoint == 'learn.index' and request.blueprint and request.blueprint.startswith('learn')) %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icon }}"/></svg><span>{{ text }}</span></a>
           {% endfor %}
         </div>

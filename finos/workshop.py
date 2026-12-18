@@ -238,6 +238,24 @@ def view(page):
         elif page=="system":
             path=Path(current_app.config["DATABASE"]).resolve().parent/"snapshots"
             data["files"]=sorted(p.name for p in path.glob("*.sqlite3")) if g.user["is_admin"] else []
+            from .real_trading import quote_freshness
+
+            db = get_db()
+            page_size = db.execute("PRAGMA page_size").fetchone()[0]
+            data["storage"] = [
+                round(
+                    page_size * db.execute("PRAGMA " + key).fetchone()[0] / 1048576, 2
+                )
+                for key in ("page_count", "freelist_count")
+            ]
+            data["stale"] = [
+                r[0]
+                for r in db.execute(
+                    "SELECT symbol,last_quote_at FROM real_positions WHERE user_id=?",
+                    (g.user["id"],),
+                )
+                if quote_freshness({"as_of": r[1]})["stale"]
+            ]
             data["healthy"]=get_db().execute("PRAGMA quick_check").fetchone()[0]=="ok"
         if request.method=="POST":
             action=request.form.get("action")
@@ -245,6 +263,12 @@ def view(page):
                 message=backup_action(action)
                 flash(message,"success")
                 return redirect(url_for("login" if action=="restore" else ".view", **({} if action=="restore" else {"page":page})),303)
+            if page == "system" and action == "optimize":
+                if not g.user["is_admin"]:
+                    abort(403)
+                get_db().execute("PRAGMA optimize").fetchall()
+                flash("SQLite planner maintenance completed.", "success")
+                return redirect(request.path, 303)
             if page=="system" and action=="verify":
                 verify(get_db())
                 answer="Integrity, schema, foreign keys and financial ledger verified."

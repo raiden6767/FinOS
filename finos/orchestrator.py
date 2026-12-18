@@ -388,13 +388,19 @@ def route(message, page="", history=()):
         and prefs["memory"]
         and history
         and re.search(
-            r"^(?:why[?.! ]*$|(?:make it simpler|give me an example|go deeper|simplify that|explain again)[?.! ]*$|(?:explain|expand|clarify|repeat|show|what about|how about|what does|can you explain) (?:it|that|this|the previous|those|more)\b|tell me more|go on)",
+            r"^(?:why[?.! ]*$|(?:i am confused|i.m confused|i don.t understand|i still don.t get it|still unclear|make it simpler|give me an example|go deeper|simplify that|explain again)[?.! ]*$|(?:explain|expand|clarify|repeat|show|what about|how about|what does|can you explain) (?:it|that|this|the previous|those|more)\b|tell me more|go on)",
             message,
             re.IGNORECASE,
         )
     ):
         context["conversation_so_far"] = [
-            dict(role=t["role"], text=t["text"][:240]) for t in history[-2:]
+            dict(
+                role=t["role"],
+                text=" ".join(t["text"].split())[
+                    : 160 if t["role"] == "learner" else 210
+                ],
+            )
+            for t in history[-2:]
         ]
     return context
 

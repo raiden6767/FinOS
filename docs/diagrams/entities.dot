@@ -1,0 +1,16 @@
+digraph FinOS {
+ graph [rankdir=LR bgcolor="transparent" nodesep=.25 ranksep=.5 pad=.12]
+ node [shape=record style=filled fillcolor="#f5f5f0" color="#c6c6c0" fontname="Helvetica" fontsize=12 margin=".15,.10"]
+ edge [fontname="Helvetica" fontsize=10 color="#555555" arrowsize=.7]
+ users [label="{users | PK id\lusername\lcash, stage\l}" fillcolor="#ffe04b"]
+ lesson [label="{lesson_progress | PK user_id, slug\lbest, total, attempts\l}"]
+ cards [label="{review_cards | PK user_id, question\ldue_on, streak\l}"]
+ lab [label="{learning_lab | PK user_id, page\lversion, payload\l}"]
+ runs [label="{agent_runs | PK id, FK user_id\lintent, status, audit, result\l}"]
+ scores [label="{proficiency | PK id, FK user_id\ltopic, score, total\l}"]
+ trades [label="{trades | PK id, FK user_id\lsymbol, side, units, price\l}"]
+ lots [label="{spot_lot_matches | PK sell_id, buy_id\lunits, cost, proceeds\l}" fillcolor="#ffe04b"]
+ users -> {lesson cards lab runs scores trades} [label="1 to 0..*"]
+ trades -> lots [label=" 1 to 0..* via buy_id"]
+ trades -> lots [label=" 1 to 0..* via sell_id"]
+}

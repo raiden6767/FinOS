@@ -477,3 +477,32 @@ def study():
                            concept=concept, definition=definitions.get(concept), question=question, choices=choices,
                            answer=answer, correct=correct, why=why, index=index, picks=picks,
                            note=get_db().execute("SELECT * FROM study_notes WHERE slug=?", (item[0],)).fetchone())
+
+
+@learn.get("/catalog/search")
+def search_catalog():
+    """Public teaching material only. No wallet, history or provider requests."""
+    from .school import PAGES
+
+    return {
+        "pages": [
+            *[
+                [title, url_for("learn.school.lab", page=k)]
+                for k, (title, _) in PAGES.items()
+            ],
+            *[[item[1], url_for("learn.lesson", slug=item[0])] for item in LESSONS],
+            *[
+                [name + " · Definition", url_for("learn.glossary", q=name)]
+                for name, _ in handbook()
+            ],
+            *[
+                [
+                    asset.symbol + " · " + asset.name,
+                    url_for("ticket", symbol=asset.symbol),
+                ]
+                for asset in MARKET.values()
+                if asset.listed(g.user["stage"])
+            ],
+        ],
+        "terms": CONCEPTS,
+    }

@@ -21,7 +21,7 @@ html[data-size="150"] {font-size:150%}
 .school summary {cursor:pointer;color:var(--accent)}
 .school .action-row {display:flex;align-items:end;flex-wrap:wrap;gap:.65rem;margin-block:1rem;}
 .school .action-row > label,.school .school-grid > label {min-width:0;max-width:100%}
-.school .panel :is(select,textarea,input:not([type=radio])) {min-width:0;width:100%;max-width:100%}
+.school .panel :is(select,textarea,input:not([type=radio],[type=checkbox])) {min-width:0;width:100%;max-width:100%}
 .school textarea {resize:vertical;padding:1rem;}
 .school article {padding-top:1rem;}
 .school [hidden] {display:none!important}
@@ -30,3 +30,16 @@ html[data-size="150"] {font-size:150%}
 .school .exam-reply {white-space:pre-line;color:var(--ink)}
 #coach .teaching-bar .voice-link {font-size:.8rem;}
 @media(max-width:1150px){.school .section-heading {flex-wrap:wrap}}
+.workspace a.inline-term {color:inherit;text-decoration:underline dotted var(--accent);text-underline-offset:.23em}
+.workspace a.inline-term:is(:focus-visible,:hover){color:var(--accent)}
+.school #reports details {margin-block:.45rem}
+.school #reports summary strong {color:var(--accent);font-variant-numeric:tabular-nums}
+.school #reports article {border-top:1px solid var(--line-strong);min-width:0}
+.school #reports textarea {min-height:7rem}
+.school #reports form {margin-top:1.25rem}
+.school meter {display:block;width:100%;height:1.15rem;accent-color:var(--accent)}
+.workspace .tape[data-delayed] .tape-track {display:none}
+.workspace .tape[data-delayed]::before {content:"Simulated quotes paused · reconnecting";color:var(--accent);padding-inline:1rem}
+.school #reports figure {margin:1.25rem 0;padding:1.1rem;border:1px solid var(--line-strong);border-radius:.85rem}
+.school #reports figure svg {color:var(--accent);margin:.35rem 0 1rem}
+.school #reports figure p {margin:1rem 0 .35rem}

@@ -16,6 +16,7 @@ from flask import (
 )
 
 from . import analyst
+from . import research_course as course
 from . import sim_school as sim
 from .content import ASSETS, REGIONS
 from .db import get_db
@@ -26,6 +27,10 @@ from .spaced_review import remember_miss
 
 school = Blueprint("school", __name__, url_prefix="/lab")
 PAGES = {
+    "course": (
+        "Course & research",
+        "Follow the lessons, investigate two annual reports and defend a trading decision.",
+    ),
     "analyst": (
         "Analyst lab",
         "Read a business, price it and test what happens when rates rise or markets fall.",
@@ -104,6 +109,11 @@ def settings():
         return DEFAULTS
     if "reading" not in g:
         g.reading = {**DEFAULTS, **read("access")[0]}
+    if g.reading.get("guided") and "milestone" not in g.reading:
+        passed = course.path(get_db(), g.user["id"])["passed"]
+        g.reading["milestone"] = (
+            2 if {"orders", "risk"} <= passed else int("investment-basics" in passed)
+        )
     return g.reading
 
 
@@ -265,6 +275,8 @@ def focus_area():
 
 
 def change(page, state, form, db):
+    if page == "course":
+        return course.update(state, form)
     if page == "analyst":
         return analyst.update(
             state, form, db, focus_area() if form.get("op") == "generate" else ""
@@ -281,7 +293,7 @@ def change(page, state, form, db):
         }
         if any(form.get(k) not in values for k, values in allowed.items()):
             raise ValueError
-        return {k: form[k] for k in allowed}
+        return {**{k: form[k] for k in allowed}, "guided": form.get("guided") == "1"}
     if page == "story":
         if action == "restart" and len(state.get("steps", [])) == len(sim.STORY):
             return {}
@@ -321,6 +333,15 @@ def lab(page):
             flash("Check the choices and number ranges, then try again.", "error")
         return redirect(url_for(".lab", page=page), 303)
     data = {}
+    if page == "course":
+        data.update(
+            course.path(get_db(), g.user["id"]),
+            lessons=BY_SLUG,
+            reports=course.REPORTS,
+            flags=course.FLAGS,
+            final=course.FINAL,
+            ready=course.ready(state),
+        )
     if page == "analyst":
         data.update(analyst.view(state, get_db(), request.args))
     if page == "roadmap":
@@ -335,7 +356,10 @@ def lab(page):
             repeat=request.args.get("retake") == "1",
         )
     if page == "review":
-        data.update(analytics())
+        data.update(
+            analytics(),
+            comparison=course.sale_comparison(get_db(), g.user["id"], g.user["stage"]),
+        )
     if page == "story":
         count = len(state.get("steps", []))
         data.update(chapter=sim.STORY[count] if count < len(sim.STORY) else None)
@@ -361,6 +385,12 @@ def lab(page):
 def brief(page):
     title, description = PAGES[page]
     parts = [description]
+    if page == "course":
+        parts.append(
+            "Ask for the learner’s method before revealing results. Explain earnings vs operating cash and why a red flag needs investigation. Figures in USD millions for FY2024: "
+            + str({k: v[:4] for k, v in course.REPORTS.items()})
+            + " in order revenue, net income, operating cash, capex."
+        )
     prefs = preferences()
     if not prefs["sharing"] or not prefs["personalize"]:
         return title, parts
@@ -395,6 +425,12 @@ def brief(page):
         parts.extend(t["name"] + " · " + t["status"] for t in roadmap()[:3])
     if page == "review":
         observations = analytics()
+        result = course.sale_comparison(get_db(), g.user["id"], g.user["stage"])
+        if result:
+            parts.append(
+                "Last simulated sale, cents. Sold is realized net P&L. Held is current unrealized P&L before future exit costs. Difference is held minus sold. "
+                + str(result)
+            )
         parts.extend(note for _, _, note in observations["signals"][:2])
         parts.extend(
             t["name"] + " · " + str(n) + " misses"

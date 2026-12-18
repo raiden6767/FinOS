@@ -32,6 +32,13 @@
     const options=document.createElement("div");
     options.className="layout-controls";options.hidden=true;
     grid.before(choose,options);
+    options.append(makeButton("Restore default layout",()=>{
+      try {
+        localStorage.removeItem("finos-order:overview");
+        for(const section of grid.querySelectorAll("section[data-id]")) localStorage.removeItem("finos-visible-"+section.dataset.id);
+        location.reload();
+      } catch { options.append("Browser storage is unavailable."); }
+    }));
     for(const el of grid.querySelectorAll("section[data-id]")){
       const key="finos-visible-"+el.dataset.id;
       const label=document.createElement("label"), box=document.createElement("input");

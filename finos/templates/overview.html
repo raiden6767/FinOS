@@ -5,6 +5,12 @@
 <div class="section-heading"><div><h1>Market overview</h1><p>{{ stage_name }} session · heatmap, movers, news and calendar</p></div>
   <a class="button secondary" href="{{ url_for('learn.index') }}">Learn · {{ lessons_passed }} of {{ lessons_total }} passed</a></div>
 <div class="overview-grid" data-drag="overview">
+  <section data-id="study" draggable="true" class="terminal spotlight" aria-label="Learning priorities">
+    <h2>Up next</h2>
+    {% if plan.due %}<p><a href="{{ url_for('learn.classroom.review') }}">{{ plan.due }} review cards due today</a></p>{% endif %}
+    {% if plan.next_skill %}<p><a href="{{ url_for('learn.lesson',slug=plan.next_skill) }}">Practice {{ plan.next_skill|replace('-',' ') }}</a></p>{% else %}<p>Course lessons complete. Test your research skills.</p>{% endif %}
+    <a href="/learn/lab/course">Research and final assessment</a>
+  </section>
   <section data-id="c1" draggable="true" class="terminal wide overview-heatmap" aria-labelledby="market-heatmap-title">
     <div class="heatmap-heading"><div><h2 id="market-heatmap-title">Market heatmap</h2><p>Open any instrument to see its price and trade ticket.</p></div>
       <div class="heatmap-legend"><span class="gain">● Gains</span><span class="loss">● Losses</span></div>

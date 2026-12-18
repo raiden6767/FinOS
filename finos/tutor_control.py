@@ -123,6 +123,8 @@ def confirm(action):
 
 
 def preview(action):
+    if g.get("audit") is not None:
+        g.audit["action_kind"] = action["kind"]
     if action["kind"] in LABELS or action["kind"] in ("funding", "alert"):
         proposal = prepare(action)
     else:

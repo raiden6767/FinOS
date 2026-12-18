@@ -117,6 +117,8 @@ def prepare(action):
         raise ValueError("That change is unavailable.")
     if mode == "synthetic" and kind in ("trade", "advance", "watch", "unwatch"):
         intent["revision"] = db.execute("SELECT MAX(id) FROM spot_equity_snapshots WHERE user_id=?", (uid,)).fetchone()[0]
+    if g.get("run"):
+        intent["audit_run"] = g.run
     return {"label": label, "token": signer().dumps(intent)}
 
 

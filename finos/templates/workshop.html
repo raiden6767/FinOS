@@ -100,6 +100,9 @@
 <form method="post">{{ csrf() }}<select aria-label="Cryptocurrency" name="symbol"><option>BTC</option><option>ETH</option><option>SOL</option></select><button>Fetch quote</button></form></section>
 {% else %}
 <section class="terminal"><h2>Database · {{ 'Quick check passed' if healthy else 'Check failed' }}</h2>
+<p>{{ storage[0] }} MiB in database pages · {{ storage[1] }} MiB reusable internally</p>
+{% if stale %}<p role="status">Outdated or undated paper holdings · {{ stale|join(", ") }}. Refresh before comparing results.</p>{% else %}<p>No outdated marks detected among saved paper positions.</p>{% endif %}
+{% if g.user.is_admin %}<form method="post">{{ csrf() }}<button class="secondary" name="action" value="optimize">Optimize SQLite query planning</button></form>{% endif %}
 <form method="post">{{ csrf() }}<button name="action" value="verify">Verify ledger and database</button></form>
 {% if g.user.is_admin %}<p>Snapshots contain every local account and saved credential. Restore replaces the entire database. Close other sessions first.</p>
 <form method="post" class="stack">{{ csrf() }}<label>Current password<input type="password" name="password" required></label><button name="action" value="backup">Create verified backup</button>

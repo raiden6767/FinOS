@@ -79,10 +79,20 @@ def overview():
     stage = g.user["stage"]
     from .db import get_db  # noqa: PLC0415
     from .lessons import LESSONS  # noqa: PLC0415
-    passed = get_db().execute("SELECT COUNT(*) FROM lesson_progress WHERE user_id = ? AND best * 100 >= total * 70",
-                              (g.user["id"],)).fetchone()[0]
-    return render_template("overview.html", stage=stage, stage_name=MARKET_STAGES[stage], calendar=CALENDAR,
-                           lessons_passed=passed, lessons_total=len(LESSONS), **overview_data(stage))
+    from .research_course import path
+
+    plan = path(get_db(), g.user["id"])
+    passed = len(plan["passed"])
+    return render_template(
+        "overview.html",
+        stage=stage,
+        stage_name=MARKET_STAGES[stage],
+        calendar=CALENDAR,
+        plan=plan,
+        lessons_passed=passed,
+        lessons_total=len(LESSONS),
+        **overview_data(stage),
+    )
 
 
 @insights.get("/api/quotes")

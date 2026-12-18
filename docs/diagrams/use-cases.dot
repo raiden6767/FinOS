@@ -1,0 +1,22 @@
+graph FinOS {
+ graph [rankdir=LR bgcolor="transparent" nodesep=.28 ranksep=.65 pad=.12]
+ node [shape=ellipse style=filled fillcolor="#f7f7f2" fontname="Helvetica" fontsize=12 color="#bcbcb6" margin=".15,.08"]
+ edge [color="#555555"]
+ learner [label="«actor»\nLearner" shape=box fillcolor="#ffe04b"]
+ admin [label="«actor»\nLocal administrator" shape=box fillcolor="#ffe04b"]
+ provider [label="«actor»\nOptional model" shape=box]
+ subgraph cluster_finos {
+ label="FinOS"; fontname="Helvetica"; color="#858585"; margin=15
+ learn [label="Study a lesson"]
+ quiz [label="Submit an assessment"]
+ grade [label="Grade locally"]
+ help [label="Request AI coaching"]
+ actions [label="Review virtual orders"]
+ recovery [label="Verify and restore data"]
+ maintenance [label="Optimize the database"]
+ }
+ learner -- {learn quiz help actions}
+ quiz -- grade [dir=forward style=dashed label="«include»" fontname="Helvetica" fontsize=11]
+ help -- provider
+ admin -- {maintenance recovery}
+}

@@ -1,0 +1,22 @@
+digraph FinOS {
+ graph [rankdir=TB bgcolor="transparent" nodesep=.35 ranksep=.47 pad=.12]
+ node [shape=box style="rounded,filled" color="#b5b6b1" fillcolor="#f6f6f3" fontname="Helvetica" fontsize=13 margin=".18,.12"]
+ edge [fontname="Helvetica" fontsize=10 color="#555555" arrowsize=.7]
+ browser [label="Desktop browser\nJinja pages and JavaScript" fillcolor="#ffe04b"]
+ app [label="Local Flask application\nSession, owner, CSRF and route checks"]
+ course [label="Learning\nLessons, exams and recall"]
+ trades [label="Virtual accounts\nOrders, lots and journal"]
+ coach [label="Tutor\nScope and redact context"]
+ db [label="SQLite\nAccount and learning data" shape=cylinder fillcolor="#ffe04b"]
+ model [label="Optional model\nHosted or local"]
+ snapshots [label="Verified snapshots\nLocal recovery"]
+ market [label="Market data providers\nFreshness and provenance"]
+ browser -> app [label=" Loopback HTTP"]
+ app -> {course trades coach}
+ course -> db
+ trades -> db
+ coach -> db [label=" Scoped reads and audit"]
+ coach -> model [dir=both style=dashed label=" Selected evidence"]
+ trades -> market [style=dashed label=" Optional reads"]
+ db -> snapshots
+}

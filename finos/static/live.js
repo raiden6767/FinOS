@@ -43,6 +43,8 @@ document.addEventListener("DOMContentLoaded", () => {
   let pending = false;
   async function poll() {
     if (pending || document.hidden) return;
+    const tape = document.querySelector(".tape");
+    const stale = () => { if (tape) tape.dataset.delayed = "true"; };
     pending = true;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 8000);
@@ -53,9 +55,10 @@ document.addEventListener("DOMContentLoaded", () => {
       const filter = symbols.length && tickers.size && tickers.size < 100
         ? "?" + new URLSearchParams({symbols:[...tickers].join(",")}) : "";
       const response = await fetch("/api/quotes" + filter, { signal: controller.signal, headers: { Accept: "application/json" } });
-      if (!response.ok) return;
+      if (!response.ok) return stale();
       const { quotes } = await response.json();
       if (document.hidden) return;
+      if (tape) delete tape.dataset.delayed;
       if (!filter) symbols = Object.keys(quotes);
       document.querySelectorAll("[data-live]").forEach(el => {
         const q = quotes[el.dataset.live];
@@ -80,7 +83,7 @@ document.addEventListener("DOMContentLoaded", () => {
         svg.querySelector("polyline").setAttribute("points", points.map((v, i) =>
           `${(i * 200 / 59).toFixed(1)},${(38 - (v - lo) * 34 / span).toFixed(1)}`).join(" "));
       });
-    } catch (_) { /* offline: keep static prices */ } finally { clearTimeout(timer); pending = false; }
+    } catch (_) { stale(); } finally { clearTimeout(timer); pending = false; }
   }
   if (document.body.dataset.auth) {
     poll();
@@ -98,16 +101,61 @@ document.addEventListener("DOMContentLoaded", () => {
     ["Blind portfolios", "/learn/workshop/career"], ["Performance calendar", "/learn/workshop/review"],
     ["Trading campaign", "/learn/academy/campaign"], ["Strategy builder", "/learn/academy/builder"],
     ["Database health", "/learn/workshop/system"], ["Settings", "/settings"]];
+  let catalog = [], loaded = false, busy = false;
+  async function fetchCatalog() {
+    if (loaded || busy) return;
+    busy = true;
+    try {
+      const response = await fetch("/learn/catalog/search");
+      if (!response.ok) throw Error();
+      const data = await response.json();
+      catalog = data.pages;
+      loaded = true;
+      annotate(data.terms);
+    } catch {
+      loaded = false;
+    } finally {
+      busy = false;
+      if (box.open) render();
+    }
+  }
+  function annotate(terms) {
+    const entries = Object.entries(terms).filter(([k]) => /^[a-z ]+$/i.test(k));
+    const definitions = new Map(entries.map(([k,v])=>[k.toLowerCase(),v]));
+    const pattern = new RegExp("\\b("+[...definitions.keys()].join("|")+")\\b","i");
+    const used = new Set();
+    for (const p of document.querySelectorAll("main section p")) {
+      if (p.childElementCount || p.closest("form, [aria-live], details") || used.size>=10) continue;
+      const match = p.textContent.match(pattern);
+      if (!match || used.has(match[0].toLowerCase())) continue;
+      const term = match[0].toLowerCase();
+      used.add(term);
+      const link=document.createElement("a");
+      link.href="/learn/glossary?q="+encodeURIComponent(term);
+      link.className="inline-term";
+      link.textContent=match[0];
+      link.title=definitions.get(term);
+      link.setAttribute("aria-label",match[0]+" · "+link.title);
+      p.replaceChildren(p.textContent.slice(0,match.index),link,p.textContent.slice(match.index+match[0].length));
+    }
+  }
+  if (document.body.classList.contains("learning")) fetchCatalog();
+  else document.querySelector("main")?.addEventListener("pointerover", function preload(e) {
+    if (e.target.closest("section p")) {
+      this.removeEventListener("pointerover",preload);
+      fetchCatalog();
+    }
+  });
   const box = document.createElement("dialog");
   box.className = "palette-card";
   box.setAttribute("aria-label", "Command palette");
-  box.innerHTML = '<input type="text" placeholder="Jump to a page or symbol…" aria-label="Search" autofocus><ul></ul>';
+  box.innerHTML = '<input type="text" placeholder="Company, lesson, term or tool…" aria-label="Search" autofocus><ul></ul>';
   document.body.append(box);
   const input = box.querySelector("input"), list = box.querySelector("ul");
   let index = 0, shown = [];
   const render = () => {
     const q = input.value.trim().toLowerCase();
-    shown = [...pages.map(([n, u]) => [n, u]), ...symbols.map(s => [s, "/markets/" + s])]
+    shown = [...pages.map(([n, u]) => [n, u]), ...catalog, ...(loaded ? [] : symbols.map(s => [s, "/markets/" + s]))]
       .filter(([n]) => !q || n.toLowerCase().includes(q)).slice(0, 8);
     index = Math.min(index, Math.max(shown.length - 1, 0));
     list.replaceChildren(...shown.map(([name, url], i) => {
@@ -119,9 +167,16 @@ document.addEventListener("DOMContentLoaded", () => {
       if (i === index) li.className = "on";
       return li;
     }));
+    if (!shown.length || !loaded) {
+      const note=document.createElement("li");
+      note.setAttribute("role","status");
+      note.textContent=busy?"Loading catalog…":loaded?"No match. Try a ticker or shorter term.":"Catalog unavailable. Reopen search to retry.";
+      list.append(note);
+    }
   };
   const open = () => {
     if (box.open) return;
+    fetchCatalog();
     input.value = "";
     index = 0;
     render();

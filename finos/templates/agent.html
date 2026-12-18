@@ -44,8 +44,13 @@
 <label><input type="checkbox" name="sell"> Allow selling existing positions</label>
 <label><input type="checkbox" name="cancel"> Allow cancelling open orders in this category</label>
 <button name="op" value="grant">Authorize virtual trading</button></form>{% endif %}</section>
+<section class="panel"><h2>Review and recover</h2>
+<p>Check submission against the ledger. Completed fills stay recorded. Cancel pending orders from Orders. A quiet market advance can be undone while the snapshot is valid.</p>
+<div class="action-row"><a href="/orders">Orders</a><a href="/portfolio">Ledger and holdings</a><a href="/learn/workshop/system">Database health</a></div>
+{% if reversal %}<form action="/portfolio/undo" method="post">{{ csrf() }}<input type="hidden" name="snapshot" value="{{ reversal.snapshot }}"><button class="secondary">Undo last quiet advance</button></form>{% endif %}</section>
 <section class="panel"><h2>Recent tasks</h2>
 {% for r in runs %}<details><summary>{{ r.created }} UTC · {{ r.intent }} · {{ r.status }}</summary>
+{% if r.summary.action_kind %}<p>{{ r.summary.action_kind|replace('_',' ')|title }} · {{ 'Submitted for processing' if r.receipt.consumed or r.receipt.submitted else 'Proposed' }}</p>{% endif %}
 {% if r.receipt.answer %}<p>{{ r.receipt.answer }}</p>{% endif %}
 {% if r.receipt.steps %}<ol>{% for step in r.receipt.steps %}<li>{{ step }}</li>{% endfor %}</ol>{% endif %}
 <p>{{ r.summary.requests|default(0) }} model requests · {{ r.summary.market_calls|default(0) }} market requests · {{ r.summary.elapsed_ms|default(0) }} ms</p>

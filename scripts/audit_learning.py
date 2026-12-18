@@ -3,6 +3,7 @@
 import logging
 import shutil
 import sys
+import time
 from pathlib import Path
 from threading import Thread
 
@@ -68,7 +69,10 @@ if __name__ == "__main__":
                 )
                 print(path, issues, flush=True)
             session = page.context.new_cdp_session(page)
-            for i in range(101):
+            duration = float(sys.argv[2]) if len(sys.argv) > 2 else 0
+            start = time.monotonic()
+            i = 0
+            while i <= 100 or time.monotonic() - start < duration:
                 path = ["/learn/lab/analyst", "/portfolio", "/markets/AAPL", "/learn/"][
                     i % 4
                 ]
@@ -76,8 +80,21 @@ if __name__ == "__main__":
                 if i % 20 == 0:
                     session.send("HeapProfiler.collectGarbage")
                     print(
-                        i, session.send("Runtime.getHeapUsage")["usedSize"], flush=True
+                        i,
+                        round(time.monotonic() - start),
+                        session.send("Runtime.getHeapUsage")["usedSize"],
+                        flush=True,
                     )
+                i += 1
+                if duration:
+                    page.wait_for_timeout(3000)
+            print(
+                "Elapsed seconds",
+                round(time.monotonic() - start),
+                "page loads",
+                i,
+                flush=True,
+            )
             assert not errors, errors
             browser.close()
     finally:

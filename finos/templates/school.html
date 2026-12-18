@@ -7,7 +7,8 @@
 <a href="/learn/">← Learn</a>
 <div class="section-heading"><div><h1>{{ pages[page][0] }}</h1><p>{{ pages[page][1] }}</p></div></div>
 <nav class="school-nav" aria-label="Learning labs">{% for key,info in pages.items() %}<a href="{{ url_for('.lab',page=key) }}" {% if page==key %}aria-current="page"{% endif %}>{{ info[0] }}</a>{% endfor %}</nav>
-{% if page=="analyst" %}{% include "_analyst.html" %}
+{% if page=="course" %}{% include "_course.html" %}
+{% elif page=="analyst" %}{% include "_analyst.html" %}
 {% elif page=="roadmap" %}
 {% if plan %}
 <section class="panel">
@@ -45,6 +46,18 @@
 <div class="action-row"><button class="secondary" data-teach="lesson" data-topic="{{ skill.slug }}">Teach me</button><a href="exam?topic={{ skill.slug }}">Oral check</a></div>
 </section>{% endfor %}</div>
 {% elif page=="review" %}
+<section class="panel">
+<h2>What if I had held?</h2>
+{% if comparison %}
+<p>{{ comparison.symbol }} · Your most recent simulated sale compared with keeping those exact shares until this session.</p>
+<div class="school-grid">{% for title,number in [('Sold · after fees',comparison.sold),('Held · before future exit fees',comparison.held)] %}
+<article><h3>{{ title }}</h3><strong>{{ number|money }}</strong>
+<meter min="0" max="{{ [comparison.sold|abs, comparison.held|abs,1]|max }}" value="{{ number|abs }}" aria-label="{{ title }} absolute gain or loss"></meter></article>
+{% endfor %}</div>
+<p>Holding would change profit by {{ comparison.difference|money }}. This comparison ignores reinvestment and dividends. Did your exit follow your original plan?</p>
+<button data-teach="page" class="secondary">Discuss this decision</button>
+{% else %}<p>Complete a synthetic buy and sale to compare your result with holding those shares.</p><a href="{{ url_for('learn.classroom.decision_replay') }}">Try a sample decision</a>{% endif %}
+</section>
 <div class="school-grid">
 <section class="panel"><small>RECALL OVER TIME</small><h2>{{ retained }} of {{ cards|length }} cards</h2>
 <p>Answered correctly at least twice in a row during spaced review. {{ due }} due now.</p>
@@ -116,6 +129,8 @@
 <section class="panel"><h2>Make the tutor easier to follow</h2>
 <p>Language controls model explanations and speech. The menus and offline materials remain in English. Voice availability depends on the browser and installed voices.</p>
 <form method="post" class="stack">{{ token() }}
+<label class="check"><input type="checkbox" name="guided" value="1" {% if reading.guided %}checked{% endif %}> Beginner navigation</label>
+<p>Start with Learn and Overview. Pass Investments and time horizons to show Markets and Portfolio. Pass Orders and Risk to reveal the full sidebar. Search still reaches every screen.</p>
 {% for key,label,values in [('lang','Tutor language',languages),('depth','Default teaching depth',{'auto':'Adaptive','simple':'First steps','guided':'Step by step','analyst':'Analyst'}),('size','Text size',{'100':'100%','115':'115%','130':'130%','150':'150%'}),('pace','Narration speed',{'0.65':'0.65×','0.8':'0.8×','1':'1×','1.2':'1.2×','1.5':'1.5×'})] %}
 <label>{{ label }}<select name="{{ key }}">{% for value,name in values.items() %}<option value="{{ value }}" {% if reading[key]==value %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
 {% endfor %}<button>Save my preferences</button></form></section>

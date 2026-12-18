@@ -162,10 +162,20 @@ def center(proposal=None):
     ).fetchall()
     return render_template(
         "agent.html",
+        reversal=db.execute(
+            "SELECT snapshot FROM market_undo WHERE user_id=?", (uid,)
+        ).fetchone(),
         diagnostics=current_app.config.get("AGENT_DIAGNOSTICS", False),
         prefs=preferences(),
         patterns=memories(),
-        runs=[{**dict(row),"summary":json.loads(row["audit"]),"receipt":json.loads(row["result"])} for row in runs],
+        runs=[
+            {
+                **dict(row),
+                "summary": json.loads(row["audit"]),
+                "receipt": json.loads(row["result"]),
+            }
+            for row in runs
+        ],
         grant=active(db),
         guides=[guide(k) for k in GUIDES],
         recipes=RECIPES,
