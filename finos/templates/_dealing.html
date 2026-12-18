@@ -23,3 +23,28 @@
 <h3>Last ten simulations</h3>{% for t in state.trades %}<p>{{ t.venue }} · {{ t.symbol }} · {{ t.kind }} · {{ t.units }} units · net ₹{{ t.net }}</p>{% endfor %}
 </section>{% endif %}
 <a href="/learn/workshop/india">Explore the Nifty option chain and exchange calendar</a> · <a href="/learn/academy/india">Trade the INR practice portfolio</a>
+<section class="panel" id="delivery">
+<small>OCTOBER 2024 · LISTED EQUITY DELIVERY</small>
+<h2>When is my sale settled?</h2>
+<p>Model a regular NSE or BSE equity sale. T+1 means the next settlement day. Try October 1, just before Gandhi Jayanti, or Friday October 4. Weekends, October 2 and November 1 are closed in this example.</p>
+<form method="post" action="#delivery" class="stack">{{ token() }}
+<div class="school-grid"><label>Sale date<input type="date" name="date" value="{{ state.get('delivery',{}).get('date','2024-10-01') }}" min="2024-10-01" max="2024-10-31" required></label>
+{% for k,label,value,lo,hi in [('cost','Purchase cost (₹)',100000,1,1000000000),('proceeds','Sale proceeds (₹)',150000,0,1000000000),('months','Whole months held',13,1,120),('prior','Prior eligible long-term gains this year (₹)',100000,0,1000000000)] %}
+<label>{{ label }}<input type="number" required name="{{ k }}" value="{{ state.get('delivery',{}).get('inputs',{}).get(k,value) }}" min="{{ lo }}" max="{{ hi }}"></label>{% endfor %}</div>
+<button name="op" value="delivery">Check settlement and tax</button></form>
+{% if state.delivery %}{% set item=state.delivery %}
+<h3>Sold {{ item.date }} → settlement {{ item.settle }}</h3>
+<p>{{ item.term }}-term gain or loss ₹{{ item.gain }} · Available exemption ₹{{ item.exemption }} · Taxable ₹{{ item.base }} at {{ item.rate }}% · Estimated base tax ₹{{ item.tax }}</p>
+{% endif %}
+<p>Historical classroom case for eligible listed equity with required STT paid, after 23 July 2024. More than 12 months qualifies here for 12.5% above the unused ₹125,000 annual exemption. Shorter holdings use 20%. Assumes the basic exemption is exhausted. Excludes fees, loss offsets, surcharge, cess and special regimes. Separate from the illustrative round trip above.</p>
+</section>
+<section class="panel" id="breaker">
+<h2>When does the market reopen?</h2>
+<p>Test an Indian market-wide circuit breaker. Assume the Nifty 50 or Sensex has just crossed this threshold for the first time in either direction. Individual stock price bands work differently.</p>
+<form method="post" action="#breaker" class="action-row">{{ token() }}
+<label>Index move<select name="threshold">{% for n in [10,15,20] %}<option value="{{ n }}">{{ n }}%</option>{% endfor %}</select></label>
+<label>Trigger time (IST)<input type="time" name="clock" min="09:15" max="15:29" value="10:00" required></label>
+<button name="op" value="breaker">Calculate halt</button></form>
+{% if state.breaker %}<p role="status">{{ state.breaker }}</p>{% endif %}
+<a href="/learn/lab/exchange">Experience a halt in Exchange day →</a>
+</section>

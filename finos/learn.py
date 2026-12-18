@@ -147,6 +147,7 @@ def practice_scenario(slug):
 
 @learn.get("/progress")
 def skill_progress():
+    from .learning_report import snapshot
     activities = [
         (f"practice/{slug}", item["title"], url_for("learn.practice_scenario", slug=slug))
         for slug, item in SCENARIOS.items()
@@ -184,7 +185,7 @@ def skill_progress():
         "SELECT activity, attempts, mastered FROM skill_progress WHERE user_id = ?", (g.user["id"],)
     )}
     passed = sum(row["best"] * 100 >= row["total"] * 70 for row in progress(g.user["id"]).values())
-    return render_template("skill_progress.html", activities=activities, done=done,
+    return render_template("skill_progress.html", report=snapshot(), activities=activities, done=done,
                            passed=passed, lesson_count=len(LESSONS))
 
 
@@ -506,3 +507,9 @@ def search_catalog():
         ],
         "terms": CONCEPTS,
     }
+
+
+@learn.get("/progress.csv")
+def download_progress():
+    from .learning_report import download
+    return download()

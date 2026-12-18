@@ -43,3 +43,15 @@ html[data-size="150"] {font-size:150%}
 .school #reports figure {margin:1.25rem 0;padding:1.1rem;border:1px solid var(--line-strong);border-radius:.85rem}
 .school #reports figure svg {color:var(--accent);margin:.35rem 0 1rem}
 .school #reports figure p {margin:1rem 0 .35rem}
+.school .exchange-totals {display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:1rem;margin-block:1.25rem;font-variant-numeric:tabular-nums}
+.school .depth-level {display:grid;grid-template-columns:4rem 1fr 6rem;align-items:center;gap:1rem;min-height:2.3rem;font-variant-numeric:tabular-nums}
+.school .comparison .line-1 {stroke:var(--accent);color:var(--accent)}
+.school .comparison .line-2 {stroke:var(--ink);color:var(--ink)}
+.school .comparison figcaption {display:flex;flex-wrap:wrap;gap:1.2rem}
+.school .skill-map {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(14rem,100%),1fr));gap:.7rem;margin-block:1rem 2rem}
+.school .skill-map a {display:grid;gap:.45rem;padding:1rem;border-radius:.8rem;border:1px solid var(--line-strong);color:var(--ink);text-decoration:none}
+.school .skill-map a:is(:hover,:focus-visible,[data-status=Review]) {border-color:var(--accent);background:var(--accent-soft)}
+.school .skill-map a[data-status=New] small,.school .skill-map span,.school .revision-list span {color:var(--muted)}
+.school .revision-list {padding:0;margin-block:1.3rem 0}
+.school .revision-list li {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(13rem,100%),1fr));gap:.6rem;padding:.8rem 0;border-top:1px solid var(--line-strong)}
+@media print {.school .skill-map a,.school .revision-list li {break-inside:avoid}.school .skill-map {display:block}.school .skill-map a {display:flex;justify-content:space-between}}

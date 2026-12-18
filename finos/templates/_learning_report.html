@@ -1,0 +1,24 @@
+<div class="school">
+<section class="panel">
+<small>YOUR NEXT SEVEN DAYS · UTC</small>
+<h2>Start with {{ report.week[0].skill.name }}</h2>
+<p>Missed final questions come first, then weak topics and new material. This plan updates after each attempt. Due cards include overdue reviews today.</p>
+<div class="action-row"><a class="button" href="{{ url_for('learn.study',topic=report.week[0].skill.slug) }}">Start practice</a>
+{% if report.week[0].due %}<a href="{{ url_for('learn.classroom.review') }}">Review {{ report.week[0].due }} due cards</a>{% endif %}
+<a href="{{ url_for('learn.download_progress') }}">Download progress CSV</a></div>
+<ol class="revision-list">{% for d in report.week %}<li><time datetime="{{ d.day }}">{{ d.day }}</time><a href="{{ url_for('learn.lesson',slug=d.skill.slug) }}">{{ d.skill.name }}</a><span>{{ d.reason }}{% if d.due %} · {{ d.due }} cards{% endif %}</span></li>{% endfor %}</ol>
+</section>
+<section class="panel">
+<small>SKILL MAP · {{ report.secure }} SECURE / {{ lesson_count }}</small>
+<h2>Which skills are sticking?</h2>
+<p>Recent scores use up to three checks. A topic becomes secure after three checks with at least 85% overall and 70% on the latest. Changes compare the last two checks in percentage points.</p>
+<p>Research calculations · {{ report.research }}/4 correct so far · Final assessment {% if report.final %}{{ report.final|sum }}/6{% else %}<a href="/learn/lab/course#reports">Continue research</a>{% endif %}</p>
+{% for title,keys in report.groups %}<h3>{{ title }}</h3>
+<div class="skill-map">{% for key in keys %}{% set skill=report.skills[key] %}
+<a href="{{ url_for('learn.study',topic=key) }}" data-status="{{ skill.status }}">
+<small>{{ skill.status }}{% if skill.avg is not none %} · {{ skill.avg }}%{% endif %}</small>
+<strong>{{ skill.name }}</strong><span>{{ skill.count }} checks{% if skill.change is not none %} · {{ '%+d'|format(skill.change) }} pts{% endif %}</span>
+</a>{% endfor %}</div>
+{% endfor %}
+</section>
+</div>

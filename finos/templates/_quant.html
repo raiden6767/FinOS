@@ -1,0 +1,29 @@
+{% from '_comparison.html' import comparison %}
+<section class="panel"><small>01 · WALK-FORWARD TEST · 2015 SAMPLE</small>
+<h2>Did the winning rule keep working?</h2>
+<p>Pick the best moving average on 90 prior returns, then trade the next 30 without retuning. Repeat four times. Before running, predict whether frequent trading will cover its costs.</p>
+<form method="get" class="action-row">
+<label>Stock<select name="symbol">{% for s in assets %}<option {{ 'selected' if s==symbol else '' }}>{{ s }}</option>{% endfor %}</select></label>
+<label>Cost per side (basis points)<input type="number" name="bps" value="{{ bps }}" min="0" max="100" required></label>
+<input type="hidden" name="cap" value="{{ cap }}"><input type="hidden" name="rf" value="{{ rf }}"><button>Run test</button></form>
+{{ comparison(chart,"Cumulative returns during forward tests") }}
+<div class="school-grid">{% for f in folds %}
+<article><small>{{ f.start }} → {{ f.end }}</small><h3>{{ f.window }}-day rule · {{ f.test }}%</h3>
+<p>Training {{ f.training }}% over 90 sessions · Held {{ f.hold }}% in the 30-session test · {{ f.trades }} transactions · Test rank {{ f.rank }}/6</p></article>{% endfor %}</div>
+<p><strong>Overfitting check · {{ faded }}/4 winners fell into the bottom half.</strong> Each rule ranked first in training. Test ranks compare the same six rules after selection. {{ 'Frequent rank reversals suggest the tuning may have fitted noise.' if faded>=3 else 'A stable rank alone cannot rule out overfitting.' }}</p>
+<p><strong>Benchmark · {{ warning }}/4 windows trailed holding.</strong> {{ 'The selected rules often failed to beat the benchmark on unseen prices.' if warning>=3 else 'Four windows cannot establish that the edge will persist.' }} Selecting the best result from many trials can reward luck. Changing the rule after seeing these results contaminates the test.</p>
+<details><summary>Execution and data assumptions</summary><p>Bundled 2015 closes, with no extra dividends. At each close, enter if the previous close exceeded its moving average and otherwise hold cash at zero interest. Training stops one close before the first execution. Choose among 5, 10, 15, 20, 30 and 40 sessions by net training return. Each test starts and ends in cash, including the holding benchmark. Costs apply per entry and exit. 100 basis points equal 1%.</p></details></section>
+<section class="panel" id="frontier"><small>02 · PORTFOLIO DESIGN</small><h2>How much risk would you accept?</h2>
+<p>Compare all 286 fully invested mixes of the four stocks in 10% steps. Each point on the efficient frontier earned a higher sample return than every lower-risk mix.</p>
+<form method="get" action="#frontier" class="action-row"><input type="hidden" name="symbol" value="{{ symbol }}"><input type="hidden" name="bps" value="{{ bps }}">
+<label>Volatility ceiling (%)<input name="cap" type="number" min="0" max="100" required value="{{ cap }}"></label>
+<label>Annual risk-free rate (%)<input name="rf" type="number" min="0" max="15" required value="{{ rf }}"></label>
+<button>Compare allocations</button></form>
+<figure><svg viewBox="0 0 420 158" role="img" aria-label="Annualized volatility increases to the right and sample return increases upward">
+{% for point in edge %}<circle cx="{{ 12+396*(point.vol-edge[0].vol)/([edge[-1].vol-edge[0].vol,0.001]|max) }}" cy="{{ 144-132*(point.annual-edge[0].annual)/([edge[-1].annual-edge[0].annual,0.001]|max) }}" r="{{ 5 if point==target else 3 }}" fill="{{ 'var(--ink)' if point==target else 'var(--accent)' }}"><title>{{ '%.2f'|format(point.vol) }}% volatility · {{ '%.2f'|format(point.annual) }}% return</title></circle>{% endfor %}</svg>
+<figcaption>Risk increases to the right · return increases upward · {{ edge|length }} efficient mixes</figcaption></figure>
+<div class="school-grid">{% for title,p in [('Minimum volatility',edge[0]),('Highest return within ceiling',target),('Highest frontier Sharpe',highest)] %}
+<article><h3>{{ title }}</h3>{% if p %}<p>{% for s in assets %}{{ s }} {{ p.weights[loop.index0] }}%{{ ' · ' if not loop.last }}{% endfor %}</p>
+<p>Return {{ '%.2f'|format(p.annual) }}% · Volatility {{ '%.2f'|format(p.vol) }}% · Sharpe {{ '%.2f'|format(p.ratio) }}</p>{% else %}<p>No mix fits. Increase the ceiling to at least {{ edge[0].vol|round(0,'ceil')|int }}%.</p>{% endif %}</article>{% endfor %}</div>
+<p>Sharpe compares excess return above the risk-free rate with volatility. Annualized arithmetic means and sample volatility use 252 sessions. Daily rebalancing, no costs, no borrowing. These estimates use the entire 2015 sample and are sensitive to the companies and period chosen.</p>
+<button data-teach="page" class="secondary">Explain portfolio risk</button></section>

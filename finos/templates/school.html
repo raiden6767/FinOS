@@ -7,7 +7,9 @@
 <a href="/learn/">← Learn</a>
 <div class="section-heading"><div><h1>{{ pages[page][0] }}</h1><p>{{ pages[page][1] }}</p></div></div>
 <nav class="school-nav" aria-label="Learning labs">{% for key,info in pages.items() %}<a href="{{ url_for('.lab',page=key) }}" {% if page==key %}aria-current="page"{% endif %}>{{ info[0] }}</a>{% endfor %}</nav>
-{% if page=="course" %}{% include "_course.html" %}
+{% if page=="exchange" %}{% include "_exchange.html" %}
+{% elif page=="quant" %}{% include "_quant.html" %}
+{% elif page=="course" %}{% include "_course.html" %}
 {% elif page=="analyst" %}{% include "_analyst.html" %}
 {% elif page=="roadmap" %}
 {% if plan %}

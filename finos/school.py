@@ -15,7 +15,7 @@ from flask import (
     url_for,
 )
 
-from . import analyst
+from . import analyst, exchange_lab, quant_lab
 from . import research_course as course
 from . import sim_school as sim
 from .content import ASSETS, REGIONS
@@ -55,6 +55,14 @@ PAGES = {
     "arena": (
         "Market arena",
         "Choose your exposure before each reveal. Compete against three rule-based investors.",
+    ),
+    "exchange": (
+        "Exchange day",
+        "Trade through earnings, policy news and ownership changes in an isolated INR account.",
+    ),
+    "quant": (
+        "Strategy research",
+        "Test whether a rule survives new data. Compare portfolios at the same risk budget.",
     ),
     "india": (
         "India dealing desk",
@@ -275,6 +283,8 @@ def focus_area():
 
 
 def change(page, state, form, db):
+    if page == "exchange":
+        return exchange_lab.update(state, form)
     if page == "course":
         return course.update(state, form)
     if page == "analyst":
@@ -303,6 +313,10 @@ def change(page, state, form, db):
             return sim.start_arena(form.get("scenario"))
         sim.advance(state, int(form.get("weight", "-1")), form.get("mood"))
     elif page == "india":
+        if action == "breaker":
+            return {**state, "breaker": exchange_lab.breaker(form)}
+        if action == "delivery":
+            return {**state, "delivery": exchange_lab.delivery(form)}
         symbol = form.get("symbol")
         if symbol not in INDIAN:
             raise ValueError
@@ -312,7 +326,7 @@ def change(page, state, form, db):
             *[int(form.get(k, "-1")) for k in ("entry", "qty", "exit", "tax")],
         )
         result["symbol"] = symbol
-        return {"trades": [result, *state.get("trades", [])][:10]}
+        return {**state, "trades": [result, *state.get("trades", [])][:10]}
     else:
         raise ValueError
     return state
@@ -333,6 +347,16 @@ def lab(page):
             flash("Check the choices and number ranges, then try again.", "error")
         return redirect(url_for(".lab", page=page), 303)
     data = {}
+    if page == "exchange":
+        state = state or exchange_lab.initial()
+        data.update(
+            calendar=exchange_lab.CALENDAR,
+            event=exchange_lab.CALENDAR[state["step"]],
+            bids=exchange_lab.levels(state, "sell"),
+            asks=exchange_lab.levels(state, "buy"),
+        )
+    if page == "quant":
+        data.update(quant_lab.view(request.args))
     if page == "course":
         data.update(
             course.path(get_db(), g.user["id"]),
@@ -409,7 +433,47 @@ def brief(page):
         if state["records"]:
             r = state["records"][-1]
             parts.append(f"Last exposure {r['weight']}%, return of asset {r['move']}%.")
-    if page == "india" and state:
+    if page == "quant":
+        result = quant_lab.view(request.form)
+        parts.append(
+            f"Bundled 2015 data for {result['symbol']}. Each of 4 forward tests follows a 90-return training window. Cost {result['bps']} bps per side. Selected rule lagged holding in {result['warning']} tests. Training winner ranked in the bottom three of six in {result['faded']} forward tests. No forecasts."
+        )
+        mix = result["target"]
+        parts.append(
+            f"Risk ceiling {result['cap']}%, annual risk-free {result['rf']}%, fully invested grid. "
+            + (
+                f"Best eligible sample return {mix['annual']:.2f}%, volatility {mix['vol']:.2f}%, weights in {quant_lab.ASSETS} order {mix['weights']}%."
+                if mix
+                else "No eligible allocation."
+            )
+        )
+    if page == "india" and state.get("breaker"):
+        parts.append(state["breaker"])
+    if page == "exchange":
+        market = state or exchange_lab.initial()
+        parts.extend(
+            [
+                exchange_lab.CALENDAR[market["step"]][2],
+                "Simulated INR. "
+                + str(
+                    {
+                        k: market[k]
+                        for k in ("price", "shares", "cash", "rights", "issuer")
+                    }
+                ),
+                "Ask levels "
+                + str(exchange_lab.levels(market, "buy"))
+                + " and bid levels "
+                + str(exchange_lab.levels(market, "sell"))
+                + " as (price,quantity).",
+            ]
+        )
+    if page == "india" and state.get("delivery"):
+        parts.append(
+            "October 2024 simplified listed-equity case, INR. "
+            + str({k: v for k, v in state["delivery"].items() if k != "inputs"})
+        )
+    if page == "india" and state.get("trades"):
         parts.append(
             "Fictional INR classroom rates. Latest round trip only: "
             + json.dumps(state["trades"][0])

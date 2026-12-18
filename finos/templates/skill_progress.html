@@ -8,6 +8,7 @@
   <p><a href="/learn/academy/campaign">Campaign milestones and daily streak</a> · <a href="/learn/academy/mentor">Review weak topics</a> · <a href="{{ url_for('real_labs.lessons') }}">Real-data lessons and labs</a> · <a href="{{ url_for('real_labs.exercises') }}">Dynamic market exercises</a></p>
   <p>{{ passed }} of {{ lesson_count }} lesson quizzes passed. Your practice attempts and best outcomes are saved separately.</p>
 </div></div>
+{% include "_learning_report.html" %}
 <section class="terminal spotlight" aria-labelledby="skills-title">
   <h2 id="skills-title">Practice skills</h2>
   <div class="table-wrap" role="region" aria-labelledby="skills-title" tabindex="0">

@@ -192,7 +192,7 @@
   async function teach(fields, style=depth.value) {
     if (current) return;
     if (!dock.open) dock.showModal();
-    const title = fields.subject==="drill" ? "Give me a new practice question" : fields.term || (["quiz","desk","lab"].includes(fields.subject) ? "Review my answer" :
+    const title = fields.subject==="memo" ? "Review my saved "+fields.company+" memo" : fields.subject==="drill" ? "Give me a new practice question" : fields.term || (["quiz","desk","lab"].includes(fields.subject) ? "Review my answer" :
       fields.subject === "lesson" ? "Teach this lesson" : "Teach this page");
     add("learner", fields.reasoning || title);
     const result = await task("/tutor/teach",{...fields,style});
@@ -215,7 +215,7 @@
       if (result.style!=="analyst") button(row,"Go deeper",()=>teach(fields,"analyst"));
     }
     if (result.check) button(row,"Check my understanding",()=>practiceCheck(result.check));
-    if (result.source!=="Offline notes") teachBack(row,fields);
+    if (result.source!=="Offline notes" && fields.subject!=="memo") teachBack(row,fields);
     if (result.lesson) {
       const links=make("div",{className:"reply-actions"});
       links.append(make("a",{href:result.lesson,textContent:"Read lesson"}),make("a",{href:result.practice,textContent:"Try it in FinOS"}));
@@ -227,8 +227,13 @@
   document.querySelectorAll("[data-teach]").forEach(el=>el.addEventListener("click",()=>{
     const {teach:subject,topic,term,index,pick} = el.dataset;
     const fields = {subject,topic:topic || dock.dataset.topic,term:term || "",index:index ?? "",pick:pick ?? ""};
+    if (subject==="memo") fields.company=el.dataset.company;
     if (subject==="lab") Object.assign(fields,{order:el.dataset.order,fill:el.dataset.fill,settle:el.dataset.settle});
     if (subject==="page") Object.assign(fields,{screen:dock.dataset.screen,module:dock.dataset.module});
+    if (fields.module==="quant") {
+      const query=new URLSearchParams(location.search);
+      for(const key of ["symbol","cap","rf","bps"]) if(query.has(key)) fields[key]=query.get(key);
+    }
     teach(fields);
   }));
   async function demo(key) {

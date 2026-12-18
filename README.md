@@ -507,10 +507,22 @@ Developers with Chromium and Playwright can run `python -m scripts.school_browse
 
 ### Guided learning and research
 
-Open **Learn → Course & research** for a 22-lesson sequence, FY2024 Apple and Microsoft statement extracts, fictional accounting investigations and an integrated final. Review due questions from Overview. The course uses published historical figures and runs without external AI. Research memos are ungraded and stay in the account. A wrong calculation or missed accounting check keeps the final closed until corrected.
+Open **Learn → Course & research** for a 22-lesson sequence, FY2024 Apple and Microsoft statement extracts, fictional accounting investigations and an integrated final. Review due questions from Overview. The course uses published historical figures and runs without external AI. Research memos are ungraded and saved locally. Only the optional memo review sends the selected saved note and its company figures to the configured model. A wrong calculation or missed accounting check keeps the final closed until corrected.
 
 Enable **Learn → Reading & voice → Beginner navigation** for a smaller menu. Search with **/** to reach any tool or look up a company, term or lesson. On Overview use **Customize layout** to select cards, restore defaults or reorder cards with Alt and the arrow keys. In **Mistake detective** compare your last sale with the same lots held to the current simulated stage.
 
 Ask the tutor for a hint or say “I'm confused” to change the teaching approach. A second missed tutor check offers a practical exercise. Local arithmetic checks cover simple standalone equations. Recorded spot details provide an independent reference on relevant reviews. These checks cannot validate every statement a model generates. For maintenance open **Learn → Workshop → System** or search for Database health.
 
 See the [engineering supplement](docs/ENGINEERING.md) and [printable submission booklet](docs/submission/FinOS_Engineering.pdf) for requirements, five design diagrams, test procedures, the demonstration script and viva preparation.
+
+### Revision and market simulations
+
+**Learn → Learning progress** shows a 22-topic skill map, a rolling seven-day schedule, final and research scores, a print view and a CSV export. The plan prioritizes missed final topics and recent weak checks. Review counts use UTC. CSV exports exclude free text, provider settings and trading records.
+
+**Learn → Course & research** gives local feedback after you save each assignment. To request optional feedback on one memo, use its named AI button. This requires personalization and sharing. Ordinary page explanations omit both memos. Save revisions before requesting another review.
+
+**Markets → Exchange day** starts a separate fictional account with ₹10,000 and 40 shares. Buy or sell across four price levels with an optional limit. Available depth is consumed in order and replenished at the next event. Results and inflation releases, a rate decision, a halt, a rights issue, a split, a merger, an acquisition and an exit payment all occur on an accelerated timeline. This deterministic exercise uses immediate settlement and no charges. The last 30 actions are visible. The main portfolio never changes.
+
+**Markets → India dealing desk** includes an October 2024 classroom case for T+1 settlement and eligible listed-equity capital gains. October 2 and November 1 are excluded along with weekends. The separate circuit-breaker calculator covers the first 10%, 15% or 20% index trigger during regular hours. These are limited historical assumptions for teaching, not a current exchange calendar or tax advice.
+
+**Markets → Strategy research** uses the four stocks in the bundled 2015 dataset. Each of four tests chooses one of six moving averages on the previous 90 training returns. The first execution price and all 30 test returns are unseen during selection. Each window starts and ends in cash, with entry and exit costs for both the rule and benchmark. Repeated underperformance is a warning, not statistical proof of overfitting. The separate in-sample frontier compares 286 long-only allocations in 10% increments and assumes costless daily rebalancing. Changing the risk-free rate changes Sharpe ratios. It does not change the underlying returns.

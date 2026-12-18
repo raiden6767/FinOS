@@ -1,0 +1,28 @@
+<section class="panel">
+<small>{{ event[0] }} IST · EVENT {{ state.step+1 }} / {{ calendar|length }} · FICTIONAL SESSION</small>
+<h2>{{ event[1] }}</h2>
+<p>{{ event[2] }}</p>
+<div class="exchange-totals">{% for label,value in [('Cash','₹'~state.cash),(state.issuer,state.shares|string~' shares'),('Mark','₹'~state.price),('Total','₹'~(state.cash+state.price*state.shares))] %}
+<div><small>{{ label }}</small><h3>{{ value }}</h3></div>{% endfor %}</div>
+{% if state.rights %}<form method="post" class="action-row">{{ token() }}<button name="op" value="exercise" {% if state.cash<80 %}disabled{% endif %}>Exercise up to {{ state.rights }} rights</button><span>₹80 each · unused rights expire at the next event.</span></form>{% endif %}
+<form method="post" class="action-row">{{ token() }}
+{% if state.step+1 < calendar|length %}<button name="op" value="advance">Next · {{ calendar[state.step+1][1] }}</button>{% else %}<button name="op" value="restart">Start another session</button>{% endif %}
+<button class="secondary" type="button" data-teach="page">Explain this event</button></form>
+</section>
+{% if event[4] %}
+<section class="panel"><h2>Who is willing to trade?</h2>
+<p>Buy from the lowest ask or sell to the highest bid. Try more shares than the first level offers. Each fill removes shares from that side until the next event.</p>
+<div class="school-grid">{% for label,levels in [('Bids · sell to these buyers',bids),('Asks · buy from these sellers',asks)] %}
+<div><h3>{{ label }}</h3>{% for price,n in levels %}<div class="depth-level"><strong>₹{{ price }}</strong><meter value="{{ n }}" max="{{ event[4]*4 }}" aria-label="Available shares at ₹{{ price }}"></meter><span>{{ n }} shares</span></div>{% else %}<p>No depth left. Wait for the next event.</p>{% endfor %}</div>
+{% endfor %}</div>
+<form method="post" class="stack">{{ token() }}
+<div class="school-grid"><label>Shares<input type="number" min="1" max="1000" name="qty" required value="10"></label>
+<label>Optional limit (₹)<input type="number" min="1" max="10000" name="limit" placeholder="Blank for market"></label></div>
+<div class="action-row"><button name="op" value="buy" {% if not asks %}disabled{% endif %}>Buy shares</button><button class="secondary" name="op" value="sell" {% if not bids or not state.shares %}disabled{% endif %}>Sell shares</button></div></form>
+<p>Unfilled shares cancel immediately. Cash and shares settle instantly here. The India desk covers settlement and taxes separately.</p></section>
+{% elif state.step==2 %}<section class="panel"><h2>Trading halted</h2><p>In this exercise the index crosses the 10% lower threshold before 1 pm. The market pauses for 45 minutes, then runs a 15-minute reopening period. Neither side can trade here until 11 am.</p></section>
+{% else %}<section class="panel"><h2>Session result · ₹{{ state.cash-14000 }}</h2><p>Compare final cash with your starting ₹10,000 and 40 shares at ₹100. Which event changed your wealth and which changed only the number of shares?</p></section>{% endif %}
+<section class="panel"><h2>Session log</h2>
+{% for time,message,cash,qty,issuer in state.history %}<p><strong>{{ time }} · {{ issuer }}</strong> {{ message }}<br>₹{{ cash }} cash · {{ qty }} shares</p>{% else %}<p>Place a practice order or advance to the next event to see a receipt.</p>{% endfor %}
+<details><summary>Event calendar and assumptions</summary>{% for time,label,_,move,depth in calendar %}<p>{{ time }} · {{ label }} {{ '· current' if loop.index0==state.step else '' }}</p>{% endfor %}
+<p>This compressed timeline puts separate company events into a single session. Prices and displayed liquidity follow an authored scenario. No commissions, interest or taxes. The buyout is specific to this case. Real delistings can leave investors holding unlisted shares.</p></details></section>

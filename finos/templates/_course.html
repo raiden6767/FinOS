@@ -33,7 +33,14 @@
 <label>Free cash flow (millions)<input name="fcf" type="number" required value="{{ work.fcf }}"></label>
 <label>What might explain the cash gap? Name one item to investigate.<textarea name="note" required minlength="20" maxlength="700">{{ work.note }}</textarea></label>
 <button name="op" value="report">Check {{ name }} calculations</button></form>
-{% if work %}<p role="status">{{ work.marks|sum }}/2 · {{ 'Margin correct.' if work.marks[0] else 'Divide profit by revenue, then multiply by 100.' }} {{ 'Cash flow correct.' if work.marks[1] else 'Subtract property purchases from operating cash.' }} Your memo is saved for self-review and carries no marks.</p>{% endif %}
+{% if work %}<p role="status">{{ work.marks|sum }}/2 · {{ 'Margin correct.' if work.marks[0] else 'Divide profit by revenue, then multiply by 100.' }} {{ 'Cash flow correct.' if work.marks[1] else 'Subtract property purchases from operating cash.' }} Your memo is ungraded.</p>
+<details><summary>Review your reasoning</summary>
+<p>{{ name }} generated {{ cash }} million in operating cash and spent {{ capex }} million on equipment and property. That leaves {{ cash-capex }} million. Net income was {{ profit }} million.</p>
+<p>{% if work.fcf==profit %}Your free cash flow equals reported earnings. Check the cash flow statement instead.{% elif work.fcf==cash+capex %}You added spending. Treat it as a cash outflow.{% elif not work.marks[1] %}Check that both cash figures use the same units.{% else %}Your cash calculation reconciles. Explain why the result differs from net income.{% endif %}</p>
+<p>Can a reader find a figure, a possible cause and a way to check it in your memo? Compare the change in receivables with the depreciation adjustment in the filing.</p>
+</details>
+<p>Optional feedback sends only this company’s saved memo and four figures to your configured model. Save any edits first.</p>
+<button class="secondary" type="button" data-teach="memo" data-company="{{ name }}">Review saved {{ name }} memo with AI</button>{% endif %}
 </article>{% endfor %}
 </div>
 </section>

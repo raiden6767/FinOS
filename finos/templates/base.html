@@ -166,7 +166,11 @@
       </div>
     </div>
     <aside class="practice"><span class="live-dot" aria-hidden="true"></span>
-      {% if request.endpoint == "learn.workshop.view" %}
+      {% if request.endpoint == "learn.school.lab" and page in ("india","exchange") %}
+      Separate exercise <span>•</span> Virtual INR
+      {% elif request.endpoint == "learn.school.lab" and page=="quant" %}
+      Historical sample <span>•</span> 2015 <span>•</span> No orders
+      {% elif request.endpoint == "learn.workshop.view" %}
       {{ "Historical practice" if page in ("chart","career") else "Simulated NSE · INR" if page=="india" else "Personal workshop" }}
       {% elif request.endpoint == "learn.academy.play" and page in ("history","builder","india","mind") %}
       {{ "Historical prices" if page in ("history","builder") else "Simulated prices" }} <span>•</span> Separate exercise <span>•</span> Virtual {{ "USD" if page in ("history","builder") else "INR" }}

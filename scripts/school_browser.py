@@ -67,6 +67,29 @@ if __name__ == "__main__":
                     page.locator(f"#{key} [name=q{i}]").nth(choice).check()
                 page.locator(f"#{key} button").click()
             page.get_by_text("Decisions 3/3", exact=False).wait_for()
+            visit("exchange")
+            page.locator(".school input[name=qty]").fill("20")
+            page.locator(".school input[name=limit]").fill("101")
+            page.get_by_role("button", name="Buy shares", exact=True).click()
+            page.get_by_text("18/20 shares", exact=False).wait_for()
+            advance = page.locator('.school button[value="advance"]')
+            for i in range(10):
+                advance.click()
+                if i == 1:
+                    assert not page.locator(".school input[name=qty]").count()
+                if i == 3:
+                    page.locator('.school button[value="exercise"]').click()
+            page.get_by_text("Session result", exact=False).wait_for()
+            visit("quant")
+            page.locator("#frontier [name=cap]").fill("0")
+            page.get_by_text("Compare allocations", exact=True).click()
+            page.get_by_text("No mix fits", exact=False).wait_for()
+            visit("india")
+            page.get_by_text("Check settlement and tax", exact=True).click()
+            page.get_by_text("settlement 2024-10-03", exact=False).wait_for()
+            page.goto(host + "/learn/progress")
+            assert page.locator(".skill-map a").count() == 22
+            assert page.locator(".revision-list li").count() == 7
             visit("analyst")
             page.locator("#model [name=rate]").fill("8")
             page.get_by_text("Recalculate", exact=True).click()
