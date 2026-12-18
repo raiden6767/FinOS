@@ -109,6 +109,33 @@ if __name__ == "__main__":
                 page.locator(".coach-form textarea").fill(text)
                 page.locator(".coach-form button[type=submit]").click()
 
+            page.goto(host + "/learn/")
+            ask("help me learn about mutual funds")
+            for i, answer in enumerate(("10%", "₹20", "₹50")):
+                if i:
+                    dock.get_by_role("button",name="Next step",exact=True).last.click()
+                dock.locator(".lesson-step").nth(i).get_by_role("button",name=answer,exact=True).click()
+                dock.locator(".lesson-score" if i==2 else ".reply-actions button:enabled").last.wait_for()
+            dock.get_by_text("Lesson complete · 3 of 3 correct").wait_for()
+            assert dock.get_by_text("Explore mutual funds").get_attribute("href").endswith("kind=Fund")
+            page.keyboard.press("Escape")
+            from tests.test_chat_lessons import sample
+            with patch.object(tutor,"configuration",return_value=(tutor.ENDPOINT,"test","test",False)),patch.object(
+                tutor,"_post_model",return_value={"output_text":sample()}
+            ) as lesson_provider:
+                page.get_by_text("Interactive tutor lessons",exact=False).first.click()
+                page.locator("#topic-lesson input").fill("Credit spreads")
+                page.locator("#topic-lesson button").click()
+                dock.locator(".lesson-step").last.get_by_text("2 points",exact=True).click()
+                dock.get_by_text("The gap is two percentage points.",exact=False).wait_for()
+                page.reload()
+                page.get_by_text("Interactive tutor lessons",exact=False).first.click()
+                page.get_by_text("Credit spreads · Resume").click()
+                dock.get_by_text("AI lesson · Verify examples · 2 of 3").wait_for()
+                assert lesson_provider.call_count==1
+                page.keyboard.press("Escape")
+            print("Interactive lessons and saved generation passed")
+
             def call(op, **fields):
                 args = json.dumps(dict(operation=op, **fields))
                 return {

@@ -135,3 +135,10 @@
   width:2rem;
 }
 #coach .composer-bar svg {width:1.2rem;height:1.2rem;}
+#coach .coach-log .lesson-step {display:grid;gap:.65rem;white-space:normal;}
+#coach .coach-log .lesson-step::before {display:none;}
+#coach .lesson-step small {color:var(--honey);font-weight:650;}
+#coach .lesson-step .reply-actions {display:grid;gap:.4rem;margin:0;}
+#coach .lesson-step .reply-actions button {justify-content:flex-start;overflow-wrap:anywhere;}
+#coach .lesson-score {display:block;color:var(--honey);margin-top:.7rem;}
+#coach .lesson-score ~ a {display:inline-block;margin:.55rem .85rem 0 0;}

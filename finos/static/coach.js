@@ -138,6 +138,42 @@
   const depth = dock.querySelector("[data-depth]");
   depth.value = document.documentElement.dataset.depthDefault || "auto";
 
+  function showLesson(step, row=add("tutor","")) {
+    row.classList.add("lesson-step");
+    const source = step.generated ? "AI lesson · Verify examples" : "FinOS lesson";
+    row.replaceChildren(
+      make("small",{textContent:source+" · "+step.number+" of "+step.total}),
+      make("strong",{textContent:step.title+" · "+step.heading}),
+      make("span",{textContent:step.explanation}),
+      make("strong",{textContent:step.question})
+    );
+    step.choices.forEach((choice,pick)=>button(row,choice,async()=>{
+      if(current) return;
+      const options=row.querySelectorAll("button");
+      options.forEach(b=>b.disabled=true);
+      const result=await call("/tutor/lesson-check",{token:step.token,pick});
+      if(result.error){
+        options.forEach(b=>b.disabled=false);
+        add("tutor",result.error);
+        return;
+      }
+      options[pick].setAttribute("aria-pressed","true");
+      const note=add("tutor",(result.correct?"Correct. ":"The answer is "+result.answer+". ")+result.why);
+      if(result.next){
+        button(note,"Next step",event=>{
+          event.currentTarget.disabled=true;
+          showLesson(result.next);
+        });
+      } else {
+        note.append(make("strong",{className:"lesson-score",textContent:"Lesson complete · "+result.score+" of "+result.total+" correct"}));
+        if(result.quiz) note.append(make("a",{href:result.quiz,textContent:"Take the graded quiz"}));
+        if(result.destination) note.append(make("a",{href:result.destination,textContent:result.practice}));
+        else note.append(make("p",{textContent:"Try it yourself — "+result.practice}));
+      }
+      log.scrollTop=log.scrollHeight;
+    }));
+    log.scrollTop+=row.getBoundingClientRect().top-log.getBoundingClientRect().top-8;
+  }
   function practiceCheck(check) {
     const row = add("tutor",check.prompt);
     check.choices.forEach((choice, pick) => button(row, choice, async () => {
@@ -242,6 +278,15 @@
     add("tutor",data.error || "Separate demonstration · "+data.status);
     for (const step of data.result?.steps || []) add("tutor",step);
   }
+  const topicForm = document.querySelector("#topic-lesson");
+  topicForm?.addEventListener("submit", event=>{
+    event.preventDefault();
+    const topic=topicForm.elements.topic.value.trim();
+    if (!topic || current) return;
+    if (!dock.open) dock.showModal();
+    input.value="Teach me "+topic;
+    form.requestSubmit();
+  });
   document.querySelectorAll("[data-question]").forEach(b=>b.onclick=()=>{
     if (!dock.open) dock.showModal();
     input.value=b.dataset.question; form.requestSubmit();
@@ -313,6 +358,7 @@
       turns.splice(0,Math.max(0,turns.length-6));
       try { sessionStorage.setItem(storageKey+"-summary",JSON.stringify(turns)); } catch {}
     }
+    if (data.lesson_card) { showLesson(data.lesson_card,row); return; }
     if (data.delegated) {
       $("[data-access]").textContent="Delegated execution recorded. Check Tutor controls for your remaining grant.";
       button(row,"Refresh wallet",()=>location.reload());

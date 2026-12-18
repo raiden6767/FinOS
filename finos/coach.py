@@ -19,7 +19,7 @@ from flask import (
 )
 from itsdangerous import BadData
 
-from . import attachments, coach_actions, knowledge, tutor, tutor_control
+from . import attachments, chat_lessons, coach_actions, knowledge, tutor, tutor_control
 from .db import get_db
 
 coach = Blueprint("coach", __name__)
@@ -110,6 +110,12 @@ def chat():
                    "learning":"my progress","backtest":"my backtest results"}.get(scope)
             if topic:
                 message=f"Regarding {topic}, {message}"
+    topic = chat_lessons.requested(message)
+    if topic:
+        if not runtime.begin("lesson"):
+            g.pop("run", None)
+            return jsonify(error="This lesson request is already in progress."), 409
+        return chat_lessons.start(topic)
     delegate = message.lower().startswith("delegate ")
     normalized = coach_actions.conversational_text(message)
     direct = (
@@ -538,6 +544,13 @@ def guide_notes(key, item, step, message):
         if "quantity" in text or "shares" in text or "size" in text:
             return "Quantity is the number of shares. At $190 per share, 2 shares cost $380 before fees."
     return f"{item['purpose']} {step} {item['caution']}"
+
+
+@coach.post("/tutor/lesson-check")
+def lesson_check():
+    if not g.user:
+        return jsonify(error="Sign in to continue."), 401
+    return chat_lessons.grade()
 
 
 @coach.post("/tutor/teach")

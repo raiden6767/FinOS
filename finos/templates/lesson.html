@@ -15,7 +15,7 @@
     <label>Full years<input type="number" min="1" max="80" name="years" required value="10"></label>
     <label>Final balance at a constant annual rate <output name="balance"></output></label></form></details>
     {% include "_study_note.html" %}<a href="{{ url_for('learn.study',topic=item[0]) }}">Practice with Study partner</a>
-    <p class="action-row"><a class="button secondary" href="{{ url_for(item[4]) }}">{{ item[5] }} to try it</a> <a class="button secondary" href="{{ url_for('learn.ask_tutor', lesson=item[0]) }}">Ask the AI tutor</a>{% if real_topic %} <a class="button secondary" href="{{ url_for('real_labs.lesson_topic', slug=real_topic) }}">Explore with real market data</a>{% endif %}</p></section>
+    <p class="action-row"><a class="button secondary" href="{{ url_for('markets',kind='Fund') if item[0]=='mutual-funds' else url_for(item[4]) }}">{{ item[5] }} to try it</a> <a class="button secondary" href="{{ url_for('learn.ask_tutor', lesson=item[0]) }}">Ask the AI tutor</a>{% if real_topic %} <a class="button secondary" href="{{ url_for('real_labs.lesson_topic', slug=real_topic) }}">Explore with real market data</a>{% endif %}</p></section>
   <section class="terminal spotlight wide-2" aria-label="Quiz"><h2>Quiz</h2>
     {% if result %}<p role="status"><strong>You scored {{ result.score }} of {{ result.total }}.</strong> {{ 'Passed.' if result.score * 100 >= result.total * 70 else 'You need 70% to pass. Review the lesson and try again.' }}</p>
     {% elif best %}<p class="muted">Best so far: {{ best.best }}/{{ best.total }}.</p>{% endif %}

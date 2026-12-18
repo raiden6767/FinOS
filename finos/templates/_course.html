@@ -1,5 +1,5 @@
 <section class="panel">
-<small>01 / 04 · {{ passed|length }} of 22 lessons passed</small>
+<small>01 / 04 · {{ passed|length }} of {{ lessons|length }} lessons passed</small>
 <h2>{{ lessons[next_skill][1] if next_skill else 'Ready for research' }}</h2>
 <p>Start with ownership, then learn to place orders. Study complex risks after you can explain how much you could lose. Score 70% on a lesson before moving on in this sequence. You can revisit any lesson.</p>
 <div class="action-row">{% if next_skill %}<a class="button" href="/learn/{{ next_skill }}">Continue lesson</a>{% endif %}

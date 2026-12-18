@@ -82,7 +82,15 @@ def index():
                 break
     if not focus:
         focus = next((t for slug in COURSE_ORDER for t in stats if t["slug"] == slug and t["status"] == "New"), stats[0])
-    return render_template("learn.html", focus=focus, example=EXAMPLES[focus["slug"]],
+    saved_lessons = get_db().execute(
+        """SELECT json_extract(payload,'$.topic') AS topic,
+                  json_extract(payload,'$.generated.title') AS title,
+                  json_array_length(payload,'$.marks') AS answered
+           FROM learning_lab WHERE user_id=? AND page LIKE 'chat-lesson/%'
+           AND json_extract(payload,'$.generated.title') IS NOT NULL ORDER BY rowid DESC""",
+        (g.user["id"],),
+    ).fetchall()
+    return render_template("learn.html", saved_lessons=saved_lessons, focus=focus, example=EXAMPLES[focus["slug"]],
                            practice=teaching.PRACTICE.get(focus["slug"], BY_SLUG[focus["slug"]][4]),
                            term_count=len(handbook()), lessons=LESSONS, tracks=tracks, done=done, passed=passed, picks=recommended(g.user["id"], done))
 

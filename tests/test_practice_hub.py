@@ -39,8 +39,8 @@ class HubTests(unittest.TestCase):
         fields = {slug: str(item[8][int(token, 16) % len(item[8])][2]) for slug, item in BY_SLUG.items()}
         for _ in range(2):
             result = self.post("/practice-hub/exam", attempt=token, **fields)
-            self.assertIn(b"22 / 22 correct", result.data)
-        self.assertEqual(len(self.rows("SELECT * FROM proficiency")), 22)
+            self.assertIn(f"{len(BY_SLUG)} / {len(BY_SLUG)} correct", result.text)
+        self.assertEqual(len(self.rows("SELECT * FROM proficiency")), len(BY_SLUG))
         self.post("/logout")
         self.register("second")
         self.assertEqual(self.client.get("/practice-hub/exam?report=" + token).status_code, 404)

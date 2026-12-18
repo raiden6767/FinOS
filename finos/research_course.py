@@ -1,6 +1,6 @@
 """Local, source-linked annual report assignments and a transfer assessment."""
 
-from .lessons import COURSE_ORDER
+from .lessons import COURSE_ORDER, COURSE_TRACKS
 
 # USD millions. Consolidated statements of operations and cash flows, FY2024.
 REPORTS = {
@@ -21,9 +21,9 @@ REPORTS = {
 }
 
 STAGES = (
-    ("Own a business", COURSE_ORDER[:7]),
-    ("Plan and execute", COURSE_ORDER[7:15]),
-    ("Assess complex risks", COURSE_ORDER[15:]),
+    ("Own a business", COURSE_TRACKS[0][1]),
+    ("Plan and execute", COURSE_TRACKS[1][1]),
+    ("Assess complex risks", COURSE_TRACKS[2][1]),
 )
 FLAGS = [
     (

@@ -7,6 +7,14 @@
   <a class="button secondary" href="{{ url_for('learn.skill_progress') }}">Learning progress</a>
 </div>
 
+<details class="panel"><summary>Interactive tutor lessons{% if saved_lessons %} · {{ saved_lessons|length }} saved AI lessons{% endif %}</summary>
+<p>Study one idea at a time. If there’s no matching lesson, your configured model will create one and save it here for practice.</p>
+<form class="action-row" id="topic-lesson">
+  <label>What do you want to learn?<input name="topic" placeholder="e.g. Credit spreads" maxlength="180" required></label>
+  <button type="submit">Start lesson</button>
+</form>
+<div class="action-row"><button class="secondary" type="button" data-question="Teach me mutual funds">Try mutual funds</button>
+{% for lesson in saved_lessons %}<button class="secondary" type="button" data-question="Teach me {{ lesson.topic }}">{{ lesson.title }} · {{ 'Repeat' if lesson.answered==3 else 'Resume' }}</button>{% endfor %}</div></details>
 {% if reading.guided and reading.milestone<2 %}<section class="panel"><h2>One step at a time</h2><p>Try a lesson and its example. Follow the course to open more tools as you progress.</p><a class="button" href="/learn/lab/course">Continue the course</a></section>
 <details><summary>Explore all learning tools</summary>{% endif %}
 <nav class="school-nav" aria-label="Learning labs" data-learner="{{ g.user.id }}">

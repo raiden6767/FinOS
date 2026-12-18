@@ -113,7 +113,9 @@ To regenerate the handbook after updating course material, run `python -m script
 
 Choose **Learn → Hands-on exercises → Personal practice** for the private spot journal, flashcards, chart exercise, stress test and five-question exam. For a populated example, choose **Explore a fresh demo account** on the sign-in page. Demo records remain in the local database after sign-out. See the [demo, diagrams and viva notes](docs/PERSONAL_PRACTICE.md).
 
-**Learn** organizes 22 lessons into Investment foundations, Trading and execution, and Derivatives and research. Each lesson ends with a quiz. FinOS saves your best score and marks 70% or higher as passing.
+Ask the tutor “Help me learn about mutual funds” or open **Learn → Interactive tutor lessons**. Answer one question at a time and review the explanation before continuing. Built-in topics work offline. For a new finance topic, FinOS requests a three-step practice lesson from the configured model, saves it in your local account and grades answers locally. You can resume or repeat it without another model request. Check generated examples independently. Only the graded quizzes for built-in lessons count toward the certificate.
+
+**Learn** organizes 23 lessons into Investment foundations, Trading and execution, and Derivatives and research. Each lesson ends with a quiz. FinOS saves your best score and marks 70% or higher as passing.
 
 Use **Flashcards** to recall glossary definitions or **Practice scenarios** to get feedback on a trading decision. The **Guided trading lab** asks you to choose an order, predict when it will fill and settle, and compare those predictions with a simulated receipt. **Company comparison** asks you to calculate free cash flow and valuation for two fictional companies, then decide what to investigate next.
 
@@ -485,7 +487,7 @@ Open **Learn → Trading campaign**. Complete five missions, revisit mistakes wi
 
 ## Daily practice and assessment
 
-Open **Learn → Practice plan and final assessment**. The plan prioritizes weak lessons, introduces unseen topics and tracks the three most recent checks per subject. Each UTC day includes one recommended lesson question, one compound-interest calculation and one decision-making scenario. The 22-question final assessment draws one question from each existing lesson. Review explanations, revisit missed material and compare recent reports. This practice score does not change course certificate rules.
+Open **Learn → Practice plan and final assessment**. The plan prioritizes weak lessons, introduces unseen topics and tracks the three most recent checks per subject. Each UTC day includes one recommended lesson question, one compound-interest calculation and one decision-making scenario. The 23-question final assessment draws one question from each existing lesson. Review explanations, revisit missed material and compare recent reports. This practice score does not change course certificate rules.
 
 **Market crash lab** starts a separate four-year hypothetical portfolio. Set opening capital, initial exposure, the first decline and annual inflation. Change the allocation, hold to the end or undo a year. Reopen one of the last ten scenarios from the practice plan. The lab compares purchasing power with the starting allocation held throughout. No trades are placed in the main wallet.
 
@@ -509,7 +511,7 @@ Developers with Chromium and Playwright can run `python -m scripts.school_browse
 
 ### Guided learning and research
 
-Open **Learn → Course & research** for a 22-lesson sequence, FY2024 Apple and Microsoft statement extracts, fictional accounting investigations and an integrated final. Review due questions from Overview. The course uses published historical figures and runs without external AI. Research memos are ungraded and saved locally. Only the optional memo review sends the selected saved note and its company figures to the configured model. A wrong calculation or missed accounting check keeps the final closed until corrected.
+Open **Learn → Course & research** for a 23-lesson sequence, FY2024 Apple and Microsoft statement extracts, fictional accounting investigations and an integrated final. Review due questions from Overview. The course uses published historical figures and runs without external AI. Research memos are ungraded and saved locally. Only the optional memo review sends the selected saved note and its company figures to the configured model. A wrong calculation or missed accounting check keeps the final closed until corrected.
 
 Enable **Learn → Reading & voice → Beginner navigation** for a smaller menu. Search with **/** to reach any tool or look up a company, term or lesson. On Overview use **Customize layout** to select cards, restore defaults or reorder cards with Alt and the arrow keys. In **Mistake detective** compare your last sale with the same lots held to the current simulated stage.
 
@@ -519,7 +521,7 @@ See the [engineering supplement](docs/ENGINEERING.md) and [printable submission 
 
 ### Revision and market simulations
 
-**Learn → Learning progress** shows a 22-topic skill map, a rolling seven-day schedule, final and research scores, a print view and a CSV export. The plan prioritizes missed final topics and recent weak checks. Review counts use UTC. CSV exports exclude free text, provider settings and trading records.
+**Learn → Learning progress** shows a 23-topic skill map, a rolling seven-day schedule, final and research scores, a print view and a CSV export. The plan prioritizes missed final topics and recent weak checks. Review counts use UTC. CSV exports exclude free text, provider settings and trading records.
 
 **Learn → Course & research** gives local feedback after you save each assignment. To request optional feedback on one memo, use its named AI button. This requires personalization and sharing. Ordinary page explanations omit both memos. Save revisions before requesting another review.
 

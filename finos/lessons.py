@@ -100,6 +100,17 @@ LESSONS = [
      [("Which investment usually represents a loan?", ["Common stock", "Bond", "Cash held in a wallet"], 1, "Bondholders lend money to the issuer."),
       ("What tells you most about a fund’s diversification?", ["The number of letters in its ticker", "Whether it trades on an exchange", "Its holdings and their weights"], 2, "Two funds can have different names and still own the same companies."),
       ("Why does a near-term goal need special attention?", ["There is less time to recover from losses", "Shorter horizons guarantee higher returns", "The goal removes inflation"], 0, "A loss shortly before the spending date can leave a funding gap.")]),
+    ("mutual-funds", "Mutual funds", "Beginner", 5, "markets", "Explore mutual funds",
+     "Learn what you own, how to price a unit and how to compare two funds.",
+     [("What do you own?", "Imagine ten friends putting ₹100 each into one basket. A manager invests the ₹1,000 using the fund’s rules. Your units represent a share of the basket. If the investments lose value, so can your units."),
+      ("What is one unit worth?", "Net asset value (NAV) is the value of everything the fund owns minus what it owes, divided by its units. A fund worth ₹1,200 after debts with 100 units has a NAV of ₹12. Most open-end mutual fund orders use the next applicable NAV."),
+      ("What do fees cost?", "An expense ratio is the annual share of fund assets used for running costs. At a steady ₹10,000, a 1% ratio costs about ₹100 a year. Costs reduce NAV. Compare funds with similar holdings and risks, then check fees.")],
+     [("You put in ₹100 of the ₹1,000. With equal unit prices and no fees, how much of the basket is yours?",
+       ["1%", "10%", "100%"], 1, "₹100 ÷ ₹1,000 = 0.10, or 10%. If the basket falls to ₹900, your share is worth ₹90."),
+      ("A fund owns ₹2,100, owes ₹100 and has 100 units. What is its NAV?",
+       ["₹21", "₹2,000", "₹20"], 2, "Subtract the ₹100 debt first. ₹2,000 divided by 100 units gives ₹20 per unit."),
+      ("Two funds track the same index. On ₹10,000, roughly how much less per year does a 0.5% fund cost than a 1% fund?",
+       ["₹50", "₹5", "₹500"], 0, "The difference is 0.5 percentage points. ₹10,000 × 0.005 = ₹50 for a year at a constant balance.")]),
     ("company-analysis", "Read a company before buying", "Intermediate", 6, "markets", "Explore the practice market",
      "Use a fictional company’s results to connect business performance, financial risk, and valuation.",
      [("Income and profit", "Cedar Tools reports $120 million in revenue and $12 million in net income. Net margin is $12 million divided by $120 million, or 10%. Compare trends and margins with similar businesses."),
@@ -177,7 +188,7 @@ LESSONS = [
 BY_SLUG = {lesson[0]: lesson for lesson in LESSONS}
 
 COURSE_TRACKS = (
-    ("Investment foundations", ("investment-basics", "compounding", "dca", "diversification", "bonds-and-rates", "company-analysis", "portfolio-review")),
+    ("Investment foundations", ("investment-basics", "mutual-funds", "compounding", "dca", "diversification", "bonds-and-rates", "company-analysis", "portfolio-review")),
     ("Trading and execution", ("orders", "fees-and-slippage", "settlement", "pnl", "risk", "alerts", "ipos", "forex-crypto")),
     ("Derivatives and research", ("options", "spreads", "shorts", "backtests", "volatility", "behavioral-biases", "journal")),
 )

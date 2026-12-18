@@ -1,6 +1,7 @@
 """Offline worked examples and a cross-topic analyst exercise."""
 
 EXAMPLES = {
+    "mutual-funds": ("You buy ₹600 of a mutual fund at ₹20 per unit. You receive 30 units before charges.", "If NAV drops to ₹18, what are your units worth?", "30 × ₹18 = ₹540. You still have 30 units, but their value fell by ₹60."),
     "investment-basics": ("Imagine a lemonade stand split into ten equal pieces. One share gives you one piece. If the whole stand is worth $50, your piece is worth $5.", "If the stand falls to $30, what is your piece worth?", "$3. Divide $30 by ten. Ownership can lose value."),
     "compounding": ("Plant $100. At a steady 10% a year you have $110 after year one. Leave it all invested.", "How much grows in year two?", "$11. The extra dollar comes from the first year’s gain. Real returns vary."),
     "dca": ("Spend $20 twice. At $10 each you buy two shares. At $5 each you buy four.", "What did each share cost on average?", "$40 divided by six is about $6.67. Equal payments bought more at the lower price."),
