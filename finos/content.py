@@ -5,6 +5,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from functools import lru_cache
 from random import Random
+from threading import Lock
 
 # The trading day of the account being served. Day 0 is the original scripted scenario; later days continue
 # from the previous close with a deterministic walk, so every account sees the same prices on the same day.
@@ -29,12 +30,33 @@ def current_day():
     return _day.get()
 
 
-@lru_cache(maxsize=None)
+@lru_cache(maxsize=512)
+def _checkpoints(symbol, moves, unit):
+    # Independent streams share no user data. Keep only every 32nd close plus the latest.
+    return Lock(), {0: moves[-1] / unit}, [0, moves[-1] / unit]
+
+
+@lru_cache(maxsize=8192)
 def _day_path(symbol, moves, unit, day):
-    """Session price factors (relative to the opening price) for a trading day."""
-    if day == 0:
+    """Reconstruct from the nearest saved close without recursive calls."""
+    if day <= 0:
         return tuple(m / unit for m in moves)
-    cur = _day_path(symbol, moves, unit, day - 1)[-1]          # tomorrow opens where today closed
+    lock, checkpoints, latest = _checkpoints(symbol, moves, unit)
+    with lock:
+        start = min((day - 1) // 32, len(checkpoints) - 1) * 32
+        cur = checkpoints[start]
+        if start < latest[0] < day:
+            start, cur = latest
+        for index in range(start + 1, day + 1):
+            path = _session_path(symbol, moves, unit, index, cur)
+            cur = path[-1]
+            if index % 32 == 0:
+                checkpoints[index] = cur
+        latest[:] = day, cur
+        return path
+
+
+def _session_path(symbol, moves, unit, day, cur):
     rnd = Random(f"{symbol}:{day}")
     vol = max(0.0004, max(abs(m / unit - 1) for m in moves) / 2.2)
     path = [cur]

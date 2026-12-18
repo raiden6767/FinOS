@@ -180,6 +180,18 @@ if __name__ == "__main__":
                 page.wait_for_load_state("networkidle")
                 assert case.rows("SELECT status FROM spot_limits WHERE symbol='TCS'") == [(status,)]
             print("Market alignment, Info and automatic order submission and cancellation passed")
+            for command, status in (
+                ("Please submit a virtual buy limit order for exactly one share of AAPL "
+                 "with a limit price of one dollar, good till cancelled.", "open"),
+                ("cancel order 2", "cancelled"),
+            ):
+                with page.expect_response(lambda r: r.url.endswith("/tutor/confirm")):
+                    ask(command)
+                page.wait_for_load_state("networkidle")
+                assert case.rows("SELECT side, units, limit_price, status FROM spot_limits WHERE symbol='AAPL'") == [
+                    ("buy", 1000, 100, status)
+                ]
+            print("Conversational limit order and cancellation passed")
             ask("reset everything")
             page.get_by_placeholder("Type RESET", exact=True).fill("RESET")
             page.get_by_text("Confirm reset", exact=True).click()

@@ -112,7 +112,11 @@ def chat():
                 message=f"Regarding {topic}, {message}"
     delegate = message.lower().startswith("delegate ")
     normalized = coach_actions.conversational_text(message)
-    direct = coach_actions.command(normalized) or tutor_control.command(normalized)
+    direct = (
+        coach_actions.limit_instruction(normalized)
+        or coach_actions.command(normalized)
+        or tutor_control.command(normalized)
+    )
     pending = session.pop("coach_order", {})
     previous = (
         pending.get("draft")
@@ -156,6 +160,13 @@ def chat():
         if not re.fullmatch("[0-9a-f]{32}", request.form.get("task_id", "")):
             return jsonify(error="A unique task ID is required."), 400
         return delegated(message[9:])
+    if direct and direct["kind"] == "clarify_limit":
+        return jsonify(
+            answer="No order placed. Please include the side, quantity, ticker and limit price together, "
+                   "for example “Buy limit order for 2 AAPL shares at $100 GTC”. "
+                   "For other time limits, use the order ticket.",
+            steps=[], actions=[], guide="ticket",
+        )
     if direct:
         return action_preview(direct)
     if draft:

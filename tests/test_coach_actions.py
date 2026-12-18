@@ -36,6 +36,44 @@ class CoachActions(unittest.TestCase):
         self.assertEqual(self.rows("SELECT units FROM positions"), [(1000,)])
         self.assertNotIn("proposal", self.post("/tutor/chat", message="sell 2 AAPL").get_json())
 
+    def test_conversational_limit_is_exact_and_idempotent(self):
+        self.register()
+        message = ("Please submit a virtual buy limit order for exactly one share of "
+                   "AAPL with a limit price of one dollar, good till cancelled.")
+        with patch.object(tutor, "_post_model", side_effect=AssertionError("unexpected model call")):
+            response = self.post("/tutor/chat", message=message).json
+            self.assertTrue(response["proposal"]["direct"])
+            token = response["proposal"]["token"]
+            self.post("/tutor/confirm", token=token)
+            self.post("/tutor/confirm", token=token)
+            self.assertEqual(self.rows("SELECT symbol,side,units,limit_price,status FROM spot_limits"),
+                             [("AAPL","buy",1000,100,"open")])
+            self.assertFalse(self.rows("SELECT * FROM trades"))
+            self.post("/tutor/confirm", token=self.proposal("cancel order 1"))
+            self.assertEqual(self.rows("SELECT status FROM spot_limits"), [("cancelled",)])
+            self.assertEqual(self.post("/tutor/chat", message=message, page="/replay/1").status_code, 403)
+
+    def test_limit_phrasing(self):
+        for message, side, raw, price in (
+            ("Place a buy limit order for 1 AAPL share at $100 GTC.", "buy", "1", "100"),
+            ("Sell limit order for two shares of AAPL at USD 210.55 per share", "sell", "2", "210.55"),
+            ("Submit a limit order to buy 0.5 AAPL at $150, good until canceled", "buy", "0.5", "150"),
+            ("Buy 3 AAPL at $1 GTC", "buy", "3", "1"),
+        ):
+            with self.subTest(message=message):
+                intent = coach_actions.limit_instruction(coach_actions.conversational_text(message))
+                self.assertEqual((intent["side"],intent["units"],intent["limit"]), (side,raw,price))
+        for text in ("explain a buy limit order", "do not buy 1 aapl at $1", "what if i buy 1 aapl"):
+            self.assertIsNone(coach_actions.limit_instruction(text))
+
+    def test_incomplete_limit_never_becomes_market_order(self):
+        self.register()
+        for message in ("Buy limit order for 1 AAPL", "Place a buy limit order for AAPL at $10",
+                        "Buy limit order for 1 AAPL at $10 or $20", "Buy limit order for 1 AAPL at $50 IOC"):
+            reply = self.post("/tutor/chat", message=message).json
+            self.assertNotIn("proposal", reply)
+            self.assertIn("No order placed", reply["answer"])
+
     def test_undo_and_cancel(self):
         self.register()
         self.post("/portfolio/advance", stage="0")

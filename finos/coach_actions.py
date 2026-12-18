@@ -15,6 +15,47 @@ def signer():
     return URLSafeTimedSerializer(current_app.secret_key, salt="finos-coach-confirm-v1")
 
 
+_SMALL_NUMBERS = dict(zip(
+    "one two three four five six seven eight nine ten".split(), map(str, range(1, 11))
+))
+_AMOUNT = r"(?:[0-9]+(?:\.[0-9]+)?|" + "|".join(_SMALL_NUMBERS) + ")"
+_LIMIT_PREFIX = re.compile(
+    r"(?:(?:submit|place|create|put in|execute) (?:a |an |the )?)?"
+    r"(?:(?P<mode>virtual|synthetic|paper) )?"
+    r"(?:(?P<side>buy|sell) limit(?: order)?|limit order to (?P<verb>buy|sell)"
+    r"|(?P<simple>buy|sell))(?: |$)"
+    r"(?:for )?(?:exactly )?"
+)
+_LIMIT_TERMS = re.compile(
+    rf"(?P<quantity>{_AMOUNT}) (?:shares? of |units? of )?"
+    r"(?P<symbol>[a-z0-9.^/-]{1,32})(?: shares?| units?)? "
+    r"(?:(?:at|with) (?:a )?(?:limit (?:price )?(?:of )?)?|limit )"
+    rf"(?:usd |\$)?(?P<price>{_AMOUNT})(?: dollars?| usd)?(?: per share)?"
+    r"(?:,? (?:gtc|good (?:till?|until) cancel(?:l)?ed))?"
+)
+
+
+def limit_instruction(text):
+    """Return an explicit order, an incomplete order marker, or no match."""
+    prefix = _LIMIT_PREFIX.match(text)
+    if not prefix:
+        return None
+    terms = _LIMIT_TERMS.fullmatch(text[prefix.end():])
+    if not terms:
+        if prefix["simple"] and not re.search(r"\b(?:gtc|good (?:till?|until)|limit price)\b", text):
+            return None  # Allow partial buy/sell conversations to use guided_order.
+        return {"kind": "clarify_limit"}
+    quantity, price = terms["quantity"], terms["price"]
+    return {
+        "kind": "trade",
+        "mode": "paper" if prefix["mode"] == "paper" else "synthetic",
+        "side": prefix["side"] or prefix["verb"] or prefix["simple"],
+        "symbol": terms["symbol"],
+        "units": _SMALL_NUMBERS.get(quantity, quantity),
+        "limit": _SMALL_NUMBERS.get(price, price),
+    }
+
+
 def command(message):
     """Explicit commands also work when a model cannot emit structured JSON."""
     text = message.strip().rstrip(".!").lower()
