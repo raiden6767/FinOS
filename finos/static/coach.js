@@ -433,7 +433,7 @@
       $("[data-access]").textContent="Delegated execution recorded. Check Tutor controls for your remaining grant.";
       button(row,"Refresh wallet",()=>location.reload());
     }
-    if (data.answer && !data.proposal) button(row,"Explain more",()=>{input.value="Explain more about that."; form.requestSubmit();});
+    if (data.answer && !data.proposal) button(row,"Explain more",()=>{input.value=data.detail_question || "Explain more about that."; form.requestSubmit();});
     for (const question of data.choices || []) button(row,question,()=>{input.value=question; form.requestSubmit();});
     if (data.check) button(row,"Check my understanding",()=>practiceCheck(data.check));
     if (data.proposal) proposal(data.proposal);

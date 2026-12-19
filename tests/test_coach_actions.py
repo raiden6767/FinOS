@@ -114,7 +114,7 @@ class CoachActions(unittest.TestCase):
         self.post("/tutor/confirm", token=self.proposal("buy 1 AAPL"))
         self.post("/tutor/confirm", token=self.proposal("sell 1 AAPL"))
         with patch.object(tutor, "explain", return_value='{"answer":"Reviewed."}') as send:
-            self.post("/tutor/chat", message="Review my last trade", page="/settings?secret=hidden-test-90210",
+            self.post("/tutor/chat", message="Review my last trade in detail", page="/settings?secret=hidden-test-90210",
                       page_text="recovery ABCD-EFGH-JKMN", targets='[{"i":1,"text":"hidden-test-90210"}]')
             context = send.call_args.args[1]
             self.assertNotIn("hidden-test-90210", json.dumps(context))
