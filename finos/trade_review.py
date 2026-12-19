@@ -206,18 +206,29 @@ def build_review(fill, *, user=None, db=None, equity_cents=None):
 # Specific questions and multi-trade comparisons still go through normal routing.
 BRIEF_REQUEST = re.compile(
     r"(?:please +)?(?:review|rate|analy[sz]e) +"
-    r"(?:(?:my|the|this) +(?:[\w. -]{1,28} +)?(?:trade|fill|order|purchase|sale)"
+    r"(?:(?:my|the|this) +(?:(?P<selector>[\w. &-]{1,48}) +)?(?:trade|fill|order|purchase|sale)"
     r"|(?:trade|fill|order) +(?:id +)?#?\d+)[.!?]*",
     re.IGNORECASE,
 )
 
 
-def wants_brief_review(message, *, style="", detail_requested=False):
-    return (
-        style not in ("guided", "analyst")
-        and not detail_requested
-        and BRIEF_REQUEST.fullmatch(" ".join(message.split())) is not None
-    )
+def wants_brief_review(message, review, *, style="", detail_requested=False):
+    if style in ("guided", "analyst") or detail_requested:
+        return False
+    match = BRIEF_REQUEST.fullmatch(" ".join(message.split()))
+    if not match:
+        return False
+    selector = (match.group("selector") or "").casefold()
+    symbol = review.get("symbol")
+    asset = ASSETS.get(symbol)
+    names = (symbol, review.get("instrument_name"), asset.name if asset else None)
+    known = {" ".join(name.casefold().split()) for name in names if name}
+    # Accept short company names (e.g. Apple for Apple Inc.), not arbitrary words.
+    suffix = r",?\s+(?:inc\.?|corp\.?|corporation|ltd\.?|limited|plc)$"
+    known |= {re.sub(suffix, "", name) for name in known}
+    recency = ("last", "latest", "recent")
+    allowed = {"", *recency, *known} | {f"{when} {name}" for when in recency for name in known}
+    return selector in allowed
 
 
 def format_brief_review(review):

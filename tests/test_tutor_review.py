@@ -93,6 +93,9 @@ class TutorReviewTests(unittest.TestCase):
         self.assertEqual(review["detail_question"], "Review fill #1 in detail")
         self.assertEqual(review["actions"], [{"label": "View trade receipt", "url": "/fills/1"}])
         self.buy("MSFT")
+        named, calls, _ = self.chat("Review my Apple trade", task_id="d" * 32)
+        self.assertEqual(named.get_json()["answer"], answer)
+        self.assertEqual(calls, [])
         followup, calls, context = self.chat(review["detail_question"])
         self.assertEqual(followup.status_code, 200)
         self.assertTrue(calls)
@@ -129,6 +132,8 @@ class TutorReviewTests(unittest.TestCase):
         self.enable_model()
         for index, (message, fields) in enumerate((
             ("Review my last trade and tell me the fee", {}),
+            ("Review the fees on my trade", {}),
+            ("Review my exit plan for this trade", {}),
             ("Review my last trade in detail", {}),
             ("Review my last trade", {"style": "analyst"}),
         )):

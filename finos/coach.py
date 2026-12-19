@@ -240,9 +240,7 @@ def chat():
             return jsonify(answer=answer, steps=[], actions=[])
     # The basic review is a server-rendered summary, not a model rewrite.
     # Use exactly the fill the normal resolver selected, for typed and button paths alike.
-    if intent == "trade" and trade_review.wants_brief_review(
-        message, style=request.form.get("style", ""), detail_requested=context.get("detail_requested", False)
-    ):
+    if intent == "trade":
         review = evidence.get("trade_review")
         prefs = orchestrator.preferences()
         if not review and "evidence" not in context and prefs["personalize"] and not prefs["sharing"]:
@@ -250,7 +248,11 @@ def chat():
             if evidence.get("clarification"):
                 return jsonify(answer=evidence["clarification"], steps=[], actions=[])
             review = evidence.get("trade_review")
-        if review:
+        if review and trade_review.wants_brief_review(
+            message, review,
+            style=request.form.get("style", ""),
+            detail_requested=context.get("detail_requested", False),
+        ):
             return jsonify(
                 answer=trade_review.format_brief_review(review),
                 detail_question=f"Review fill #{review['fill_id']} in detail",
