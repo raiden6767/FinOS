@@ -21,6 +21,7 @@
 {% if g.user %}<link rel="stylesheet" href="/static/workshop.css"><link rel="stylesheet" href="/static/tutor.css"><script defer src="/static/workshop.js"></script>{% endif %}
   <link rel="stylesheet" href="/static/dusk.css">
   <link rel="stylesheet" href="/static/school.css">
+  <link rel="stylesheet" href="/static/roadmap.css">
 </head>
 <body class="{% if g.user %}workspace{% endif %}{% if request.blueprint and request.blueprint.startswith('learn') %} learning{% endif %} {% block page_class %}{% endblock %}"{% if g.user %} data-auth="1"{% endif %}>
 {% if g.user %}<script defer src="/static/notifications.js" data-notice="{{ session.pop('price_notice', '') }}"></script>{% endif %}
@@ -58,11 +59,11 @@
       <button class="side-search" type="button" data-palette-open aria-label="Search and jump"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Search</span><kbd>/</kbd></button>
       <nav aria-label="Main navigation">
         {% if reading.guided %}<a href="/learn/lab/access">Beginner mode · Edit</a>{% endif %}
-        <div class="nav-group"><p class="nav-label">Learn</p>
-          <a href="{{ url_for('roadmap.index') }}"{% if request.endpoint == 'roadmap.index' %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h7M17 15l3 3 3-3"/></svg><span>Roadmap</span></a>
-        </div>
         {% for label, items in groups if not reading.guided or reading.milestone==2 or label=='Trade' %}
         <div class="nav-group"><p class="nav-label">{{ label }}</p>
+          {% if label == 'Trade' %}
+          <a href="{{ url_for('roadmap.index') }}"{% if request.endpoint == 'roadmap.index' %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h7M17 15l3 3 3-3"/></svg><span>Roadmap</span></a>
+          {% endif %}
           {% for endpoint, text, icon, match in items if nav_allowed(endpoint) and (not reading.guided or reading.milestone==2 or endpoint in ('learn.index','insights.overview') or (reading.milestone==1 and endpoint in ('markets','portfolio'))) %}
             <a href="{{ url_for(endpoint) }}"{% if endpoint in ('insights.overview', 'markets', 'portfolio', 'learn.index') %} data-primary-nav{% endif %}{% if request.endpoint in match or request.blueprint in match or (endpoint == 'learn.index' and request.blueprint and request.blueprint.startswith('learn')) %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icon }}"/></svg><span>{{ text }}</span></a>
           {% endfor %}

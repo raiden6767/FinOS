@@ -52,12 +52,100 @@ def index():
         adaptive["minutes"] = state.get("minutes")
     except Exception:  # noqa: BLE001 - recommendation must not break the roadmap
         pass
+    # Enrich cards with a consistent requirement checklist for aligned rendering.
+    for card in cards:
+        requirements = [
+            {"label": lesson["title"], "done": lesson["passed"], "kind": "lesson"}
+            for lesson in card["lessons"]
+        ]
+        requirements.append({
+            "label": "Knowledge check",
+            "done": card["assessment_ok"] or card["placement_ok"],
+            "kind": "assessment",
+        })
+        if card["exercise"]:
+            exercise_item = progression.EXERCISES.get(card["exercise"])
+            requirements.append({
+                "label": exercise_item["title"] if exercise_item else "Practice exercise",
+                "done": card["exercise_ok"],
+                "kind": "exercise",
+            })
+        card["requirements"] = requirements
+        card["exercise_title"] = (
+            progression.EXERCISES[card["exercise"]]["title"] if card["exercise"] else None
+        )
+
     next_card = next((card for card in cards if not card["granted"]), None)
+    progress_rows = get_db().execute(
+        "SELECT slug,best,total FROM lesson_progress WHERE user_id=?", (uid,)
+    ).fetchall()
+    passed_lessons = {
+        row["slug"] for row in progress_rows
+        if row["slug"] in BY_SLUG and row["total"] and row["best"] * 100 >= row["total"] * 70
+    }
+    completed_lessons = len(passed_lessons)
+    total_lessons = len(BY_SLUG)
+    unlocked_capabilities = sum(1 for card in cards if card["granted"])
+    started = bool(unlocked_capabilities or completed_lessons)
+
+    next_action = None
+    if next_card:
+        first_unpassed = next((lesson for lesson in next_card["lessons"] if not lesson["passed"]), None)
+        if first_unpassed:
+            next_action = {
+                "kind": "lesson",
+                "eyebrow": "Start here" if not started else "Next step",
+                "title": first_unpassed["title"],
+                "description": "Read the short lesson, then pass its quick quiz. You can retry as many times as you need.",
+                "label": "Start lesson" if not started else "Continue lesson",
+                "url": url_for("learn.lesson", slug=first_unpassed["slug"]),
+            }
+        elif not (next_card["assessment_ok"] or next_card["placement_ok"]):
+            next_action = {
+                "kind": "assessment",
+                "eyebrow": "Next step",
+                "title": "Knowledge check: " + next_card["title"],
+                "description": "Answer the short check for this step. You need 80% and every essential risk question correct.",
+                "label": "Take knowledge check",
+                "url": url_for("roadmap.capability", key=next_card["key"]) + "#assessment",
+            }
+        elif next_card["exercise"] and not next_card["exercise_ok"]:
+            exercise_item = progression.EXERCISES.get(next_card["exercise"])
+            next_action = {
+                "kind": "exercise",
+                "eyebrow": "Next step",
+                "title": exercise_item["title"] if exercise_item else "Practice exercise",
+                "description": "Try the short practice exercise. It runs in an isolated example and never changes your wallet.",
+                "label": "Try practice exercise",
+                "url": url_for("roadmap.capability", key=next_card["key"]) + "#exercise",
+            }
+        else:
+            next_action = {
+                "kind": "review",
+                "eyebrow": "Almost there",
+                "title": next_card["title"],
+                "description": "Review this step and finish any remaining requirement to unlock it.",
+                "label": "Open this step",
+                "url": url_for("roadmap.capability", key=next_card["key"]),
+            }
+
+    progress = {
+        "level": summary["level"],
+        "lessons_completed": completed_lessons,
+        "lessons_total": total_lessons,
+        "capabilities_unlocked": unlocked_capabilities,
+        "capabilities_total": len(cards),
+        "lesson_percent": round(completed_lessons * 100 / total_lessons) if total_lessons else 0,
+        "capability_percent": round(unlocked_capabilities * 100 / len(cards)) if cards else 0,
+    }
     return render_template(
         "roadmap.html",
         cards=cards,
         summary=summary,
         next_card=next_card,
+        next_action=next_action,
+        progress=progress,
+        started=started,
         adaptive=adaptive,
         threshold=progression.mastery_threshold(),
         lessons=BY_SLUG,
@@ -105,11 +193,37 @@ def capability(key):
             abort(400)
     req = progression.requirements(key, g.user["id"])
     items = progression.assessment_items(key) if not result else result["items"]
+    next_step = None
+    if not req["granted"]:
+        first_unpassed = next((lesson for lesson in req["lessons"] if not lesson["passed"]), None)
+        if first_unpassed:
+            next_step = {
+                "title": "Start with: " + first_unpassed["title"],
+                "description": "Read the lesson and pass its quiz first. Then come back here for the knowledge check.",
+                "label": "Open lesson",
+                "url": url_for("learn.lesson", slug=first_unpassed["slug"]),
+            }
+        elif not (req["assessment_ok"] or req["placement_ok"]):
+            next_step = {
+                "title": "Next: take the knowledge check",
+                "description": "Answer the questions below. You need the mastery threshold and every essential risk question correct.",
+                "label": "Go to knowledge check",
+                "url": "#assessment",
+            }
+        elif req.get("exercise") and not req["exercise_ok"]:
+            exercise_info = progression.EXERCISES.get(req["exercise"])
+            next_step = {
+                "title": "Next: " + (exercise_info["title"] if exercise_info else "Try the practice exercise"),
+                "description": "Complete the short isolated exercise to finish this step.",
+                "label": "Go to exercise",
+                "url": "#exercise",
+            }
     return render_template(
         "capability.html",
         key=key,
         item=item,
         req=req,
+        next_step=next_step,
         items=items,
         result=result,
         exercise_result=exercise_result,

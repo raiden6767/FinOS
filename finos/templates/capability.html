@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% block title %}{{ item.title }} · Roadmap · FinOS{% endblock %}
+{% block page_class %}capability-page{% endblock %}
 {% block content %}
 <p><a class="back" href="{{ url_for('roadmap.index') }}">← Learning roadmap</a></p>
 <div class="section-heading">
@@ -10,6 +11,15 @@
   {% if req.granted %}<p class="notice success" role="status"><strong>Unlocked.</strong></p>
   {% elif req.can_reduce %}<p class="notice" role="status">Existing exposure: view and reduce only.</p>{% endif %}
 </div>
+{% if next_step %}
+<section class="panel capability-next" aria-label="Next step">
+  <div>
+    <h2>{{ next_step.title }}</h2>
+    <p>{{ next_step.description }}</p>
+  </div>
+  <a class="button" href="{{ next_step.url }}">{{ next_step.label }}</a>
+</section>
+{% endif %}
 {% if result %}
 <section class="panel" role="status">
   <h2>Assessment result · {{ result.score }} / {{ result.total }}</h2>
@@ -25,33 +35,40 @@
   <h2>Learn the concept</h2>
   {% for heading, text in item.concepts %}<h3>{{ heading }}</h3><p>{{ text }}</p>{% endfor %}
 </section>
-<section class="panel">
+<section class="panel" id="lessons">
   <h2>Required lessons</h2>
   {% if req.lessons %}
-  <ul>
+  <ul class="roadmap-reqs capability-reqs">
   {% for lesson in req.lessons %}
-    <li><a href="{{ url_for('learn.lesson', slug=lesson.slug) }}">{{ lesson.title }}</a> · {{ 'completed' if lesson.passed else 'not completed yet' }}</li>
+    <li class="{{ 'done' if lesson.passed else 'todo' }}">
+      <span class="req-mark" aria-hidden="true">{{ '✓' if lesson.passed else '○' }}</span>
+      <span><a href="{{ url_for('learn.lesson', slug=lesson.slug) }}">{{ lesson.title }}</a> <span class="muted">· {{ 'completed' if lesson.passed else 'not completed yet' }}</span></span>
+    </li>
   {% endfor %}
   </ul>
   {% else %}
   <p>This capability is assessed directly in the assessment below.</p>
   {% endif %}
-  <h2>Capability assessment</h2>
-  <p>Pass at {{ (threshold * 100) | round | int }}% or higher{% if item.extra_questions %} and answer every essential risk question correctly{% endif %}. Unlimited retries, no penalties.</p>
+  <h2 id="assessment">Capability assessment</h2>
+  <p>Pass at {{ (threshold * 100) | round | int }}% or higher{% if item.extra_questions %} and answer every essential risk question correct{% endif %}. Unlimited retries, no penalties.</p>
   {% if not result %}
-  <form method="post" class="stack">
-    {{ csrf() }}
-    <input type="hidden" name="action" value="assessment">
-    {% for q in items %}
-    <fieldset>
-      <legend>{{ loop.index }}. {{ q.prompt }}{% if q.essential %} <em>(essential risk)</em>{% endif %}</legend>
-      {% for option in q.options %}
-      <label class="check"><input type="radio" name="q{{ loop.index0 }}" value="{{ loop.index0 }}" required> {{ option }}</label>
+    {% if req.lesson_ok or req.placement_ok %}
+    <form method="post" class="stack">
+      {{ csrf() }}
+      <input type="hidden" name="action" value="assessment">
+      {% for q in items %}
+      <fieldset>
+        <legend>{{ loop.index }}. {{ q.prompt }}{% if q.essential %} <em>(essential risk)</em>{% endif %}</legend>
+        {% for option in q.options %}
+        <label class="check"><input type="radio" name="q{{ loop.index0 }}" value="{{ loop.index0 }}" required> {{ option }}</label>
+        {% endfor %}
+      </fieldset>
       {% endfor %}
-    </fieldset>
-    {% endfor %}
-    <button type="submit">{{ 'Retake assessment' if req.assessment_ok else 'Submit assessment' }}</button>
-  </form>
+      <button type="submit">{{ 'Retake assessment' if req.assessment_ok else 'Submit assessment' }}</button>
+    </form>
+    {% else %}
+    <p class="muted">Finish the required lessons above first. This knowledge check will open here when you are ready.</p>
+    {% endif %}
   {% endif %}
 </section>
 {% if exercise %}

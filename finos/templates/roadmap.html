@@ -1,27 +1,77 @@
 {% extends 'base.html' %}
 {% block title %}Learning roadmap · FinOS{% endblock %}
 {% block content %}
-<div class="section-heading">
+<div class="section-heading roadmap-heading">
   <div>
-    <h1>Learning roadmap</h1>
-    <p>Start with the basics and unlock practice tools only when you are ready. Virtual practice · simulated prices in USD.</p>
+    <h1>{{ 'Welcome to FinOS' if not started else 'Learning roadmap' }}</h1>
+    <p>{% if not started %}Learn finance one small step at a time. Start with a short lesson, pass a quick check, then practise with virtual money.{% else %}Pick up where you left off. Each step unlocks the next practice tool when you are ready.{% endif %} Virtual practice · simulated prices in USD.</p>
   </div>
   <div class="action-row">
     <a class="button secondary" href="{{ url_for('roadmap.placement_index') }}">Placement assessment</a>
-    <a class="button secondary" href="{{ url_for('learn.index') }}">Lessons</a>
+    <a class="button secondary" href="{{ url_for('learn.index') }}">Browse lessons</a>
   </div>
 </div>
-<section class="terminal spotlight">
-  <small>YOUR LEVEL · {{ summary.level }}</small>
-  <h2>{% if next_card %}Next: {{ next_card.title }}{% else %}All core capabilities unlocked{% endif %}</h2>
-  {% if next_card %}
-  <p>{{ next_card.summary }}</p>
-  <p class="muted">Mastery target for capability assessments: {{ (threshold * 100) | round | int }}%.</p>
-  <a class="button" href="{{ url_for('roadmap.capability', key=next_card.key) }}">Continue learning</a>
-  {% else %}
-  <p>You have unlocked every educational capability. AI delegation still requires a separate explicit authorization in Tutor controls.</p>
-  {% endif %}
+
+{% if next_action %}
+<section class="terminal roadmap-hero" aria-labelledby="next-action-title">
+  <div class="roadmap-hero-copy">
+    <span class="roadmap-eyebrow">{{ next_action.eyebrow }}</span>
+    <h2 id="next-action-title">{{ next_action.title }}</h2>
+    <p>{{ next_action.description }}</p>
+    <div class="action-row">
+      <a class="button" href="{{ next_action.url }}">{{ next_action.label }}</a>
+      {% if next_action.kind != 'lesson' %}<a class="button secondary" href="{{ url_for('learn.index') }}">Browse lessons</a>{% endif %}
+    </div>
+  </div>
+  <div class="roadmap-progress" aria-label="Your progress">
+    <div class="roadmap-progress-row">
+      <div class="roadmap-progress-label"><span>Current level</span><strong>Level {{ progress.level }}</strong></div>
+    </div>
+    <div class="roadmap-progress-row">
+      <div class="roadmap-progress-label"><span>Lessons passed</span><strong>{{ progress.lessons_completed }} / {{ progress.lessons_total }}</strong></div>
+      <progress value="{{ progress.lessons_completed }}" max="{{ progress.lessons_total }}" aria-label="Lessons passed"></progress>
+    </div>
+    <div class="roadmap-progress-row">
+      <div class="roadmap-progress-label"><span>Capabilities unlocked</span><strong>{{ progress.capabilities_unlocked }} / {{ progress.capabilities_total }}</strong></div>
+      <progress value="{{ progress.capabilities_unlocked }}" max="{{ progress.capabilities_total }}" aria-label="Capabilities unlocked"></progress>
+    </div>
+  </div>
 </section>
+{% else %}
+<section class="terminal roadmap-hero" aria-labelledby="next-action-title">
+  <div class="roadmap-hero-copy">
+    <span class="roadmap-eyebrow">All set</span>
+    <h2 id="next-action-title">All core capabilities unlocked</h2>
+    <p>You have unlocked every educational capability. AI delegation still requires a separate explicit authorization in Tutor controls.</p>
+    <div class="action-row">
+      <a class="button" href="{{ url_for('markets') }}">Open markets</a>
+      <a class="button secondary" href="{{ url_for('portfolio') }}">Open portfolio</a>
+    </div>
+  </div>
+  <div class="roadmap-progress" aria-label="Your progress">
+    <div class="roadmap-progress-row">
+      <div class="roadmap-progress-label"><span>Current level</span><strong>Level {{ progress.level }}</strong></div>
+    </div>
+    <div class="roadmap-progress-row">
+      <div class="roadmap-progress-label"><span>Lessons passed</span><strong>{{ progress.lessons_completed }} / {{ progress.lessons_total }}</strong></div>
+      <progress value="{{ progress.lessons_completed }}" max="{{ progress.lessons_total }}" aria-label="Lessons passed"></progress>
+    </div>
+    <div class="roadmap-progress-row">
+      <div class="roadmap-progress-label"><span>Capabilities unlocked</span><strong>{{ progress.capabilities_unlocked }} / {{ progress.capabilities_total }}</strong></div>
+      <progress value="{{ progress.capabilities_unlocked }}" max="{{ progress.capabilities_total }}" aria-label="Capabilities unlocked"></progress>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{% if not started %}
+<ol class="roadmap-how" aria-label="How FinOS works">
+  <li class="roadmap-how-step"><span class="step-num" aria-hidden="true">1</span><div><strong>Read a short lesson</strong><p>Plain-language explanations with everyday examples.</p></div></li>
+  <li class="roadmap-how-step"><span class="step-num" aria-hidden="true">2</span><div><strong>Pass a quick check</strong><p>Answer a few questions. Retry as often as you need.</p></div></li>
+  <li class="roadmap-how-step"><span class="step-num" aria-hidden="true">3</span><div><strong>Practise safely</strong><p>Unlock tools and try them with virtual money.</p></div></li>
+</ol>
+{% endif %}
+
 {% if adaptive.weak or adaptive.due_reviews or adaptive.signals %}
 <section class="panel" aria-labelledby="adaptive-heading">
   <h2 id="adaptive-heading">Personalized next steps</h2>
@@ -35,38 +85,47 @@
   <p class="muted">Recommendations use recorded lesson, quiz and practice evidence. A profitable trade is not treated as proof of understanding.</p>
 </section>
 {% endif %}
-{% if summary.unlocked %}
-<section class="panel">
-  <h2>Unlocked</h2>
-  <ul>{% for title in summary.unlocked %}<li>{{ title }}</li>{% endfor %}</ul>
-</section>
-{% endif %}
-<section class="learn-block" aria-labelledby="capabilities-heading">
-  <div class="section-heading"><h2 id="capabilities-heading">Capabilities</h2></div>
-  <div class="learn-tracks">
+
+<section class="roadmap-section" id="capabilities" aria-labelledby="capabilities-heading">
+  <div class="section-heading">
+    <div>
+      <h2 id="capabilities-heading">Your learning path</h2>
+      <p>Finish a step to unlock its practice tools. You can move at your own pace.</p>
+    </div>
+  </div>
+  <div class="roadmap-grid">
   {% for card in cards %}
-    <section class="terminal learn-track">
-      <small>LEVEL {{ card.level }} · {{ card.level_name|upper }}</small>
+    <article class="roadmap-card{{ ' is-current' if next_card and card.key == next_card.key else '' }}{{ ' is-locked' if not card.granted and not card.can_reduce else '' }}">
+      <div class="roadmap-card-top">
+        <span class="roadmap-level">Level {{ card.level }} · {{ card.level_name }}</span>
+        {% if card.granted %}<span class="chip gain">Unlocked</span>
+        {% elif next_card and card.key == next_card.key %}<span class="chip">Next up</span>
+        {% elif card.can_reduce %}<span class="chip">View only</span>
+        {% else %}<span class="chip">Locked</span>{% endif %}
+      </div>
       <h3>{{ card.title }}</h3>
-      <p>{{ card.summary }}</p>
+      <p class="roadmap-summary">{{ card.summary }}</p>
       {% if card.granted %}
-        <p><strong>Unlocked.</strong></p>
-        {% if card.key == 'ai_delegation' %}<p class="muted">Separate explicit authorization is still required in Tutor controls.</p>{% endif %}
-        <a href="{{ url_for('roadmap.capability', key=card.key) }}">Review material</a>
+        <p class="roadmap-note">{% if card.key == 'ai_delegation' %}Separate explicit authorization is still required in Tutor controls.{% else %}You can use this capability in practice.{% endif %}</p>
+        <div class="roadmap-card-action"><a class="button secondary" href="{{ url_for('roadmap.capability', key=card.key) }}">Review step</a></div>
       {% elif card.can_reduce %}
-        <p><strong>Existing position access.</strong> You can view and safely reduce existing exposure, but new exposure needs the prerequisites.</p>
-        <a class="button secondary" href="{{ url_for('roadmap.capability', key=card.key) }}">See requirements</a>
+        <p class="roadmap-note">You can view and safely reduce existing positions. New positions need the requirements below.</p>
+        <div class="roadmap-card-action"><a class="button secondary" href="{{ url_for('roadmap.capability', key=card.key) }}">See requirements</a></div>
       {% else %}
-        <p><strong>Coming later:</strong> complete the requirements below.</p>
-        <ul>
-          {% for lesson in card.lessons %}<li>{{ lesson.title }} · {{ 'done' if lesson.passed else 'to do' }}</li>{% endfor %}
-          <li>Capability assessment · {{ 'passed' if card.assessment_ok or card.placement_ok else 'to do' }}</li>
-          {% if card.exercise %}<li>Practical exercise · {{ 'done' if card.exercise_ok else 'to do' }}</li>{% endif %}
+        <p class="roadmap-coming">Complete these to unlock this step.</p>
+        <ul class="roadmap-reqs">
+          {% for requirement in card.requirements %}
+          <li class="{{ 'done' if requirement.done else 'todo' }}">
+            <span class="req-mark" aria-hidden="true">{{ '✓' if requirement.done else '○' }}</span>
+            <span>{{ requirement.label }}</span>
+            <span class="sr-only"> — {{ 'done' if requirement.done else 'to do' }}</span>
+          </li>
+          {% endfor %}
         </ul>
-        <p class="muted">{{ card.remaining|length }} requirement{{ '' if card.remaining|length == 1 else 's' }} remaining.</p>
-        <a class="button" href="{{ url_for('roadmap.capability', key=card.key) }}">Continue learning</a>
+        <p class="roadmap-remaining">{{ card.remaining|length }} requirement{{ '' if card.remaining|length == 1 else 's' }} left</p>
+        <div class="roadmap-card-action"><a class="button{{ '' if next_card and card.key == next_card.key else ' secondary' }}" href="{{ url_for('roadmap.capability', key=card.key) }}">{{ 'Start this step' if next_card and card.key == next_card.key else 'View step' }}</a></div>
       {% endif %}
-    </section>
+    </article>
   {% endfor %}
   </div>
 </section>

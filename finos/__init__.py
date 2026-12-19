@@ -335,7 +335,9 @@ def create_app(config=None):
     @app.get("/")
     def home():
         if g.user:
-            return redirect(url_for("portfolio"))
+            if progression.has_capability("market_basics", g.user["id"]):
+                return redirect(url_for("portfolio"))
+            return redirect(url_for("roadmap.index"))
         featured = ASSETS["AAPL"]
         return render_template("home.html", assets=ASSETS.values(), featured=featured,
                                bars=daily_bars(featured, 0), session_count=len(MARKET_STAGES), lesson_count=len(LESSONS))
@@ -418,7 +420,9 @@ def create_app(config=None):
             if len(password) <= 128 and check_password_hash(password_hash, password) and user:
                 session.clear()
                 session["user_id"] = user["id"]
-                return redirect(url_for("portfolio"), code=303)
+                if progression.has_capability("market_basics", user["id"]):
+                    return redirect(url_for("portfolio"), code=303)
+                return redirect(url_for("roadmap.index"), code=303)
             return render_template("auth.html", register=False,
                                    error="Check your username and password and try again."), 401
         return render_template("auth.html", register=False)

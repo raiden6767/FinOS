@@ -76,7 +76,8 @@ class ProgressionTests(unittest.TestCase):
         self.assertEqual(page.status_code, 200)
         self.assertIn(b"Learning roadmap", page.data)
         self.assertIn(b"Stocks and company profiles", page.data)
-        self.assertIn(b"Coming later", page.data)
+        self.assertIn(b"Complete these to unlock this step", page.data)
+        self.assertIn(b"Start lesson", page.data)
         self.assertEqual(self.client.get("/markets").status_code, 403)
         self.assertEqual(self.client.get("/portfolio").status_code, 200)
 

@@ -27,7 +27,7 @@
         <button type="button" class="secondary" data-teach="quiz" data-topic="{{ item[0] }}" data-index="{{ i }}" data-pick="{{ result.picks[i] }}">Explain my answer</button>{% endif %}
       </fieldset>{% endfor %}
       <div class="lp-cta"><button type="submit">{{ 'Try again' if result else 'Check answers' }}</button>
-        {% if result and result.score * 100 < result.total * 70 %}<a class="button secondary" href="{{ url_for('learn.study', topic=item[0]) }}">Practice this again</a>{% elif result and nxt %}<a class="button secondary" href="{{ url_for('learn.lesson', slug=nxt[0]) }}">Next: {{ nxt[1] }}</a>{% endif %}
+        {% if result and result.score * 100 < result.total * 70 %}<a class="button secondary" href="{{ url_for('learn.study', topic=item[0]) }}">Practice this again</a>{% elif result and result.score * 100 >= result.total * 70 %}<a class="button secondary" href="{{ url_for('roadmap.index') }}">Back to roadmap</a>{% elif result and nxt %}<a class="button secondary" href="{{ url_for('learn.lesson', slug=nxt[0]) }}">Next: {{ nxt[1] }}</a>{% endif %}
         <a class="button secondary" href="{{ url_for('learn.index') }}">All lessons</a></div>
     </form></section>
 </div>
