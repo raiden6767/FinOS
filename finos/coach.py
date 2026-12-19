@@ -238,6 +238,26 @@ def chat():
             if rejection and rejection.get("evidence"):
                 answer += " A recorded order rejection said: " + str(rejection["evidence"])[:200]
             return jsonify(answer=answer, steps=[], actions=[])
+    # The basic review is a server-rendered summary, not a model rewrite.
+    # Use exactly the fill the normal resolver selected, for typed and button paths alike.
+    if intent == "trade" and trade_review.wants_brief_review(
+        message, style=request.form.get("style", ""), detail_requested=context.get("detail_requested", False)
+    ):
+        review = evidence.get("trade_review")
+        prefs = orchestrator.preferences()
+        if not review and "evidence" not in context and prefs["personalize"] and not prefs["sharing"]:
+            evidence = context["evidence"] = orchestrator.investigate(intent, message, page, history)
+            if evidence.get("clarification"):
+                return jsonify(answer=evidence["clarification"], steps=[], actions=[])
+            review = evidence.get("trade_review")
+        if review:
+            return jsonify(
+                answer=trade_review.format_brief_review(review),
+                detail_question=f"Review fill #{review['fill_id']} in detail",
+                steps=[],
+                actions=[{"label": "View trade receipt", "url": url_for("fill_receipt", fill_id=review["fill_id"])}],
+                **extra,
+            )
     if not tutor.enabled() or intent in orchestrator.PRIVATE and not orchestrator.preferences()["sharing"]:
         if (
             intent in orchestrator.PRIVATE
@@ -335,7 +355,7 @@ def chat():
         + " Answer the learner's actual question directly using the verified context evidence. "
         "If context evidence has trade_review, use its rating and numbers exactly and write a short review: "
         "start with 'Rating: X/10' (omit if rating is null), say how much of the practice account was used, "
-        "then 'What you did well:', 'What to improve:' and 'Next step:' in 60-120 words. Never invent trades, prices or calculations. "
+        "then 'What you did well:', 'What to improve:' and 'Next step:'. Aim for 60-120 words unless detail was requested. Never invent trades, prices or calculations. "
         "If evidence.finding says that no matching trade or record exists, repeat that accurate finding and never invent a trade. "
         "For other questions keep 40-100 words unless detail_requested is true; if the learner asks for a locked feature, "
         "explain the concept simply and give the educational next step without claiming execution. "

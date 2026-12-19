@@ -7,6 +7,8 @@ Profit or loss alone does not determine the rating.
 
 from __future__ import annotations
 
+import re
+
 from flask import current_app, g
 
 from .content import ASSETS
@@ -198,6 +200,47 @@ def build_review(fill, *, user=None, db=None, equity_cents=None):
         "lesson_slug": lesson_slug,
         "note": "Ratings use recorded evidence only. Missing intent is marked unknown and is not penalised. A profit or loss alone does not prove a good or bad decision.",
     }
+
+
+# Only switch straightforward single-trade review requests to a fixed summary.
+# Specific questions and multi-trade comparisons still go through normal routing.
+BRIEF_REQUEST = re.compile(
+    r"(?:please +)?(?:review|rate|analy[sz]e) +"
+    r"(?:(?:my|the|this) +(?:[\w. -]{1,28} +)?(?:trade|fill|order|purchase|sale)"
+    r"|(?:trade|fill|order) +(?:id +)?#?\d+)[.!?]*",
+    re.IGNORECASE,
+)
+
+
+def wants_brief_review(message, *, style="", detail_requested=False):
+    return (
+        style not in ("guided", "analyst")
+        and not detail_requested
+        and BRIEF_REQUEST.fullmatch(" ".join(message.split())) is not None
+    )
+
+
+def format_brief_review(review):
+    """Use recorded facts for a single at-a-glance practice-trade review."""
+    rating = review.get("rating")
+    score = f"Rating: {rating}/{review['rating_scale']}" if rating is not None else "Not enough data for a score"
+    side = {"buy": "bought", "sell": "sold"}.get(review.get("side"), "traded")
+    trade = f"{side} {review['quantity']:g} {review['symbol']} at ${review['fill_price']:,.2f}"
+    components = {item["key"]: item["status"] for item in review["components"]}
+    well = next(iter(review.get("well") or ()), "No clear strength in the recorded data.")
+    if components.get("size") == "watch" or components.get("concentration") == "watch":
+        improve = "Too much of your practice account is tied to one trade or holding."
+        step = "Practice choosing a smaller trade size."
+    elif components.get("fees") == "watch":
+        improve = "You paid more than the usual practice fee."
+        step = "Check the fee before your next trade."
+    elif components.get("plan") == "unknown":
+        improve = "No exit plan was recorded."
+        step = "Write down when you'd sell before your next trade."
+    else:
+        improve = "No clear issue in the recorded data."
+        step = "Keep writing down your plan before each trade."
+    return f"{score} · Practice trade: {trade}.\n\nDid well: {well}\nImprove: {improve}\nNext: {step}"
 
 
 def format_review(review):

@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 import tests.test_finos as base
-from finos import tutor, tutor_policy
+from finos import trade_review, tutor, tutor_policy
 
 
 class TutorReviewTests(unittest.TestCase):
@@ -60,7 +60,7 @@ class TutorReviewTests(unittest.TestCase):
         self.register()
         self.buy("AAPL")
         self.enable_model()
-        response, captured, context = self.chat("Rate my trade")
+        response, captured, context = self.chat("Rate my trade in detail")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(context["intent"], "trade")
         self.assertEqual(context["evidence"]["last_fill"]["symbol"], "AAPL")
@@ -74,12 +74,69 @@ class TutorReviewTests(unittest.TestCase):
         self.register()
         self.buy("AAPL")
         self.enable_model()
-        _, _, typed = self.chat("Rate my trade", task_id="b" * 32)
-        _, _, button = self.chat("Review my last trade", task_id="c" * 32)
-        a = typed["evidence"]["trade_review"]
-        b = button["evidence"]["trade_review"]
-        self.assertEqual((a["fill_id"], a["rating"], a["components"]), (b["fill_id"], b["rating"], b["components"]))
-        self.assertEqual(a["size_pct_of_equity"], b["size_pct_of_equity"])
+        import re
+
+        page = self.client.get("/learn/")
+        button_prompt = re.search(rb'data-question="([^"]+)">Review trade</button>', page.data)[1].decode()
+        fake_long = json.dumps({"answer": "Extra model prose. " * 70})
+        a, a_calls, _ = self.chat("Rate my trade", reply=fake_long, task_id="b" * 32)
+        b, b_calls, _ = self.chat(button_prompt, reply=fake_long, task_id="c" * 32)
+        self.assertEqual(a_calls + b_calls, [])
+        self.assertEqual(a.status_code, 200)
+        self.assertEqual(b.status_code, 200)
+        review = a.get_json()
+        answer = review["answer"]
+        self.assertEqual(answer, b.get_json()["answer"])
+        self.assertLessEqual(tutor_policy.word_count(answer), 55)
+        for phrase in ("Rating: 10/10", "Practice trade: bought 1 AAPL", "Did well:", "Improve:", "Next:"):
+            self.assertIn(phrase, answer)
+        self.assertEqual(review["detail_question"], "Review fill #1 in detail")
+        self.assertEqual(review["actions"], [{"label": "View trade receipt", "url": "/fills/1"}])
+        self.buy("MSFT")
+        followup, calls, context = self.chat(review["detail_question"])
+        self.assertEqual(followup.status_code, 200)
+        self.assertTrue(calls)
+        self.assertEqual(context["evidence"]["last_fill"]["fill_id"], 1)
+        self.assertEqual(context["evidence"]["last_fill"]["symbol"], "AAPL")
+
+    def test_brief_review_stays_local_when_sharing_is_off(self):
+        self.register()
+        self.buy("AAPL")
+        self.enable_model()
+        self.post("/agent", op="save", days="7", personalize="on")
+        response, captured, _ = self.chat("Review my last trade")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(captured, [])
+        self.assertIn("Practice trade: bought 1 AAPL", response.get_json()["answer"])
+
+    def test_brief_review_does_not_invent_rating_or_hide_size_risk(self):
+        review = {
+            "rating": None, "rating_scale": 10, "side": "sell", "symbol": "AAPL",
+            "quantity": 1, "fill_price": 190,
+            "components": [{"key": "size", "status": "watch"}, {"key": "plan", "status": "unknown"}],
+            "well": [],
+        }
+        answer = trade_review.format_brief_review(review)
+        self.assertNotIn("/10", answer)
+        self.assertIn("Not enough data for a score", answer)
+        self.assertIn("Too much of your practice account", answer)
+        self.assertIn("smaller trade size", answer)
+        self.assertLessEqual(tutor_policy.word_count(answer), 55)
+
+    def test_fee_question_and_explicit_depth_keep_normal_model_path(self):
+        self.register()
+        self.buy("AAPL")
+        self.enable_model()
+        for index, (message, fields) in enumerate((
+            ("Review my last trade and tell me the fee", {}),
+            ("Review my last trade in detail", {}),
+            ("Review my last trade", {"style": "analyst"}),
+        )):
+            with self.subTest(message=message, fields=fields):
+                response, calls, context = self.chat(message, task_id=f"{index:032x}", **fields)
+                self.assertEqual(response.status_code, 200)
+                self.assertTrue(calls)
+                self.assertEqual(context["evidence"]["last_fill"]["symbol"], "AAPL")
 
     def test_deterministic_review_when_model_unavailable(self):
         self.register()
@@ -90,15 +147,15 @@ class TutorReviewTests(unittest.TestCase):
         answer = response.get_json()["answer"]
         self.assertIn("Rating:", answer)
         self.assertIn("AAPL", answer)
-        self.assertIn("Next step:", answer)
+        self.assertIn("Next:", answer)
 
     def test_ac14_named_historical_trade_resolves_correct_instrument(self):
         self.register()
         self.buy("AAPL")
         self.buy("MSFT")
         self.enable_model()
-        _, _, apple = self.chat("Review my Apple trade", task_id="d" * 32)
-        _, _, msft = self.chat("Review my MSFT trade", task_id="e" * 32)
+        _, _, apple = self.chat("Review my Apple trade in detail", task_id="d" * 32)
+        _, _, msft = self.chat("Review my MSFT trade in detail", task_id="e" * 32)
         self.assertEqual(apple["evidence"]["last_fill"]["symbol"], "AAPL")
         self.assertEqual(apple["evidence"]["last_fill"]["fill_id"], 1)
         self.assertEqual(msft["evidence"]["last_fill"]["symbol"], "MSFT")
