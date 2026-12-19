@@ -23,13 +23,19 @@
   <p class="muted">Health checks make lightweight provider requests. Keyed providers report unconfigured until their environment variable is set on the Flask process. Quota is shown when the provider sends it in response headers.</p>
 </section>
 <section class="panel">
+  <h2>Cache and budget summary</h2>
+  <p>Cache entries: {{ health.cache.entries }} · hits {{ health.cache.hits }} · misses {{ health.cache.misses }} · hit rate {{ '%.1f' | format((health.cache.hit_rate or 0) * 100) }}%.</p>
+  <p class="muted">{{ health.budgets.note }} Configure budgets with <code>FINOS_PROVIDER_DAILY_BUDGET</code>, <code>FINOS_PROVIDER_MONTHLY_BUDGET</code> or provider-specific variables such as <code>FINOS_PROVIDER_TWELVE_DATA_DAILY_BUDGET</code>.</p>
+</section>
+<section class="panel">
   <h2>Provider status</h2>
   <div class="table-wrap" role="region" aria-label="Provider status table" tabindex="0">
     <table>
       <thead><tr>
         <th scope="col">Provider</th><th scope="col">Status</th><th scope="col">Credentials</th>
-        <th scope="col">Features</th><th scope="col">Quota</th><th scope="col">Last success</th>
-        <th scope="col">Last error</th><th scope="col">Rate limit / cache</th><th scope="col">Terms and attribution</th>
+        <th scope="col">Features</th><th scope="col">Quota</th><th scope="col">Usage / cache</th>
+        <th scope="col">Budgets / freshness</th><th scope="col">Last success</th>
+        <th scope="col">Last error</th><th scope="col">Rate limit / cache TTL</th><th scope="col">Fallback / terms</th>
       </tr></thead>
       <tbody>
       {% for provider in health.providers %}
@@ -44,11 +50,16 @@
           </td>
           <td>{{ provider.capabilities | join(', ') }}</td>
           <td>{% if provider.quota_remaining is not none %}{{ provider.quota_remaining }}{% if provider.quota_limit is not none %} / {{ provider.quota_limit }}{% endif %}{% if provider.quota_reset_at %}<br><small>reset {{ provider.quota_reset_at }}</small>{% endif %}{% else %}Not reported{% endif %}</td>
+          <td>Today {{ provider.usage.requests_today }} · month {{ provider.usage.requests_month }}<br>
+            <small>cache hits today {{ provider.usage.cache_hits_today }} ({{ '%.0f' | format(provider.usage.cache_hit_rate * 100) }}%) · errors {{ provider.usage.errors_today }} · budget denials {{ provider.usage.budget_denied_today }}</small></td>
+          <td>{% if provider.usage.daily_budget %}Daily {{ provider.usage.requests_today }} / {{ provider.usage.daily_budget }} ({{ provider.usage.daily_budget_remaining }} left){% else %}Daily: no configured cap{% endif %}<br>
+            {% if provider.usage.monthly_budget %}Monthly {{ provider.usage.requests_month }} / {{ provider.usage.monthly_budget }}{% else %}Monthly: no configured cap{% endif %}<br>
+            <small>Last success age: {{ provider.last_success_age_seconds ~ ' s' if provider.last_success_age_seconds is not none else 'never' }}</small></td>
           <td>{{ provider.last_success_at or 'Never in this database' }}{% if provider.last_endpoint %}<br><small>{{ provider.last_endpoint }}</small>{% endif %}</td>
           <td>{% if provider.last_error_at %}{{ provider.last_error_at }}<br><small>{{ provider.last_error }}</small>{% else %}None recorded{% endif %}</td>
           <td>{{ provider.rate_limit.calls }} calls / {{ provider.rate_limit.period_seconds }}s<br>
             <small>cache TTLs (seconds): {{ provider.cache_ttl_seconds.items() | list | join(', ') }}</small></td>
-          <td><small>{{ provider.attribution }} {{ provider.license }}</small></td>
+          <td><small>{{ provider.fallback_status }}. Unsupported markets are skipped when no verified symbol mapping exists. {{ provider.attribution }} {{ provider.license }}</small></td>
         </tr>
       {% endfor %}
       </tbody>

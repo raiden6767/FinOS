@@ -110,6 +110,9 @@ def lesson(slug):
         abort(404)
     quiz, result = item[8], None
     if request.method == "POST":
+        from flask import flash
+        from . import progression
+
         picks = [request.form.get(f"q{i}", "") for i in range(len(quiz))]
         marks = [p == str(q[2]) for p, q in zip(picks, quiz)]
         score = sum(marks)
@@ -124,6 +127,8 @@ def lesson(slug):
             for index, (pick, correct, question) in enumerate(zip(picks, marks, quiz)):
                 if not correct and pick in {str(i) for i in range(len(question[1]))}:
                     remember_miss(connection, g.user["id"], f"lesson/{slug}/{index}")
+        for unlocked in progression.evaluate_capabilities(g.user["id"]):
+            flash(progression.CAPABILITIES[unlocked]["unlock_message"], "success")
         result = {"score": score, "total": len(quiz), "marks": marks, "picks": picks}
     index_of = COURSE_ORDER.index(slug)
     nxt = BY_SLUG[COURSE_ORDER[index_of + 1]] if index_of + 1 < len(COURSE_ORDER) else None

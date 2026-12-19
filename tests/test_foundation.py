@@ -40,7 +40,7 @@ class FoundationTest(unittest.TestCase):
             self.assertEqual(connection.execute("SELECT cash FROM users").fetchone()[0], 987)
             self.assertEqual([row[0] for row in connection.execute(
                 "SELECT version FROM schema_migrations ORDER BY version",
-            )], list(range(1, 58)))
+            )], list(range(1, 59)))
             baseline = connection.execute("SELECT event, cash, marked_holdings FROM spot_equity_snapshots").fetchone()
             self.assertEqual(tuple(baseline), ("baseline", 987, 0))
             self.assertEqual([row[0] for row in connection.execute(
@@ -84,6 +84,8 @@ class FoundationTest(unittest.TestCase):
         with client.session_transaction() as session:
             csrf = session["csrf"]
         client.post("/register", data={"csrf": csrf, "username": "cataloguser", "password": "sample-password"})
+        from tests.test_finos import seed_capabilities
+        seed_capabilities(self.path, "cataloguser", direct_control=0)
         first = client.get("/api/instruments?q=DEMO&class=equity").get_json()
         second = client.get(f"/api/instruments?q=DEMO&class=equity&cursor={first['next_cursor']}").get_json()
         self.assertEqual(len(first["data"]), 50)

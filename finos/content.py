@@ -243,3 +243,8 @@ def _add_companies():
 
 
 REGIONS = _add_companies()
+try:
+    from .instruments import apply_practice_names
+    apply_practice_names(ASSETS)
+except Exception:  # noqa: BLE001 - identity metadata must never prevent startup
+    pass

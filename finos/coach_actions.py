@@ -89,10 +89,17 @@ def prepare(action):
         raise ValueError("Choose synthetic or sourced paper mode.")
     db = get_db()
     intent = {"owner": uid, "kind": kind, "mode": mode}
+    from . import progression
+
     if kind in ("watch", "unwatch"):
         symbol = str(action.get("symbol", "")).strip().upper()
         if symbol not in ASSETS or not ASSETS[symbol].listed(g.user["stage"]):
             raise ValueError("Choose a listed synthetic instrument.")
+        if not progression.has_capability("market_basics"):
+            raise ValueError(progression.locked_message("market_basics"))
+        asset_key = progression.asset_capability(ASSETS[symbol])
+        if ASSETS[symbol].kind != "Stock" and not progression.has_capability(asset_key) and not progression.can_reduce(asset_key):
+            raise ValueError(progression.locked_message(asset_key))
         intent["symbol"] = symbol
         label = f"{'Add' if kind == 'watch' else 'Remove'} {symbol} {'to' if kind == 'watch' else 'from'} your watchlist."
     elif kind == "advance":
@@ -130,6 +137,8 @@ def prepare(action):
         intent.update(symbol=symbol, side=side, units=raw, limit_price=limit,
                       order_type="limit" if limit else "market", order_id=secrets.token_hex(16))
         if mode == "paper":
+            if not progression.has_capability("market_explorer"):
+                raise ValueError(progression.locked_message("market_explorer"))
             if not limit:
                 raise ValueError("Specify a USD limit price for a sourced paper order, for example paper buy 1 AAPL at 180.")
             price = parse_price(limit)
@@ -141,6 +150,9 @@ def prepare(action):
             stage = g.user["stage"]
             if not asset or not asset.listed(stage) or g.user["session_closed"]:
                 raise ValueError("Choose a listed symbol in an open synthetic session.")
+            ok, message = progression.can_trade_asset(symbol, side, "limit" if limit else "market")
+            if not ok:
+                raise ValueError(message)
             if asset.kind == "Fund" and limit:
                 raise ValueError("Funds use market orders only.")
             price = cents(limit) if limit else asset.price(stage)
@@ -226,10 +238,18 @@ def guided_order(text, previous):
         if reverse:
             text, draft["units"] = reverse.groups()
     if text:
-        symbol = next(
-            (s for s, asset in ASSETS.items() if asset.name.lower() == text),
-            text.upper(),
-        )
+        from .instruments import TRADE_ALIASES
+
+        symbol = TRADE_ALIASES.get(text)
+        if symbol is None:
+            for candidate, asset in ASSETS.items():
+                cleaned = re.sub(r"[^a-z0-9 ]", " ", asset.name.lower())
+                words = cleaned.split()
+                if text == asset.name.lower() or (words and text == words[0]) or (words and text == " ".join(words[:2])):
+                    symbol = candidate
+                    break
+        if symbol is None:
+            symbol = text.upper()
         if symbol not in ASSETS and not (
             draft["mode"] == "paper" and re.fullmatch(r"[A-Z][A-Z0-9.-]{0,14}", symbol)
         ):

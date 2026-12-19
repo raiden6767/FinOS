@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+{% block title %}Learning roadmap · FinOS{% endblock %}
+{% block content %}
+<div class="section-heading">
+  <div>
+    <h1>Learning roadmap</h1>
+    <p>Start with the basics and unlock practice tools only when you are ready. Virtual practice · simulated prices in USD.</p>
+  </div>
+  <div class="action-row">
+    <a class="button secondary" href="{{ url_for('roadmap.placement_index') }}">Placement assessment</a>
+    <a class="button secondary" href="{{ url_for('learn.index') }}">Lessons</a>
+  </div>
+</div>
+<section class="terminal spotlight">
+  <small>YOUR LEVEL · {{ summary.level }}</small>
+  <h2>{% if next_card %}Next: {{ next_card.title }}{% else %}All core capabilities unlocked{% endif %}</h2>
+  {% if next_card %}
+  <p>{{ next_card.summary }}</p>
+  <p class="muted">Mastery target for capability assessments: {{ (threshold * 100) | round | int }}%.</p>
+  <a class="button" href="{{ url_for('roadmap.capability', key=next_card.key) }}">Continue learning</a>
+  {% else %}
+  <p>You have unlocked every educational capability. AI delegation still requires a separate explicit authorization in Tutor controls.</p>
+  {% endif %}
+</section>
+{% if adaptive.weak or adaptive.due_reviews or adaptive.signals %}
+<section class="panel" aria-labelledby="adaptive-heading">
+  <h2 id="adaptive-heading">Personalized next steps</h2>
+  {% if adaptive.goal %}<p class="muted">Your learning goal: {{ adaptive.goal }}{% if adaptive.minutes %} · {{ adaptive.minutes }} minutes a day{% endif %}.</p>{% endif %}
+  {% if adaptive.weak %}
+    <p>Your recent quiz and practice results suggest revisiting:</p>
+    <ul>{% for row in adaptive.weak %}<li><a href="{{ url_for('learn.lesson', slug=row.slug) }}">{{ row.name }}</a> · recent average {{ row.avg }}%</li>{% endfor %}</ul>
+  {% endif %}
+  {% if adaptive.due_reviews %}<p><a href="{{ url_for('learn.classroom.review') }}">{{ adaptive.due_reviews }} spaced review card{{ '' if adaptive.due_reviews == 1 else 's' }} due now</a>.</p>{% endif %}
+  {% for item in adaptive.signals %}<p class="muted">Recorded practice pattern: {{ item.evidence }}</p>{% endfor %}
+  <p class="muted">Recommendations use recorded lesson, quiz and practice evidence. A profitable trade is not treated as proof of understanding.</p>
+</section>
+{% endif %}
+{% if summary.unlocked %}
+<section class="panel">
+  <h2>Unlocked</h2>
+  <ul>{% for title in summary.unlocked %}<li>{{ title }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+<section class="learn-block" aria-labelledby="capabilities-heading">
+  <div class="section-heading"><h2 id="capabilities-heading">Capabilities</h2></div>
+  <div class="learn-tracks">
+  {% for card in cards %}
+    <section class="terminal learn-track">
+      <small>LEVEL {{ card.level }} · {{ card.level_name|upper }}</small>
+      <h3>{{ card.title }}</h3>
+      <p>{{ card.summary }}</p>
+      {% if card.granted %}
+        <p><strong>Unlocked.</strong></p>
+        {% if card.key == 'ai_delegation' %}<p class="muted">Separate explicit authorization is still required in Tutor controls.</p>{% endif %}
+        <a href="{{ url_for('roadmap.capability', key=card.key) }}">Review material</a>
+      {% elif card.can_reduce %}
+        <p><strong>Existing position access.</strong> You can view and safely reduce existing exposure, but new exposure needs the prerequisites.</p>
+        <a class="button secondary" href="{{ url_for('roadmap.capability', key=card.key) }}">See requirements</a>
+      {% else %}
+        <p><strong>Coming later:</strong> complete the requirements below.</p>
+        <ul>
+          {% for lesson in card.lessons %}<li>{{ lesson.title }} · {{ 'done' if lesson.passed else 'to do' }}</li>{% endfor %}
+          <li>Capability assessment · {{ 'passed' if card.assessment_ok or card.placement_ok else 'to do' }}</li>
+          {% if card.exercise %}<li>Practical exercise · {{ 'done' if card.exercise_ok else 'to do' }}</li>{% endif %}
+        </ul>
+        <p class="muted">{{ card.remaining|length }} requirement{{ '' if card.remaining|length == 1 else 's' }} remaining.</p>
+        <a class="button" href="{{ url_for('roadmap.capability', key=card.key) }}">Continue learning</a>
+      {% endif %}
+    </section>
+  {% endfor %}
+  </div>
+</section>
+{% endblock %}

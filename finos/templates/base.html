@@ -58,9 +58,12 @@
       <button class="side-search" type="button" data-palette-open aria-label="Search and jump"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Search</span><kbd>/</kbd></button>
       <nav aria-label="Main navigation">
         {% if reading.guided %}<a href="/learn/lab/access">Beginner mode · Edit</a>{% endif %}
+        <div class="nav-group"><p class="nav-label">Learn</p>
+          <a href="{{ url_for('roadmap.index') }}"{% if request.endpoint == 'roadmap.index' %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h7M17 15l3 3 3-3"/></svg><span>Roadmap</span></a>
+        </div>
         {% for label, items in groups if not reading.guided or reading.milestone==2 or label=='Trade' %}
         <div class="nav-group"><p class="nav-label">{{ label }}</p>
-          {% for endpoint, text, icon, match in items if not reading.guided or reading.milestone==2 or endpoint in ('learn.index','insights.overview') or (reading.milestone==1 and endpoint in ('markets','portfolio')) %}
+          {% for endpoint, text, icon, match in items if nav_allowed(endpoint) and (not reading.guided or reading.milestone==2 or endpoint in ('learn.index','insights.overview') or (reading.milestone==1 and endpoint in ('markets','portfolio'))) %}
             <a href="{{ url_for(endpoint) }}"{% if endpoint in ('insights.overview', 'markets', 'portfolio', 'learn.index') %} data-primary-nav{% endif %}{% if request.endpoint in match or request.blueprint in match or (endpoint == 'learn.index' and request.blueprint and request.blueprint.startswith('learn')) %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icon }}"/></svg><span>{{ text }}</span></a>
           {% endfor %}
         </div>
@@ -123,6 +126,7 @@
       <button class="secondary" type="button" data-demo="stop">Stop-loss demo</button>
     </div>
     <p class="muted" data-access>{% if coach_direct %}Direct control active · <a href="/agent">Stop direct control</a>{% elif coach_grant %}Delegation active · {{ coach_grant.category }} · USD {{ coach_grant.remaining/100 }} remaining · <a href="/agent">Revoke</a>{% else %}Virtual only · Confirmation required{% endif %}</p>
+    <p class="muted"><a href="{{ url_for('roadmap.index') }}">Learning roadmap</a>{% if not can('ai_delegation') %} · AI delegation locked until prerequisites{% endif %}</p>
     <form class="coach-form" method="post" action="{{ url_for('coach.chat') }}" enctype="multipart/form-data">
       <div class="tutor-files" aria-live="polite"></div>
       <textarea rows="2" name="message" maxlength="4000" required autocomplete="off" aria-label="Your question" placeholder="Ask FinOS Tutor…"></textarea>
@@ -194,6 +198,13 @@
     {% for category, message in get_flashed_messages(with_categories=true) %}
       <p class="notice {{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</p>
     {% endfor %}
+    {% if unlock_notices %}
+    <div class="unlock-notices" role="status" aria-live="polite">
+      {% for notice in unlock_notices %}
+      <p class="notice success">{{ notice.detail }} <a href="{{ url_for('roadmap.index') }}">View roadmap</a></p>
+      {% endfor %}
+    </div>
+    {% endif %}
     {% block content %}{% endblock %}
   </main>
 </body>

@@ -26,6 +26,8 @@ class AdminTest(unittest.TestCase):
         response = self.client.post("/register", data=dict(username="local_operator",
                                                             password="admin-test-password", csrf=csrf))
         self.assertEqual(response.status_code, 303)
+        from tests.test_finos import seed_capabilities
+        seed_capabilities(self.app.config["DATABASE"], "local_operator", direct_control=0)
         self.client.get("/portfolio")
 
     def role(self, *options):

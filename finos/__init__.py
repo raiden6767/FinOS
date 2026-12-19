@@ -56,6 +56,8 @@ from .market_data.integration import register_market_data_cli
 from .market_data.routes import bp as market_data_bp
 from .real_trading import real_trading
 from .real_labs import real_labs
+from . import progression
+from .roadmap import ROADMAP as roadmap_bp
 
 STARTING_CASH = 1_000_000
 MAX_UNITS = 10_000_000
@@ -137,6 +139,12 @@ def create_app(config=None):
         migrate(db())
         from .vault import upgrade
         upgrade(db())
+        tables = {row[0] for row in db().execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        if "progression_state" in tables:
+            progression.migrate_existing_users(db())
+        if "instrument_identities" in tables:
+            from .instruments import sync_registry
+            sync_registry(db())
         if db().execute("PRAGMA quick_check").fetchone()[0] != "ok":
             raise RuntimeError("FinOS database integrity check failed. Restore a verified backup.")
     register_cli(app)
@@ -171,6 +179,7 @@ def create_app(config=None):
     app.register_blueprint(market_data_bp)
     app.register_blueprint(real_trading)
     app.register_blueprint(real_labs)
+    app.register_blueprint(roadmap_bp)
 
     @app.before_request
     def load_user_and_check_csrf():
@@ -194,6 +203,14 @@ def create_app(config=None):
         user_id = session.get("user_id")
         g.user = db().execute("SELECT * FROM users WHERE id = ? AND archived = 0", (user_id,)).fetchone() if user_id else None
         set_market_day(g.user["day"] if g.user else 0)   # prices follow the signed-in account's trading day
+        if g.user:
+            denied = progression.request_denied(g.user["id"])
+            if denied:
+                if request.path.startswith(("/api/", "/tutor/")) or request.endpoint in (
+                    "coach.chat", "learn.ask_tutor",
+                ):
+                    return jsonify(error=denied, code="capability_locked"), 403
+                return render_template("error.html", code=403, headline="Not unlocked yet", message=denied), 403
 
     @app.teardown_request
     def reset_market_day(_error):
@@ -219,7 +236,16 @@ def create_app(config=None):
         fallback = ("Page guide", "Use this screen to work through the task below.",
                     ["Read the instructions and check the units or dates shown.",
                      "Review your inputs before submitting. Use the handbook for unfamiliar words."], [])
-        return {"reading": settings(), "help_page": info or fallback, "infer_help": not info, "help_basics": BASICS}
+        unlocks = []
+        if g.get("user") and request.endpoint != "static":
+            unlocks = progression.pop_unlocks(g.user["id"])
+        return {
+            "reading": settings(), "help_page": info or fallback, "infer_help": not info,
+            "help_basics": BASICS, "unlock_notices": unlocks,
+            "can": lambda key: progression.has_capability(key),
+            "nav_allowed": lambda endpoint: progression.endpoint_visible(endpoint),
+            "can_order": lambda symbol, side="buy", order_type="market": progression.can_trade_asset(symbol, side, order_type)[0],
+        }
 
     @app.context_processor
     def market_chrome():
@@ -326,6 +352,7 @@ def create_app(config=None):
             ).lastrowid
             post_cash(connection, uid, STARTING_CASH)
             mark_equity(connection, uid, "opening")
+            progression.init_new_user(connection, uid)
             for symbol, side, units in [("AAPL", "buy", 8000), ("VOO", "buy", 3000), ("AAPL", "sell", 4000)]:
                 if side == "sell":
                     connection.execute("UPDATE users SET stage=1 WHERE id=?", (uid,))
@@ -359,6 +386,7 @@ def create_app(config=None):
                     ).lastrowid
                     post_cash(connection, user_id, STARTING_CASH)
                     mark_equity(connection, user_id, "opening")
+                    progression.init_new_user(connection, user_id)
                     code = new_recovery_code(connection, user_id)
             except sqlite3.IntegrityError:
                 return render_template("auth.html", register=True,
@@ -366,7 +394,7 @@ def create_app(config=None):
             session.clear()
             session["user_id"] = user_id
             flash(f"Welcome! Your recovery code is {code}. Save it now: it is the only way to reset a forgotten password and it is shown once.", "success")
-            return redirect(url_for("markets"), code=303)
+            return redirect(url_for("roadmap.index"), code=303)
         return render_template("auth.html", register=True)
 
     dummy_hash = generate_password_hash(secrets.token_hex())
@@ -410,8 +438,9 @@ def create_app(config=None):
         sort = request.args.get("sort", "")
         region = request.args.get("region", "")
         watched = watched_symbols(db(), g.user["id"])
+        kinds = progression.visible_kinds(g.user["id"])
         universe = [ASSETS[symbol] for symbol in watched if symbol in ASSETS] if watching else ASSETS.values()
-        universe = [a for a in universe if a.listed(g.user["stage"])]
+        universe = [a for a in universe if a.listed(g.user["stage"]) and a.kind in kinds]
         selected = [
             asset for asset in universe
             if (not region or REGIONS.get(asset.symbol) == region)
@@ -988,10 +1017,15 @@ def create_app(config=None):
                 connection.execute("UPDATE learning_lab SET user_id = ? WHERE user_id = ?", (new_id, old["id"]))
                 connection.execute("UPDATE review_cards SET user_id = ? WHERE user_id = ?", (new_id, old["id"]))
                 connection.execute("UPDATE classroom_submissions SET user_id = ? WHERE user_id = ?", (new_id, old["id"]))
+                for table in ("capability_grants", "assessment_attempts", "practical_exercises", "capability_events"):
+                    connection.execute(f"UPDATE {table} SET user_id = ? WHERE user_id = ?", (new_id, old["id"]))
+                connection.execute("INSERT OR IGNORE INTO progression_state(user_id) SELECT ? WHERE EXISTS (SELECT 1 FROM progression_state WHERE user_id=?)", (new_id, old["id"]))
+            else:
+                progression.init_new_user(connection, new_id)
         session.clear()
         session["user_id"] = new_id
         flash("Practice account reset. New wallet and learning profile with $10,000." if full else "Fresh start: $10,000 of practice cash and the first session. Your learning progress was kept.", "success")
-        return redirect(url_for("markets"), code=303)
+        return redirect(url_for("roadmap.index"), code=303)
 
     @app.post("/portfolio/advance")
     @signed_in

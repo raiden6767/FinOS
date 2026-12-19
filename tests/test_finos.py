@@ -12,6 +12,28 @@ from finos import create_app
 from finos.content import ASSETS
 
 
+def seed_capabilities(path, username="learner", direct_control=1):
+    """Test fixture: mark an established learner as having all capabilities."""
+    from finos.progression import CAPABILITIES
+
+    connection = sqlite3.connect(path)
+    try:
+        with connection:
+            row = connection.execute(
+                "SELECT id FROM users WHERE username=?", (username.lower(),)
+            ).fetchone()
+            if not row:
+                return
+            uid = row[0]
+            connection.executemany(
+                "INSERT OR IGNORE INTO capability_grants(user_id,capability,source) VALUES(?,?,?)",
+                [(uid, key, "migration") for key in CAPABILITIES],
+            )
+            connection.execute("UPDATE agent_preferences SET direct_control=? WHERE user_id=?", (direct_control, uid))
+    finally:
+        connection.close()
+
+
 class FinOSTest(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
@@ -31,10 +53,14 @@ class FinOSTest(unittest.TestCase):
             fields["csrf"] = session["csrf"]
         return self.client.post(path, data=fields, follow_redirects=True)
 
-    def register(self, username="learner"):
+    def register(self, username="learner", unlocked=True):
         self.assertEqual(self.client.get("/register").status_code, 200)
         response = self.post("/register", username=username, password="secure-dummy-pass")
         self.assertIn(b"simulated prices", response.data)
+        if unlocked:
+            # Existing regression tests exercise established features. Seed an
+            # experienced learner fixture; progression tests use unlocked=False.
+            seed_capabilities(self.path, username, direct_control=1)
         return response
 
     def order(self, symbol):

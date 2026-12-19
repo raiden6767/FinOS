@@ -10,7 +10,7 @@
   <div class="stat"><dt class="stat-title">Buying power</dt><dd class="stat-value">{{ (wallet.cash - unsettled_cash - held_cash) | money }}</dd>{% if unsettled_cash %}<dd class="stat-note">{{ unsettled_cash | money }} unsettled proceeds</dd>{% endif %}{% if held_cash %}<dd class="stat-note">{{ held_cash | money }} reserved for orders</dd>{% endif %}</div>
   <div class="stat"><dt class="stat-title">Holdings value</dt><dd class="stat-value">{{ holdings_total | money }}</dd></div>
 </dl>
-{% if bars %}
+{% if bars and can('funds_allocation') %}
 <section class="terminal portfolio-section" aria-labelledby="equity-heading">
   <header class="terminal-heading"><h2 id="equity-heading">Equity history</h2><span>Synthetic portfolio · UTC</span></header>
   <p class="chart-note">Up to 60 recorded snapshots. Each point records an account event.</p>
@@ -108,6 +108,7 @@
   <p class="muted">Short and written positions show their buy-back cost as a negative value. It is already included in your portfolio value.</p>
 </section>
 {% endif %}
+{% if can('funds_allocation') %}
 <section class="portfolio-section" aria-label="Risk">
   <h2>Risk</h2>
   <p class="muted"><a href="{{ url_for('learn.lesson', slug='diversification') }}">Learn about diversification</a> and <a href="{{ url_for('learn.lesson', slug='pnl') }}">reading profit and loss</a>.</p>
@@ -118,6 +119,7 @@
   <p class="muted">Collateral held for shorts, credit spreads and written options: <strong>{{ risk.collateral | money }}</strong>.
     {% if risk.concentrated %}<span class="chip loss">Concentrated</span> {{ risk.top }} is {{ '%.0f%%' | format(risk.weight * 100) }} of your portfolio. One price move there swings your whole result.{% elif risk.top %}Largest holding {{ risk.top }} is {{ '%.0f%%' | format(risk.weight * 100) }} of your portfolio.{% endif %}</p>
 </section>
+{% endif %}
 <section class="portfolio-section">
   <h2>Recent trades</h2>
   <p><a href="{{ url_for('export_trades') }}" download>Download trades as CSV</a></p>

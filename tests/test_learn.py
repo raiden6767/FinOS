@@ -132,6 +132,7 @@ class AccountTest(unittest.TestCase):
         self.assertIn(b"did not work", bad.data)
         ok = fresh.post("/forgot", data={"csrf": token, "username": "ac1", "code": code, "new_password": "third-pass-12345"}, follow_redirects=True)
         self.assertIn(b"Password reset", ok.data)
+        base.seed_capabilities(self.path, "ac1", direct_control=0)
         self.assertEqual(fresh.get("/markets").status_code, 200)
         with fresh.session_transaction() as s:
             csrf = s["csrf"]

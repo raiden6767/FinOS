@@ -36,6 +36,8 @@ class MonteCarloTest(unittest.TestCase):
                 with client.session_transaction() as session:
                     csrf = session["csrf"]
                 client.post("/register", data=dict(username=name, password="simulation-password", csrf=csrf))
+                from tests.test_finos import seed_capabilities
+                seed_capabilities(app.config["DATABASE"], name, direct_control=0)
                 return client
 
             client = client_for("sim_owner")

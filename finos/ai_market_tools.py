@@ -10,6 +10,9 @@ ALLOWED_TOOLS = (
     "get_quote", "get_history", "get_financials", "compare_assets",
     "get_economic_indicator", "get_news", "portfolio_risk",
     "explain_backtest", "generate_exercise", "activity_history", "review_fill", "trade_summary",
+    "recent_trades", "search_trades", "get_trade", "rejected_orders", "journal_entries",
+    "portfolio_summary", "position_details", "learning_progress", "unlocked_capabilities",
+    "lesson_recommendations", "cash_status",
 )
 
 TOOL_SPECS = (
@@ -140,9 +143,76 @@ TOOL_SPECS = (
     },
     {
         "name": "review_fill",
-        "description": "Inspect a synthetic fill by fill_id, including matched entries, net result and linked plan.",
+        "description": "Inspect a synthetic fill by fill_id, including matched entries, net result and linked plan. Owner-scoped.",
         "parameters": {"type": "object", "properties": {"fill_id": {"type": "integer"}},
                        "required": ["fill_id"], "additionalProperties": False},
+    },
+    {
+        "name": "recent_trades",
+        "description": "Retrieve the signed-in learner's most recent synthetic or sourced paper trades. Read-only and owner-scoped.",
+        "parameters": {"type": "object", "properties": {
+            "mode": {"type": "string", "enum": ["synthetic", "paper"]},
+            "limit": {"type": "integer"},
+        }, "additionalProperties": False},
+    },
+    {
+        "name": "search_trades",
+        "description": "Search the learner's own trades by instrument symbol. Read-only.",
+        "parameters": {"type": "object", "properties": {
+            "symbol": {"type": "string"},
+            "mode": {"type": "string", "enum": ["synthetic", "paper"]},
+        }, "required": ["symbol"], "additionalProperties": False},
+    },
+    {
+        "name": "get_trade",
+        "description": "Retrieve one trade by its identifier for the signed-in learner. Other accounts are never accessible.",
+        "parameters": {"type": "object", "properties": {"fill_id": {"type": "integer"}},
+                       "required": ["fill_id"], "additionalProperties": False},
+    },
+    {
+        "name": "rejected_orders",
+        "description": "Retrieve recent rejected, cancelled or expired orders and any recorded rejection reason for the signed-in learner.",
+        "parameters": {"type": "object", "properties": {"mode": {"type": "string", "enum": ["synthetic", "paper"]}},
+                       "additionalProperties": False},
+    },
+    {
+        "name": "journal_entries",
+        "description": "Retrieve the learner's trading journal entries, optionally filtered by symbol or linked fill.",
+        "parameters": {"type": "object", "properties": {
+            "symbol": {"type": "string"},
+            "fill_id": {"type": "integer"},
+        }, "additionalProperties": False},
+    },
+    {
+        "name": "portfolio_summary",
+        "description": "Retrieve the signed-in learner's compact portfolio summary: equity, cash, buying power, unrealized and realized P/L. Read-only.",
+        "parameters": {"type": "object", "properties": {}, "additionalProperties": False},
+    },
+    {
+        "name": "position_details",
+        "description": "Retrieve a position in one synthetic instrument for the signed-in learner.",
+        "parameters": {"type": "object", "properties": {"symbol": {"type": "string"}},
+                       "required": ["symbol"], "additionalProperties": False},
+    },
+    {
+        "name": "learning_progress",
+        "description": "Retrieve the learner's verified learning progress, lesson scores and capability level.",
+        "parameters": {"type": "object", "properties": {}, "additionalProperties": False},
+    },
+    {
+        "name": "unlocked_capabilities",
+        "description": "Retrieve which FinOS capabilities are unlocked and the next requirements.",
+        "parameters": {"type": "object", "properties": {}, "additionalProperties": False},
+    },
+    {
+        "name": "lesson_recommendations",
+        "description": "Retrieve deterministic recommended lessons and next capability from recorded progress.",
+        "parameters": {"type": "object", "properties": {}, "additionalProperties": False},
+    },
+    {
+        "name": "cash_status",
+        "description": "Retrieve wallet cash, buying power, unsettled proceeds, reserved cash, open orders and recent rejections.",
+        "parameters": {"type": "object", "properties": {}, "additionalProperties": False},
     },
 )
 
@@ -176,25 +246,51 @@ def execute_tool(name, arguments):
         except ValueError:
             return {"ok": False, "error": "Tool arguments must be valid JSON."}
     if not isinstance(arguments, dict):
-        return {"ok": False, "error": "Tool arguments must be a JSON object."}
+        result = {"ok": False, "error": "Tool arguments must be a JSON object."}
+        _log_tool(name, result)
+        return result
     try:
-        return _dispatch(name, arguments)
+        result = _dispatch(name, arguments)
     except (MarketDataError, ValueError, TypeError) as error:
-        return _error(error)
+        result = _error(error)
     except Exception:  # noqa: BLE001 - never expose internal failure or secrets to the model
-        return {"ok": False, "error": "The read-only market data tool failed.", "is_synthetic": False}
+        result = {"ok": False, "error": "The read-only market data tool failed.", "is_synthetic": False}
+    _log_tool(name, result)
+    return result
+
+
+def _log_tool(name, result):
+    """Record bounded, owner-scoped tool execution without arguments or secrets."""
+    try:
+        from .db import get_db  # noqa: PLC0415
+        from flask import g, has_request_context  # noqa: PLC0415
+
+        if not has_request_context() or not g.get("user"):
+            return
+        ok = bool(isinstance(result, dict) and result.get("ok"))
+        error = "" if ok else str((result or {}).get("error", ""))[:120]
+        db = get_db()
+        with db:
+            db.execute(
+                "INSERT INTO tutor_tool_calls(user_id,tool,ok,error) VALUES(?,?,?,?)",
+                (g.user["id"], name, int(ok), error),
+            )
+    except Exception:  # noqa: BLE001 - audit must never break a read tool
+        pass
 
 
 def _dispatch(name, args):
     if name == "trade_summary":
         from .ai_context import trade_summary
         return {"ok": True, "data": trade_summary(args.get("mode"), args.get("symbol"), args.get("start"), args.get("end"))}
-    if name in ("activity_history", "review_fill"):
+    if name in ("activity_history", "review_fill", "get_trade"):
         from .ai_context import activity_history, fill_details
         if name == "activity_history":
             return {"ok": True, "data": activity_history(args.get("section"), args.get("offset", 0), args.get("symbol"))}
         facts = fill_details(int(args.get("fill_id")))
-        return {"ok": bool(facts), "data": facts}
+        return {"ok": bool(facts), "data": facts} if facts else {"ok": False, "error": "Trade not found for this account."}
+    if name in ("recent_trades", "search_trades", "rejected_orders", "journal_entries", "cash_status", "portfolio_summary", "position_details", "learning_progress", "unlocked_capabilities", "lesson_recommendations"):
+        return _learner_tool(name, args)
     engine = _engine()
     if name == "get_quote":
         symbol = str(args.get("symbol") or "").strip()
@@ -342,10 +438,114 @@ def _dispatch(name, args):
                 "meta": _meta(result), "is_synthetic": False}
     return {"ok": False, "error": "Tool is not implemented."}
 
+def _learner_tool(name, args):
+    """Owner-scoped read-only learner tools. Every query filters by g.user id."""
+    from flask import g  # noqa: PLC0415
+    from .db import get_db  # noqa: PLC0415
+    from .content import ASSETS  # noqa: PLC0415
+
+    if g.get("user") is None:
+        return {"ok": False, "error": "Sign in to read learner records."}
+    uid, db = g.user["id"], get_db()
+    if name == "recent_trades":
+        mode = args.get("mode") or "synthetic"
+        limit = min(max(int(args.get("limit", 5)), 1), 10)
+        if mode == "paper":
+            rows = [dict(r) for r in db.execute(
+                "SELECT id,symbol,side,units_milliunits,price_micro,currency,fee_minor,realized_pnl_minor,executed_at "
+                "FROM real_fills WHERE user_id=? ORDER BY id DESC LIMIT ?", (uid, limit))]
+        else:
+            rows = [dict(r) for r in db.execute(
+                "SELECT id AS fill_id,symbol,side,units AS quantity_milliunits,price AS fill_price_cents,"
+                "total AS gross_value_cents,fee AS fee_cents,executed_at FROM trades WHERE user_id=? ORDER BY id DESC LIMIT ?",
+                (uid, limit))]
+        return {"ok": True, "data": {"mode": mode, "trades": rows, "note": "Recent sample, not full history."}}
+    if name == "search_trades":
+        symbol = str(args.get("symbol") or "").strip().upper()
+        if not symbol:
+            return {"ok": False, "error": "symbol is required."}
+        mode = args.get("mode") or "synthetic"
+        if mode == "paper":
+            rows = [dict(r) for r in db.execute(
+                "SELECT id,symbol,side,units_milliunits,price_micro,currency,fee_minor,realized_pnl_minor,executed_at "
+                "FROM real_fills WHERE user_id=? AND symbol=? ORDER BY id DESC LIMIT 10", (uid, symbol))]
+        else:
+            rows = [dict(r) for r in db.execute(
+                "SELECT id AS fill_id,symbol,side,units AS quantity_milliunits,price AS fill_price_cents,"
+                "total AS gross_value_cents,fee AS fee_cents,executed_at FROM trades WHERE user_id=? AND symbol=? "
+                "ORDER BY id DESC LIMIT 10", (uid, symbol))]
+        return {"ok": True, "data": {"mode": mode, "symbol": symbol, "trades": rows}}
+    if name == "rejected_orders":
+        mode = args.get("mode") or "paper"
+        if mode == "paper":
+            rows = [dict(r) for r in db.execute(
+                "SELECT id,symbol,side,order_type,status,currency,submitted_at,meta_json FROM real_orders "
+                "WHERE user_id=? AND status IN ('rejected','cancelled','expired') ORDER BY id DESC LIMIT 5", (uid,))]
+            for row in rows:
+                try:
+                    meta = json.loads(row.pop("meta_json") or "{}")
+                except ValueError:
+                    meta = {}
+                row["reason"] = str(meta.get("rejection", ""))[:200]
+        else:
+            rows = [dict(r) for r in db.execute(
+                "SELECT id AS order_number,symbol,side,order_type,status,units,limit_price,stop_price,submitted_at "
+                "FROM spot_limits WHERE user_id=? AND status IN ('cancelled','expired') ORDER BY id DESC LIMIT 5", (uid,))]
+        memory = [dict(r) for r in db.execute(
+            "SELECT topic,evidence,occurrences,changed FROM agent_memory WHERE user_id=? AND topic='order rejection' "
+            "ORDER BY changed DESC LIMIT 3", (uid,))]
+        return {"ok": True, "data": {"mode": mode, "orders": rows, "recorded_rejections": memory,
+                                     "note": "Only recorded orders and rejections are shown."}}
+    if name == "journal_entries":
+        symbol = str(args.get("symbol") or "").strip().upper()
+        fill_id = args.get("fill_id")
+        params = [uid]
+        sql = ("SELECT j.id,j.trade_id,j.symbol,j.title,j.thesis,j.intended_risk,j.exit_plan,j.review,j.tags,j.changed_at "
+               "FROM trading_journal j WHERE j.user_id=?")
+        if symbol:
+            sql += " AND j.symbol=?"
+            params.append(symbol)
+        if fill_id is not None:
+            sql += " AND j.trade_id=?"
+            params.append(int(fill_id))
+        rows = [dict(r) for r in db.execute(sql + " ORDER BY j.id DESC LIMIT 5", params)]
+        return {"ok": True, "data": rows}
+    if name == "cash_status":
+        from .orchestrator import investigate  # noqa: PLC0415
+        return {"ok": True, "data": investigate("cash", "", "")}
+    if name == "portfolio_summary":
+        from .orchestrator import investigate  # noqa: PLC0415
+        return {"ok": True, "data": investigate("portfolio", "", "")}
+    if name == "position_details":
+        symbol = str(args.get("symbol") or "").strip().upper()
+        if symbol not in ASSETS:
+            return {"ok": False, "error": "Unknown instrument."}
+        from .ai_context import asset_context  # noqa: PLC0415
+        return {"ok": True, "data": asset_context(symbol, False)}
+    if name == "learning_progress":
+        from .ai_context import learner_profile  # noqa: PLC0415
+        from . import progression  # noqa: PLC0415
+        profile = learner_profile()
+        return {"ok": True, "data": {k: profile[k] for k in (
+            "teaching_level", "lessons_passed", "lessons_total", "weak_lessons", "skills_mastered") if k in profile}
+            | {"capabilities": progression.current_level_summary(uid)}}
+    if name == "unlocked_capabilities":
+        from . import progression  # noqa: PLC0415
+        return {"ok": True, "data": progression.capability_roadmap(uid)}
+    if name == "lesson_recommendations":
+        from .practice_hub import ranks  # noqa: PLC0415
+        from . import progression  # noqa: PLC0415
+        return {"ok": True, "data": {"recommended": ranks()[:3],
+                                     "next_capability": progression.current_level_summary(uid)["next"]}}
+    return {"ok": False, "error": "Tool is not implemented."}
+
+
 # Application controls are deliberately absent from model-facing schemas.
 REGISTRY = {
     spec["name"]: dict(spec, permission="learner" if spec["name"] in
-        ("review_fill","trade_summary","activity_history","explain_backtest","portfolio_risk") else "market",
+        ("review_fill","trade_summary","activity_history","explain_backtest","portfolio_risk",
+         "recent_trades","search_trades","get_trade","rejected_orders","journal_entries","portfolio_summary",
+         "position_details","learning_progress","unlocked_capabilities","lesson_recommendations","cash_status") else "market",
         effect="read", output_schema={"type":"object","required":["ok"]}, timeout_seconds=25,
         max_chars=6000, policy="owner projection and redaction")
     for spec in TOOL_SPECS

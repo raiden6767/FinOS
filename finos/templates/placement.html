@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block title %}Placement assessment · FinOS{% endblock %}
+{% block content %}
+<p><a class="back" href="{{ url_for('roadmap.index') }}">← Learning roadmap</a></p>
+<div class="section-heading">
+  <div>
+    <h1>Placement assessment</h1>
+    <p>Experienced self-directed learners can show existing knowledge. Passing can bypass lessons for a capability, but essential risk questions{% if true %} and any practical exercise{% endif %} still apply.</p>
+  </div>
+</div>
+<section class="panel">
+  <p>Choose a capability to test directly. Mastery threshold: {{ (threshold * 100) | round | int }}%. Unlimited retries, no penalties.</p>
+  <ul class="learn-exercises">
+  {% for card in cards %}
+    <li><a href="{{ url_for('roadmap.capability', key=card.key) }}?placement=1"><strong>Level {{ card.level }} · {{ card.title }}</strong><span>{{ card.summary }}</span></a></li>
+  {% endfor %}
+  </ul>
+  {% if not cards %}<p>Every capability is already unlocked.</p>{% endif %}
+</section>
+{% endblock %}

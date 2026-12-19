@@ -1,9 +1,13 @@
 """Centralized multi-provider market data engine with fallback, cache and health."""
 
 import json
+import math
+import os
 import threading
 import time
+from datetime import datetime, timezone
 
+from .. import instruments as identities
 from .base import (
     ASSET_CLASSES, InvalidRequest, MarketDataError, MarketDataUnavailable, NoDataError,
     ProviderError, ProviderUnavailable, UnsupportedFeature, public_failure, utc_now_iso,
@@ -132,6 +136,8 @@ class MarketDataEngine:
             self.providers = {provider.name: provider for provider in providers}
         self.order = list(self.providers)
         self._circuits = {}          # provider name -> monotonic time until retry after repeated quota/server failures
+        self._failure_counts = {}
+        self._usage = {}
         self._health = {}
         for name, provider in self.providers.items():
             configured = False
@@ -147,6 +153,33 @@ class MarketDataEngine:
                 "quota_remaining": None, "quota_limit": None, "quota_reset_at": None,
             }
         self._load_health()
+        self._load_usage()
+
+    def _load_usage(self):
+        if not self.persist_health:
+            return
+        connection = self._db()
+        if connection is None:
+            return
+        try:
+            day, month = self._period_keys()
+            for name in self.order:
+                today = connection.execute(
+                    "SELECT COALESCE(SUM(CASE WHEN cache_hit=0 THEN 1 ELSE 0 END),0),"
+                    "COALESCE(SUM(cache_hit),0),COALESCE(SUM(CASE WHEN ok=0 THEN 1 ELSE 0 END),0) "
+                    "FROM provider_requests WHERE provider=? AND day=?", (name, day)
+                ).fetchone()
+                monthly = connection.execute(
+                    "SELECT COUNT(*) FROM provider_requests WHERE provider=? AND month=? AND cache_hit=0",
+                    (name, month),
+                ).fetchone()[0]
+                record = self._usage_record(name)
+                record["requests_today"] = int(today[0] or 0)
+                record["cache_hits_today"] = int(today[1] or 0)
+                record["errors_today"] = int(today[2] or 0)
+                record["requests_month"] = int(monthly or 0)
+        except Exception:  # noqa: BLE001 - usage persistence is optional
+            pass
 
     # ---- health persistence -------------------------------------------------
     def _db(self):
@@ -249,6 +282,88 @@ class MarketDataEngine:
             record.setdefault("last_success_at", None)
         self._persist_health(provider.name)
 
+    # ---- usage budgets and free-tier accounting ----------------------------
+    def _period_keys(self):
+        now = datetime.now(timezone.utc)
+        return now.strftime("%Y-%m-%d"), now.strftime("%Y-%m")
+
+    def _usage_record(self, name):
+        day, month = self._period_keys()
+        record = self._usage.get(name)
+        if record is None or record.get("day") != day or record.get("month") != month:
+            record = {
+                "day": day, "month": month, "requests_today": 0, "requests_month": 0,
+                "cache_hits_today": 0, "budget_denied_today": 0, "errors_today": 0,
+                "last_request_at": None, "last_error": "",
+            }
+            self._usage[name] = record
+        return record
+
+    def _budget_limit(self, name, period):
+        """Configurable provider budgets. 0 (default) means no configured cap."""
+        key_name = name.upper().replace("-", "_")
+        suffix = "DAILY" if period == "daily" else "MONTHLY"
+        for variable in (
+            f"FINOS_PROVIDER_{key_name}_{suffix}_BUDGET",
+            f"FINOS_PROVIDER_{suffix}_BUDGET",
+        ):
+            raw = os.environ.get(variable)
+            if raw not in (None, ""):
+                try:
+                    return max(0, int(raw))
+                except ValueError:
+                    pass
+        try:
+            from flask import current_app, has_app_context  # noqa: PLC0415
+            if has_app_context():
+                value = current_app.config.get(f"MARKET_DATA_{suffix}_BUDGET")
+                if value is not None:
+                    return max(0, int(value))
+        except Exception:  # noqa: BLE001
+            pass
+        return 0
+
+    def _record_usage(self, name, capability, *, cache_hit=False, latency_ms=None, ok=True, error=""):
+        with self._lock:
+            record = self._usage_record(name)
+            if cache_hit:
+                record["cache_hits_today"] += 1
+            else:
+                record["requests_today"] += 1
+                record["requests_month"] += 1
+                record["last_request_at"] = utc_now_iso()
+            if not ok:
+                record["errors_today"] += 1
+                record["last_error"] = str(error)[:160]
+                if error == "budget":
+                    record["budget_denied_today"] += 1
+                    record["requests_today"] -= 1
+                    record["requests_month"] -= 1
+        connection = self._db()
+        if connection is None:
+            return
+        day, month = self._period_keys()
+        try:
+            with connection:
+                connection.execute(
+                    "INSERT INTO provider_requests(provider,capability,day,month,cache_hit,latency_ms,ok,error) "
+                    "VALUES(?,?,?,?,?,?,?,?)",
+                    (name, capability, day, month, 1 if cache_hit else 0,
+                     int(latency_ms) if latency_ms is not None else None, 1 if ok else 0, str(error)[:160]),
+                )
+        except Exception:  # noqa: BLE001 - usage logging must never break a data request
+            pass
+
+    def _budget_exhausted(self, name):
+        record = self._usage_record(name)
+        daily = self._budget_limit(name, "daily")
+        monthly = self._budget_limit(name, "monthly")
+        if daily and record["requests_today"] >= daily:
+            return f"daily request budget ({daily}) reached"
+        if monthly and record["requests_month"] >= monthly:
+            return f"monthly request budget ({monthly}) reached"
+        return ""
+
     # ---- provider status ----------------------------------------------------
     def provider_statuses(self):
         statuses = []
@@ -262,6 +377,29 @@ class MarketDataEngine:
             if not configured:
                 record["status"] = "unconfigured"
             record["configured"] = configured
+            usage = dict(self._usage_record(name))
+            daily = self._budget_limit(name, "daily")
+            monthly = self._budget_limit(name, "monthly")
+            total = usage["requests_today"] + usage["cache_hits_today"]
+            usage.update({
+                "daily_budget": daily or None,
+                "monthly_budget": monthly or None,
+                "daily_budget_remaining": max(0, daily - usage["requests_today"]) if daily else None,
+                "monthly_budget_remaining": max(0, monthly - usage["requests_month"]) if monthly else None,
+                "cache_hit_rate": round(usage["cache_hits_today"] / total, 3) if total else 0.0,
+            })
+            age = None
+            if record.get("last_success_at"):
+                try:
+                    stamp = datetime.fromisoformat(str(record["last_success_at"]).replace("Z", "+00:00"))
+                    if stamp.tzinfo is None:
+                        stamp = stamp.replace(tzinfo=timezone.utc)
+                    age = max(0, int((datetime.now(timezone.utc) - stamp).total_seconds()))
+                except ValueError:
+                    age = None
+            record["last_success_age_seconds"] = age
+            record["usage"] = usage
+            record["fallback_status"] = "available" if provider in CHAINS.get("quote", {}).get("stock", ()) else "not primary for stock quotes"
             record.update({
                 "name": name,
                 "label": getattr(provider, "label", name),
@@ -279,10 +417,19 @@ class MarketDataEngine:
         return statuses
 
     def health(self):
+        cache_stats = self.cache.stats()
+        total_cache = cache_stats["hits"] + cache_stats["misses"]
         return {
             "checked_at": utc_now_iso(),
             "providers": self.provider_statuses(),
-            "cache": self.cache.stats(),
+            "cache": {**cache_stats, "hit_rate": round(cache_stats["hits"] / total_cache, 3) if total_cache else 0.0},
+            "budgets": {
+                "daily_default": self._budget_limit("default", "daily") or None,
+                "monthly_default": self._budget_limit("default", "monthly") or None,
+                "note": "Missing budgets mean no configured cap. Never upgrade plans or incur charges automatically.",
+            },
+            "fallback": {feature: list(chain) if isinstance(chain, dict) else list(chain)
+                         for feature, chain in CHAINS.items()},
             "mode_note": "Live/delayed provider data is never replaced with synthetic simulator prices.",
         }
 
@@ -319,16 +466,23 @@ class MarketDataEngine:
                              provider.last_endpoint() if hasattr(provider, "last_endpoint") else "")
         if failure.retryable or failure.status_code == 429 or (failure.status_code or 0) >= 500:
             with self._lock:
-                self._circuits[provider.name] = self.clock() + 60.0
+                count = self._failure_counts.get(provider.name, 0) + 1
+                self._failure_counts[provider.name] = count
+                backoff = min(600.0, 60.0 * (2 ** min(count - 1, 4)))
+                self._circuits[provider.name] = self.clock() + backoff
         return failure
 
     def _call(self, feature, arguments, action, *, providers=None, provider=None, cache_ttl=None,
-              validate=None):
+              validate=None, symbol=None, asset_class=None):
         key = json.dumps({"feature": feature, "arguments": arguments, "provider": provider},
                          sort_keys=True, default=str)
         cached = self.cache.get(key)
         if cached is not None:
             cached["meta"]["cached"] = True
+            cached["meta"]["data_mode"] = _data_mode(cached["meta"])
+            provider_name = cached["meta"].get("provider")
+            if provider_name and provider_name in self.providers:
+                self._record_usage(provider_name, feature, cache_hit=True)
             return cached
 
         def compute():
@@ -359,11 +513,23 @@ class MarketDataEngine:
                 if self.clock() < circuit_until:
                     attempts.append({"provider": name, "error": "circuit open after a recent quota or server failure"})
                     continue
+                budget_error = self._budget_exhausted(name)
+                if budget_error:
+                    self._record_usage(name, feature, cache_hit=False, ok=False, error="budget")
+                    attempts.append({"provider": name, "error": budget_error})
+                    continue
+                mapped = symbol
+                identity = None
+                if symbol is not None and symbol != "":
+                    mapped, identity = identities.provider_symbol(symbol, name, asset_class)
+                    if mapped is None:
+                        attempts.append({"provider": name, "error": "no verified provider symbol mapping for this instrument"})
+                        continue
                 started = self.clock()
                 try:
                     from ..agent_runtime import market_request
                     market_request()
-                    result = action(adapter)
+                    result = action(adapter, mapped)
                     if not isinstance(result, dict) or "data" not in result or "meta" not in result:
                         raise ProviderError(name, "provider returned an invalid result envelope")
                     if result["meta"].get("is_synthetic"):
@@ -374,15 +540,27 @@ class MarketDataEngine:
                     result["meta"]["is_synthetic"] = False
                     result["meta"]["attempted_providers"] = [item["provider"] for item in attempts]
                     result["meta"]["fallback_used"] = bool(attempts)
+                    if symbol:
+                        result["meta"]["requested_symbol"] = symbol
+                        result["meta"]["provider_symbol"] = mapped
+                        result["meta"]["identity"] = identities.identity_metadata(
+                            identity["symbol"] if identity else symbol, name
+                        )
+                    result["meta"]["data_mode"] = _data_mode(result["meta"])
                     latency = (self.clock() - started) * 1000
                     with self._lock:
                         self._circuits.pop(name, None)
+                        self._failure_counts.pop(name, None)
                     self._record_success(adapter, latency, adapter.last_endpoint() if hasattr(adapter, "last_endpoint") else "")
+                    self._record_usage(name, feature, cache_hit=False, latency_ms=latency, ok=True)
                     ttl = cache_ttl if cache_ttl is not None else getattr(adapter, "cache_ttl", {}).get(feature, 60)
                     self.cache.set(key, result, ttl)
                     return result
                 except Exception as error:  # noqa: BLE001 - record and fall back to the next provider
                     failure = self._fail(adapter, error, started)
+                    self._record_usage(name, feature, cache_hit=False,
+                                       latency_ms=(self.clock() - started) * 1000,
+                                       ok=False, error=getattr(error, "reason", str(error)))
                     attempts.append(public_failure(failure))
                     continue
             raise MarketDataUnavailable(feature, attempts)
@@ -391,8 +569,22 @@ class MarketDataEngine:
 
     def _clean_quote(self, result):
         data = result.get("data") or {}
-        if data.get("price") is None:
-            raise NoDataError("provider returned no quote price")
+        price = data.get("price")
+        if (
+            isinstance(price, bool)
+            or not isinstance(price, (int, float))
+            or not math.isfinite(price)
+            or price <= 0
+        ):
+            raise NoDataError("provider returned no usable quote price")
+        currency = data.get("currency")
+        if currency is not None:
+            code = str(currency).strip().upper()
+            # ISO fiat codes are three letters; stablecoin quote assets such as
+            # USDT/USDC are explicit 4-letter codes and are never relabelled USD.
+            if not (3 <= len(code) <= 5 and code.isascii() and code.isalpha()):
+                raise ProviderError("provider", "provider returned an invalid quote currency")
+            data["currency"] = code
         return result
 
     def _clean_history(self, start, end, adjusted, asset_class):
@@ -414,6 +606,30 @@ class MarketDataEngine:
                     continue
                 if day in seen:
                     continue
+                numeric = {}
+                for field in ("open", "high", "low", "close"):
+                    raw = item.get(field)
+                    if isinstance(raw, bool):
+                        raise ProviderError(meta_value.get("provider", "provider"), "provider returned malformed OHLC data")
+                    try:
+                        number = float(raw)
+                    except (TypeError, ValueError):
+                        raise ProviderError(meta_value.get("provider", "provider"), "provider returned malformed OHLC data") from None
+                    if not math.isfinite(number) or number <= 0:
+                        raise ProviderError(meta_value.get("provider", "provider"), "provider returned malformed OHLC data")
+                    numeric[field] = number
+                if numeric["high"] < max(numeric["open"], numeric["close"]) or numeric["low"] > min(numeric["open"], numeric["close"]):
+                    raise ProviderError(meta_value.get("provider", "provider"), "provider returned inconsistent OHLC values")
+                item.update(numeric)
+                volume = item.get("volume")
+                if volume is not None:
+                    try:
+                        volume = float(volume)
+                    except (TypeError, ValueError):
+                        raise ProviderError(meta_value.get("provider", "provider"), "provider returned malformed volume") from None
+                    if not math.isfinite(volume) or volume < 0:
+                        raise ProviderError(meta_value.get("provider", "provider"), "provider returned malformed volume")
+                    item["volume"] = volume
                 seen.add(day)
                 bars.append(item)
             bars.sort(key=lambda item: str(item["date"]))
@@ -439,8 +655,9 @@ class MarketDataEngine:
             raise UnsupportedFeature("Use the macroeconomic series methods for macro indicators.")
         return self._call(
             "quote", {"symbol": symbol, "asset_class": kind, "currency": currency},
-            lambda adapter: adapter.quote(symbol, kind, currency),
+            lambda adapter, mapped: adapter.quote(mapped, kind, currency),
             providers=CHAINS["quote"][kind], provider=provider, validate=self._clean_quote,
+            symbol=symbol, asset_class=kind,
         )
 
     def history(self, symbol, start, end, interval="1d", adjusted=True, asset_class=None, provider=None):
@@ -463,9 +680,10 @@ class MarketDataEngine:
             "history",
             {"symbol": symbol, "start": start, "end": end, "interval": interval,
              "adjusted": bool(adjusted), "asset_class": kind},
-            lambda adapter: adapter.history(symbol, start, end, interval, bool(adjusted), kind),
+            lambda adapter, mapped: adapter.history(mapped, start, end, interval, bool(adjusted), kind),
             providers=CHAINS["history"][kind], provider=provider,
             validate=self._clean_history(start_clean, end_clean, bool(adjusted), kind),
+            symbol=symbol, asset_class=kind,
         )
 
     def financials(self, symbol, statement="income", period="annual", provider=None):
@@ -474,34 +692,41 @@ class MarketDataEngine:
             raise InvalidRequest("Choose income, balance or cashflow and annual or quarterly period.")
         return self._call(
             "financials", {"symbol": symbol, "statement": statement, "period": period},
-            lambda adapter: adapter.financials(symbol, statement, period), provider=provider,
+            lambda adapter, mapped: adapter.financials(mapped, statement, period), provider=provider,
+            symbol=symbol, asset_class="stock",
         )
 
     fundamentals = financials
 
     def news(self, symbol=None, limit=10, provider=None):
         limit = min(max(int(limit), 1), 50)
+        symbol = str(symbol).strip() if symbol is not None else None
         return self._call(
             "news", {"symbol": symbol, "limit": limit},
-            lambda adapter: adapter.news(symbol, limit), provider=provider,
+            lambda adapter, mapped: adapter.news(mapped, limit), provider=provider,
+            symbol=symbol or None, asset_class="stock" if symbol else None,
         )
 
     def dividends(self, symbol, provider=None):
         symbol = self._require_symbol(symbol)
         return self._call("dividends", {"symbol": symbol},
-                          lambda adapter: adapter.dividends(symbol), provider=provider)
+                          lambda adapter, mapped: adapter.dividends(mapped), provider=provider,
+                          symbol=symbol, asset_class="stock")
 
     def splits(self, symbol, provider=None):
         symbol = self._require_symbol(symbol)
         return self._call("splits", {"symbol": symbol},
-                          lambda adapter: adapter.splits(symbol), provider=provider)
+                          lambda adapter, mapped: adapter.splits(mapped), provider=provider,
+                          symbol=symbol, asset_class="stock")
 
     def order_book(self, symbol, limit=20, provider=None):
         symbol = self._require_symbol(symbol)
         limit = min(max(int(limit), 1), 100)
+        kind = infer_asset_class(symbol)
         return self._call(
             "order_book", {"symbol": symbol, "limit": limit},
-            lambda adapter: adapter.order_book(symbol, limit), provider=provider,
+            lambda adapter, mapped: adapter.order_book(mapped, limit), provider=provider,
+            symbol=symbol, asset_class=kind,
         )
 
     def search(self, query, asset_class=None, provider=None):
@@ -517,7 +742,7 @@ class MarketDataEngine:
             names = CHAINS["search"]
         return self._call(
             "search", {"query": query, "asset_class": kind},
-            lambda adapter: adapter.search(query), provider=provider, providers=names,
+            lambda adapter, _mapped: adapter.search(query), provider=provider, providers=names,
         )
 
     def convert(self, amount, base, quote, date=None, provider=None):
@@ -533,24 +758,24 @@ class MarketDataEngine:
             raise InvalidRequest("Use three-letter currency codes for base and quote.")
         return self._call(
             "convert", {"amount": amount, "base": base, "quote": quote, "date": date},
-            lambda adapter: adapter.convert(amount, base, quote, date), provider=provider,
+            lambda adapter, _mapped: adapter.convert(amount, base, quote, date), provider=provider,
         )
 
     def macro(self, kind, provider=None, **kwargs):
         kind = str(kind or "").strip().lower()
         mapping = {
-            "fred": ("fred", lambda adapter: adapter.macro(
+            "fred": ("fred", lambda adapter, _mapped: adapter.macro(
                 kwargs.get("series_id"), kwargs.get("start"), kwargs.get("end"),
                 kwargs.get("frequency"), kwargs.get("units"))),
-            "world_bank": ("world_bank", lambda adapter: adapter.macro(
+            "world_bank": ("world_bank", lambda adapter, _mapped: adapter.macro(
                 kwargs.get("indicator"), kwargs.get("country", "US"), kwargs.get("start"), kwargs.get("end"),
                 currency=kwargs.get("currency"))),
-            "treasury": ("treasury", lambda adapter: adapter.macro(
+            "treasury": ("treasury", lambda adapter, _mapped: adapter.macro(
                 kwargs.get("dataset", "debt_to_penny"), kwargs.get("start"), kwargs.get("end"),
                 kwargs.get("limit", 100))),
-            "defillama": ("defillama", lambda adapter: adapter.macro(
+            "defillama": ("defillama", lambda adapter, _mapped: adapter.macro(
                 kwargs.get("action", "protocols"), kwargs.get("slug"), kwargs.get("limit", 50))),
-            "fear_greed": ("fear_greed", lambda adapter: adapter.macro(kwargs.get("limit", 30))),
+            "fear_greed": ("fear_greed", lambda adapter, _mapped: adapter.macro(kwargs.get("limit", 30))),
         }
         if kind not in mapping:
             raise InvalidRequest("Choose macro provider kind: " + ", ".join(sorted(mapping)))
@@ -564,3 +789,21 @@ class MarketDataEngine:
 
     def clear_cache(self):
         self.cache.clear()
+
+
+def _data_mode(meta):
+    """Distinct label: historical, delayed external, recent external, cached or synthetic."""
+    if meta.get("is_synthetic"):
+        return "synthetic_simulation"
+    status = str(meta.get("market_status") or "").lower()
+    if status == "historical":
+        mode = "historical_data"
+    elif meta.get("realtime"):
+        mode = "recent_external_realtime"
+    elif meta.get("delayed") or status in ("delayed", "eod", "closed"):
+        mode = "delayed_external_data"
+    else:
+        mode = "recent_external_data"
+    if meta.get("cached"):
+        mode = "stale_cached_" + mode if meta.get("stale") else "cached_" + mode
+    return mode

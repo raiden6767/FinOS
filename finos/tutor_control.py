@@ -98,6 +98,19 @@ def confirm(action):
         )
         if not changed.rowcount:
             abort(409, "This action was already used or expired.")
+    from . import progression
+
+    if kind == "trade":
+        if action.get("mode") == "paper":
+            if not progression.has_capability("market_explorer"):
+                abort(403, progression.locked_message("market_explorer"))
+        else:
+            ok, message = progression.can_trade_asset(
+                str(action.get("symbol", "")), action.get("side", "buy"),
+                action.get("order_type", "limit" if action.get("limit_price") else "market"),
+            )
+            if not ok:
+                abort(403, message)
     views = current_app.view_functions
     if kind.startswith("reset_"):
         return views["reset_account"](full=kind == "reset_all")
@@ -224,12 +237,15 @@ def control(args):
     from .capabilities import registry
     from .orchestrator import redact
 
+    from . import progression
+
     destinations = {
         k: v
         for k, v in registry().items()
         if v["permission"] == "learner"
         and not v["inputs"]
         and not v["route"].startswith(("/export", "/logout", "/admin", "/api/"))
+        and progression.endpoint_visible(k, g.user["id"])
     }
     op = args.get("operation")
     if op == "inspect":

@@ -29,6 +29,16 @@
     </dl>
     {% if delayed %}<p>Stock and ETF fills settle in the next simulated session. Currently held {{ holding | quantity }} units.</p>{% endif %}
     {% if closed %}<p>The synthetic session is closed. You can still review your fills and portfolio.</p>
+    {% elif not can_order(asset.symbol) and not (holding and can_order(asset.symbol, 'sell')) %}
+    <section class="notice" role="status">
+      <strong>{{ asset.kind }} trading is locked.</strong>
+      <p>Complete the required lessons and capability assessment to unlock practice trading for this asset class.</p>
+      <a class="button" href="{{ url_for('roadmap.index') }}">Open learning roadmap</a>
+    </section>
+    {% elif not can('market_basics') %}
+    <section class="notice" role="status">
+      <strong>Discovery is locked.</strong> <a href="{{ url_for('roadmap.index') }}">Open the learning roadmap</a>.
+    </section>
     {% else %}
     <form method="post" class="stack" data-trade data-price="{{ price }}" data-cash="{{ available }}" data-holding="{{ sellable }}" data-fee-bps="{{ fee_bps }}">
       {{ csrf() }}
@@ -65,7 +75,7 @@
       <label class="check"><input type="checkbox" name="confirm" value="1"> Confirm large order (needed when a buy is over 25% of your cash)</label>
       <button id="order-send" type="submit">Place practice order</button>
     </form>
-    {% if sellable and asset.kind != 'Fund' %}
+    {% if sellable and asset.kind != 'Fund' and can('advanced_orders') %}
     <h3>Advanced exits</h3>
     <form method="post" action="{{ url_for('advanced.place', symbol=asset.symbol) }}" class="stack">{{ csrf() }}
       <input type="hidden" name="kind" value="trailing">

@@ -76,7 +76,8 @@ class AgentTest(unittest.TestCase):
             self.assertEqual(reply["demo"], "risk")
             body = send.call_args.args[1]
             self.assertEqual(json.loads(body["input"])["context"]["evidence"]["last_fill"]["symbol"], "AAPL")
-            self.assertEqual({s["name"] for s in body["tools"]}, {"review_fill", "trade_summary"})
+            self.assertTrue({"review_fill", "trade_summary"} <= {s["name"] for s in body["tools"]})
+            self.assertIn("recent_trades", {s["name"] for s in body["tools"]})
             self.post("/agent", op="save", days="7", personalize="on")
             send.reset_mock()
             response = self.post("/tutor/chat", message="Review my last trade")

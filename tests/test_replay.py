@@ -54,6 +54,8 @@ class ReplayTest(unittest.TestCase):
     def register(self, client, name):
         client.get("/register")
         self.assertEqual(self.post(client, "/register", username=name, password="replay-password").status_code, 303)
+        from tests.test_finos import seed_capabilities
+        seed_capabilities(self.app.config["DATABASE"], name, direct_control=0)
         client.get("/replay")
 
     def report_rows(self, path):

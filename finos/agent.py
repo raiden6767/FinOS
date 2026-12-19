@@ -87,7 +87,7 @@ def center(proposal=None):
         form = (proposal or request.form)
         op = form.get("op")
         with db:
-            db.execute("INSERT OR IGNORE INTO agent_preferences(user_id) VALUES(?)", (uid,))
+            db.execute("INSERT OR IGNORE INTO agent_preferences(user_id,direct_control) VALUES(?,0)", (uid,))
             if op == "direct" and proposal is None:
                 db.execute("UPDATE agent_preferences SET direct_control=? WHERE user_id=?",
                            (int(form.get("enable") == "yes"), uid))
@@ -123,6 +123,10 @@ def center(proposal=None):
                 else:
                     db.execute("DELETE FROM agent_memory WHERE user_id=? AND topic=?", key)
             elif op == "grant":
+                from . import progression
+
+                if not progression.has_capability("ai_delegation"):
+                    abort(403, progression.locked_message("ai_delegation"))
                 try:
                     budget, count, minutes = (int(form[k]) for k in ("budget", "count", "minutes"))
                 except ValueError:
@@ -254,10 +258,13 @@ def demo(recipe):
 
 def delegated(message):
     """The explicit delegate prefix is parsed locally. Authorization and receipt commit with the execution."""
-    from . import parse_units
+    from . import parse_units, progression
     from .equity import mark_equity
     from .market_series import live_price
 
+    if not progression.has_capability("ai_delegation"):
+        runtime.status("denied")
+        return jsonify(error=progression.locked_message("ai_delegation")), 403
     uid, db = g.user["id"], get_db()
     cmd = coach_actions.command(message) or {}
     try:

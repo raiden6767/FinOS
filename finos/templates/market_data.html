@@ -103,7 +103,24 @@
     <div><dt>Synthetic</dt><dd>{{ 'Yes' if result.meta.is_synthetic else 'No' }}</dd></div>
     <div><dt>Cached</dt><dd>{{ 'Yes' if result.meta.cached else 'No' }}</dd></div>
     <div><dt>Fallback used</dt><dd>{{ 'Yes' if result.meta.fallback_used else 'No' }}</dd></div>
+    <div><dt>Data mode</dt><dd>{{ result.meta.data_mode or result.meta.market_status }}</dd></div>
+    <div><dt>Stale</dt><dd>{{ 'Yes' if result.meta.stale else 'No' }}</dd></div>
+    {% if result.meta.requested_symbol %}<div><dt>Requested symbol</dt><dd>{{ result.meta.requested_symbol }}</dd></div>{% endif %}
+    {% if result.meta.provider_symbol %}<div><dt>Provider symbol</dt><dd>{{ result.meta.provider_symbol }}</dd></div>{% endif %}
   </dl>
+  {% if identity %}
+  <section aria-label="Canonical instrument identity">
+    <h3>Instrument identity</h3>
+    {% if identity.status == 'verified' %}
+    <p>{{ identity.official_name }} · {{ identity.symbol }} · {{ identity.exchange }} · {{ identity.currency }} · {{ identity.country }} · {{ identity.asset_class }} · provider symbol {{ identity.provider_symbol or 'not mapped' }}. <small>{{ identity.provenance }} Last curated check: {{ identity.verified_at }}.</small></p>
+    {% else %}
+    <p class="notice" role="status">{{ identity.note }}</p>
+    {% endif %}
+  </section>
+  {% endif %}
+  {% if result.meta.identity %}
+  <p class="muted">Canonical identity: {{ result.meta.identity.official_name or result.meta.identity.symbol }} · {{ result.meta.identity.exchange or 'unverified exchange' }} · {{ result.meta.identity.currency or 'unknown currency' }} · status {{ result.meta.identity.status }}.</p>
+  {% endif %}
   {% if result.meta.attribution %}<p class="muted">{{ result.meta.attribution }}</p>{% endif %}
   {% if result.meta.license %}<p class="muted">Terms: {{ result.meta.license }}</p>{% endif %}
   {% if result.meta.adjustment_note %}<p class="muted">{{ result.meta.adjustment_note }}</p>{% endif %}

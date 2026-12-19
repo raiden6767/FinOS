@@ -1,0 +1,102 @@
+{% extends 'base.html' %}
+{% block title %}{{ item.title }} · Roadmap · FinOS{% endblock %}
+{% block content %}
+<p><a class="back" href="{{ url_for('roadmap.index') }}">← Learning roadmap</a></p>
+<div class="section-heading">
+  <div>
+    <h1>{{ item.title }}</h1>
+    <p>Level {{ item.level }} · {{ item.level_name }} · {{ item.summary }}</p>
+  </div>
+  {% if req.granted %}<p class="notice success" role="status"><strong>Unlocked.</strong></p>
+  {% elif req.can_reduce %}<p class="notice" role="status">Existing exposure: view and reduce only.</p>{% endif %}
+</div>
+{% if result %}
+<section class="panel" role="status">
+  <h2>Assessment result · {{ result.score }} / {{ result.total }}</h2>
+  <p>{% if result.passed %}Passed at the {{ (result.threshold * 100) | round | int }}% mastery threshold.{% else %}Not passed yet. The mastery threshold is {{ (result.threshold * 100) | round | int }}%. You can retry as many times as you like.{% endif %}{% if not result.essential_ok %} Every essential risk question must be correct.{% endif %}</p>
+  <ol>
+  {% for fb in result.feedback %}
+    <li><strong>{{ 'Correct' if fb.correct else 'Review' }}</strong> — {{ fb.prompt }}{% if fb.essential %} <em>(essential risk question)</em>{% endif %}<br><span class="muted">{{ fb.why }}</span></li>
+  {% endfor %}
+  </ol>
+</section>
+{% endif %}
+<section class="terminal">
+  <h2>Learn the concept</h2>
+  {% for heading, text in item.concepts %}<h3>{{ heading }}</h3><p>{{ text }}</p>{% endfor %}
+</section>
+<section class="panel">
+  <h2>Required lessons</h2>
+  {% if req.lessons %}
+  <ul>
+  {% for lesson in req.lessons %}
+    <li><a href="{{ url_for('learn.lesson', slug=lesson.slug) }}">{{ lesson.title }}</a> · {{ 'completed' if lesson.passed else 'not completed yet' }}</li>
+  {% endfor %}
+  </ul>
+  {% else %}
+  <p>This capability is assessed directly in the assessment below.</p>
+  {% endif %}
+  <h2>Capability assessment</h2>
+  <p>Pass at {{ (threshold * 100) | round | int }}% or higher{% if item.extra_questions %} and answer every essential risk question correctly{% endif %}. Unlimited retries, no penalties.</p>
+  {% if not result %}
+  <form method="post" class="stack">
+    {{ csrf() }}
+    <input type="hidden" name="action" value="assessment">
+    {% for q in items %}
+    <fieldset>
+      <legend>{{ loop.index }}. {{ q.prompt }}{% if q.essential %} <em>(essential risk)</em>{% endif %}</legend>
+      {% for option in q.options %}
+      <label class="check"><input type="radio" name="q{{ loop.index0 }}" value="{{ loop.index0 }}" required> {{ option }}</label>
+      {% endfor %}
+    </fieldset>
+    {% endfor %}
+    <button type="submit">{{ 'Retake assessment' if req.assessment_ok else 'Submit assessment' }}</button>
+  </form>
+  {% endif %}
+</section>
+{% if exercise %}
+<section class="panel" id="exercise">
+  <h2>{{ exercise.title }}</h2>
+  <p>{{ exercise.prompt }}</p>
+  <p class="muted">Isolated educational exercise. It does not change your wallet, positions or trades.</p>
+  {% if req.exercise_ok %}<p class="notice success">Practical exercise completed.</p>{% endif %}
+  {% if exercise_result %}
+  <section class="notice {{ 'success' if exercise_result.passed else 'error' }}" role="status">
+    <strong>{{ 'Correct.' if exercise_result.passed else 'Not quite.' }}</strong> {{ exercise_result.solution }}
+  </section>
+  {% endif %}
+  <form method="post" class="stack">
+    {{ csrf() }}
+    <input type="hidden" name="action" value="exercise">
+    {% if exercise.kind == 'choice' %}
+      {% for choice in exercise.choices %}
+      <label class="check"><input type="radio" name="answer" value="{{ loop.index0 }}" required> {{ choice }}</label>
+      {% endfor %}
+    {% else %}
+      <label>Your answer<input name="answer" inputmode="decimal" required autocomplete="off" maxlength="20"></label>
+    {% endif %}
+    <button type="submit">Check exercise</button>
+  </form>
+</section>
+{% endif %}
+<section class="panel">
+  <h2>Placement check</h2>
+  <p>Already understand this topic? Take the placement assessment. It can bypass the required lessons for this capability, but essential risk questions{% if exercise %} and the practical exercise{% endif %} still apply.</p>
+  <details>
+    <summary>Open placement assessment for {{ item.title }}</summary>
+    <form method="post" class="stack">
+      {{ csrf() }}
+      <input type="hidden" name="action" value="placement">
+      {% for q in items %}
+      <fieldset>
+        <legend>{{ loop.index }}. {{ q.prompt }}{% if q.essential %} <em>(essential risk)</em>{% endif %}</legend>
+        {% for option in q.options %}
+        <label class="check"><input type="radio" name="q{{ loop.index0 }}" value="{{ loop.index0 }}" required> {{ option }}</label>
+        {% endfor %}
+      </fieldset>
+      {% endfor %}
+      <button type="submit">Submit placement assessment</button>
+    </form>
+  </details>
+</section>
+{% endblock %}

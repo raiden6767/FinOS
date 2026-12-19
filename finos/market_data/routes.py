@@ -6,6 +6,7 @@ from flask import Blueprint, abort, current_app, flash, g, jsonify, redirect, re
 
 from .base import InvalidRequest, MarketDataError, MarketDataUnavailable, NoDataError, UnsupportedFeature
 from .integration import convert_history_currency
+from .. import instruments as identities
 
 bp = Blueprint("market_data", __name__)
 
@@ -125,8 +126,10 @@ def research():
             result = _research_request(_engine())
         except MarketDataError as exc:
             error = str(exc)
+    symbol = request.args.get("symbol", "").strip()
     return render_template(
         "market_data.html", result=result, error=error, args=request.args, now=datetime.now(timezone.utc).isoformat(),
+        identity=identities.identity_metadata(symbol) if symbol else None,
         features=("quote", "history", "financials", "news", "dividends", "splits",
                   "orderbook", "search", "convert", "macro"),
     )
@@ -340,5 +343,6 @@ def api_providers():
     if guard:
         return guard
     engine = _engine()
-    return jsonify(ok=True, checked_at=datetime.now(timezone.utc).isoformat(),
-                   providers=engine.provider_statuses(), cache=engine.cache.stats())
+    health = engine.health()
+    return jsonify(ok=True, checked_at=health["checked_at"], providers=health["providers"],
+                   cache=health["cache"], budgets=health["budgets"], fallback=health["fallback"])

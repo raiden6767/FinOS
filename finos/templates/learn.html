@@ -49,8 +49,11 @@
 <details><summary>Explore all learning tools</summary>{% endif %}
 <details class="panel"><summary>Browse learning labs</summary><nav class="school-nav" aria-label="Learning labs" data-learner="{{ g.user.id }}">
 {% for key,title in [('seminar', 'AI seminar'), ('wealth', 'Money plan'), ('valuation', 'Deal desk'), ('firm', 'Client challenge'), ('workspace', 'Market desk'), ('showcase', 'Project guide'),('course','Course & research'),('roadmap','My roadmap'),('analyst','Analyst lab'),('review','Mistake detective'),('exam','Oral exam'),('visual','Visual lab'),('story','From stand to IPO'),('arena','Market arena'),('exchange','Exchange day'),('quant','Strategy research'),('india','India desk'),('access','Reading & voice')] %}
+{% if (key in ('analyst','valuation','firm','course') and can('fundamental_analysis')) or (key == 'quant' and can('strategy_labs')) or (key in ('india','exchange') and can('market_explorer')) or key not in ('analyst','valuation','firm','course','quant','india','exchange') %}
 <a href="/learn/lab/{{ key }}">{{ title }}</a>
+{% endif %}
 {% endfor %}
+<a href="/learn/roadmap">Capability roadmap</a>
 </nav></details>
 <div class="learn-feature-grid">
   <section class="terminal learn-feature handbook" aria-labelledby="book-title">
@@ -95,13 +98,13 @@
 <div class="action-row"><a class="button secondary" href="/practice-hub">Practice plan and final assessment</a>
 <a class="button secondary" href="/learn/study">Study partner · Ask and practice offline</a></div>
 <nav class="study-links" aria-label="Learning labs"><a href="/learn/workshop/plan">Personal study plan and workshops</a>
-<a href="{{ url_for('real_labs.lessons') }}">Real-data lessons</a>
-<a href="{{ url_for('real_labs.strategies') }}">Real-data strategy lab</a>
-<a href="{{ url_for('real_labs.macro_lab') }}">Macro lab</a>
-<a href="{{ url_for('real_labs.fundamentals') }}">Fundamentals lab</a>
-<a href="{{ url_for('real_labs.portfolio_lab') }}">Portfolio lab</a>
+{% if can('market_explorer') %}<a href="{{ url_for('real_labs.lessons') }}">Real-data lessons</a>
 <a href="{{ url_for('real_labs.exercises') }}">Market exercises</a>
-<a href="{{ url_for('real_labs.india') }}">India lab</a></nav>
+<a href="{{ url_for('real_labs.india') }}">India lab</a>{% endif %}
+{% if can('strategy_labs') %}<a href="{{ url_for('real_labs.strategies') }}">Real-data strategy lab</a>{% endif %}
+{% if can('fundamental_analysis') %}<a href="{{ url_for('real_labs.macro_lab') }}">Macro lab</a>
+<a href="{{ url_for('real_labs.fundamentals') }}">Fundamentals lab</a>
+<a href="{{ url_for('real_labs.portfolio_lab') }}">Portfolio lab</a>{% endif %}</nav>
 <section class="learn-block" aria-labelledby="practice-tools">
   <div class="section-heading"><h2 id="practice-tools">Hands-on exercises</h2></div>
   <ul class="learn-exercises">
@@ -109,7 +112,6 @@
       ('learn.trading_lab', 'Order practice', 'Predict a fill, then check the receipt and settlement.'),
       ('learn.desk', 'Analyst desk', 'Read quotes, compare earnings and stress a portfolio with seven terminal exercises.'),
       ('learn.portfolio_challenge', 'Portfolio challenge', 'Allocate virtual cash and compare holding with rebalancing.'),
-      ('learn.company_comparison', 'Company comparison', 'Compare company financials and choose what to research.'),
       ('learn.classroom.market_events', 'Market event simulator', 'See how a fictional event affects different holdings.'),
       ('learn.classroom.decision_replay', 'Decision replay', 'Compare holding and selling on the same price path.'),
       ('learn.classroom.assignment', 'Classroom assignment', 'Save and export your decision and reflection.'),
@@ -118,6 +120,7 @@
     ] %}
     <li><a href="{{ url_for(endpoint) }}"><strong>{{ title }}</strong><span>{{ description }}</span></a></li>
     {% endfor %}
+    {% if can('market_basics') %}<li><a href="{{ url_for('learn.company_comparison') }}"><strong>Company comparison</strong><span>Compare company financials and choose what to research.</span></a></li>{% endif %}
   </ul>
   <nav class="learn-resources" aria-label="Study resources">
     <a href="{{ url_for('learn.classroom.review') }}">Spaced review</a>

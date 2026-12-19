@@ -67,6 +67,7 @@ MIGRATIONS = (
     (55, ROOT / "migrations/055_tutor.sql"),
     (56, ROOT / "migrations/056_lab.sql"),
     (57, ROOT / "migrations/057_journal_image.sql"),
+    (58, ROOT / "migrations/058_progression.sql"),
 )
 
 

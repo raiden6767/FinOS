@@ -20,6 +20,7 @@ DEFAULTS = dict(
     days=30,
     objective="",
     generation=0,
+    direct_control=0,
 )
 SCOPES = {
     "education": (),
@@ -28,11 +29,12 @@ SCOPES = {
     "greeting": (),
     "action": (),
     "lesson": (),
-    "trade": ("review_fill", "trade_summary"),
-    "portfolio": ("portfolio_risk", "trade_summary"),
-    "performance": ("trade_summary", "review_fill"),
-    "history": ("activity_history", "review_fill", "trade_summary"),
-    "learning": ("activity_history",),
+    "trade": ("review_fill", "trade_summary", "recent_trades", "search_trades", "get_trade", "rejected_orders", "journal_entries"),
+    "portfolio": ("portfolio_risk", "trade_summary", "portfolio_summary", "position_details"),
+    "performance": ("trade_summary", "review_fill", "recent_trades"),
+    "history": ("activity_history", "review_fill", "trade_summary", "recent_trades", "search_trades"),
+    "learning": ("activity_history", "learning_progress", "unlocked_capabilities", "lesson_recommendations"),
+    "cash": ("cash_status", "rejected_orders", "activity_history", "trade_summary"),
     "backtest": ("explain_backtest",),
     "quote": ("get_quote",),
     "price_history": ("get_history", "compare_assets"),
@@ -49,25 +51,40 @@ PRIVATE = {
     "learning",
     "backtest",
     "replay",
+    "cash",
 }
 MARKET = {"quote", "price_history", "fundamentals", "economics", "news", "exercise"}
 PATTERNS = [
     ("greeting", r"^(?:hi|hello|hey|good morning|thanks)[!. ]*$"),
     (
+        "cash",
+        r"available cash|buying power|unsettled|reserved cash|why.*cash.*(?:unavailable|reserved|pending|stuck|not available)|"
+        r"what happened to my (?:cash|money|available cash)|where is my (?:cash|money)|cash balance|why can.t i spend",
+    ),
+    (
         "trade",
-        r"last (?:trade|order|sale|purchase)|trade fail|order reject|my (?:trade|sale|fill)\b|went wrong|why.*(?:reject|sell|buy)",
+        r"\brate (?:my|the|this) (?:last |recent )?(?:[a-z0-9. ]{0,30}?)?(?:trades?|orders?|purchases?|sales?|buys?|fills?)\b|"
+        r"\b(?:review|compare|analyse|analyze) (?:my|the|this) (?:[a-z0-9. ]{0,30}?)?(?:trades?|orders?|purchases?|sales?|fills?)\b|"
+        r"\bhow (?:was|did) (?:my|the|this) (?:last |recent )?(?:trade|order|purchase|sale|fill|i do)\b|"
+        r"\bdid i (?:make|do) (?:a )?(?:good|bad|wise) (?:decision|trade|choice)\b|"
+        r"\bwhy did i (?:lose|win|make|gain)\b|"
+        r"\bexplain (?:my|the|this) (?:recent |last )?(?:purchase|buy|sale|trade|order|loss|gain)\b|"
+        r"last (?:trade|order|sale|purchase|fill)|trade fail|order reject(?:ed)?|"
+        r"my (?:trade|sale|fill|purchase|order)\b|went wrong|why.*(?:reject|sell|buy)|"
+        r"mistakes? did i make|what (?:went|was) wrong|order (?:rejected|failed|cancelled)|"
+        r"(?:review|rate|explain|show|get|check|inspect|about)\s+(?:trade|fill|order)\s*(?:id\s*)?#?\s*\d+\b",
     ),
     (
         "performance",
-        r"performance|win rate|all my trades|total.*(?:profit|loss|fees)|trading statistics",
+        r"performance|win rate|all my trades|total.*(?:profit|loss|fees)|trading statistics|how much (?:did|have) i (?:make|made|lose|lost|earn|earned)",
     ),
     (
         "portfolio",
-        r"my (?:portfolio|holdings|positions|balance|exposure|[a-z0-9.]+ position)|concentration|drawdown.*my|portfolio risk",
+        r"how is my portfolio(?: doing)?|my (?:portfolio|holdings|positions|balance|exposure|[a-z0-9.]+ position)|concentration|drawdown.*my|portfolio risk",
     ),
     (
         "learning",
-        r"my (?:mastery|assessment|weak|progress|mistake|quiz|calculator|calculation)|learn next|study next|keep getting|repeated|misunderstand",
+        r"my (?:mastery|assessment|weak|progress|mistake|quiz|calculator|calculation)|learn next|study next|what should i learn|what to learn|next lesson|keep getting|repeated|misunderstand",
     ),
     ("backtest", r"my backtest|backtest.*(?:poor|result|underperform)"),
     (
@@ -135,6 +152,8 @@ def classify(message, page=""):
         text,
     ) and match(text):
         return "tutorial"
+    if re.search(r"\b(?:what have i done|what did i do|my (?:activity|history))\b", text):
+        return "history"
     for name, pattern in PATTERNS:
         if not re.search(pattern, text):
             continue
@@ -143,6 +162,7 @@ def classify(message, page=""):
             and not personal
             and not re.search(
                 r"\b(last (?:trade|sale|order|purchase)|learn next|study next|went wrong|order rejected)\b"
+                r"|^(?:review|rate|explain|show|get|check|inspect|about)\s+(?:trade|fill|order)\s*(?:id\s*)?#?\s*\d+\b"
                 r"|^(?:review|analyze|analyse|show|check|summarize) (?:portfolio risk|performance|win rate|concentration)\b",
                 text,
             )
@@ -223,48 +243,257 @@ def memories():
     ]
 
 
-def investigate(intent, message, page):
+def _trade_symbols_in(message):
+    """Resolve explicit tickers and company names mentioned in a message."""
+    from .content import ASSETS
+
+    found = []
+    text = message or ""
+    low = text.casefold()
+    for token in re.findall(r"[A-Za-z][A-Za-z0-9.\-]{0,19}", text):
+        upper = token.upper()
+        if upper in ASSETS and re.search(rf"(?<![A-Za-z0-9]){re.escape(token)}(?![A-Za-z0-9])", text):
+            found.append(upper)
+    from .instruments import TRADE_ALIASES
+
+    for phrase, symbol in TRADE_ALIASES.items():
+        if symbol in ASSETS and re.search(rf"\b{re.escape(phrase)}\b", low):
+            found.append(symbol)
+    stop = {"the", "and", "for", "market", "index", "fund", "etf", "inc", "corp", "company", "limited", "ltd", "bank", "group", "global", "capital", "first", "united", "general", "american", "international", "total", "gold", "silver", "oil", "gas", "vanguard", "ishares", "spdr", "fidelity", "select", "sector", "small", "large", "broad", "mid", "short", "long", "stock", "stocks", "tech", "technology", "energy", "finance", "financial", "health", "consumer", "digital", "systems", "solutions", "industries", "holdings", "trust", "notes", "bond", "bonds", "crypto"}
+    for asset in ASSETS.values():
+        name_low = asset.name.casefold()
+        if len(name_low) >= 4 and name_low in low:
+            found.append(asset.symbol)
+            continue
+        words = [w for w in re.split(r"[^A-Za-z0-9]+", asset.name) if len(w) >= 5 and w.casefold() not in stop]
+        if words and re.search(rf"\b{re.escape(words[0].casefold())}\b", low):
+            found.append(asset.symbol)
+    return list(dict.fromkeys(found))
+
+
+def _trade_row_for_symbol(db, uid, symbol, loss_only=False):
+    if loss_only:
+        return db.execute(
+            "SELECT t.id FROM trades t WHERE t.user_id=? AND t.symbol=? AND t.side='sell' "
+            "AND (SELECT COALESCE(SUM(m.proceeds-m.cost),0) FROM spot_lot_matches m WHERE m.sell_id=t.id) < 0 "
+            "ORDER BY t.id DESC LIMIT 1",
+            (uid, symbol),
+        ).fetchone()
+    return db.execute(
+        "SELECT id FROM trades WHERE user_id=? AND symbol=? ORDER BY id DESC LIMIT 1",
+        (uid, symbol),
+    ).fetchone()
+
+
+def _resolve_trade(message, page, history):
+    """Resolve trade context in the documented order.
+
+    Explicit id -> interface selection -> recent conversation -> named asset ->
+    most recent executed trade. Returns (trade_id, symbol, clarification, finding).
+    """
     uid, db = g.user["id"], get_db()
-    if intent == "trade":
-        if page.startswith("/real-trading") or "paper" in message.lower():
-            row = db.execute(
-                "SELECT symbol,side,status,units_milliunits,currency,fee_minor,submitted_at,meta_json "
-                "FROM real_orders WHERE user_id=? ORDER BY id DESC LIMIT 1",
-                (uid,),
-            ).fetchone()
-            if not row:
-                return {"finding": "No sourced paper order recorded."}
-            data = dict(row)
-            meta = json.loads(data.pop("meta_json"))
-            data["reason"] = str(meta.get("rejection", ""))[:160]
-            return data
-        include_plan = bool(re.search(r"\b(?:plan|journal)\b", message, re.I))
-        if page.startswith("/fills/") and not re.search(
-            r"last|latest", message, re.IGNORECASE
-        ):
-            trade = facts.fill_details(
-                int(page.split("/")[-1]), include_plan=include_plan
-            )
+    last_requested = bool(re.search(r"\b(?:last|latest|recent)\s+(?:trade|fill|purchase|sale|order)\b", message, re.I))
+    explicit = re.search(r"\b(?:trade|fill|order)\s*(?:id\s*)?#?\s*(\d{1,12})\b", message, re.I)
+    if explicit and not last_requested:
+        return int(explicit.group(1)), None, None, None
+    if page.startswith("/fills/") and page.split("/")[-1].isdigit() and not re.search(r"\b(?:last|latest|recent)\b", message, re.I):
+        return int(page.split("/")[-1]), None, None, None
+    follow = bool(re.search(r"(?:^|[\s,.])(?:why|what about|how|explain|it|that|this|fees|risk|more|instead|should)(?:[\s,.?!]|$)", message, re.I)) or len(message.split()) <= 5
+    named = _trade_symbols_in(message)
+    if not named and follow and history:
+        for turn in reversed(history):
+            text = str(turn.get("text", ""))
+            explicit_old = re.search(r"\b(?:trade|fill|order)\s*(?:id\s*)?#?\s*(\d{1,12})\b", text, re.I)
+            if explicit_old:
+                return int(explicit_old.group(1)), None, None, None
+            old = _trade_symbols_in(text)
+            if old:
+                named = old
+                break
+            if re.search(r"\b(?:paper|sourced)\b", text, re.I) and re.search(r"\b(?:trade|fill|order)\b", text, re.I):
+                return None, None, None, "paper"
+    if named:
+        with_trades = [symbol for symbol in named if _trade_row_for_symbol(db, uid, symbol) or _trade_row_for_symbol(db, uid, symbol, loss_only=True)]
+        if len(with_trades) > 1:
+            options = []
+            for symbol in with_trades[:2]:
+                row = _trade_row_for_symbol(db, uid, symbol) or _trade_row_for_symbol(db, uid, symbol, loss_only=True)
+                row = db.execute("SELECT id, side, symbol FROM trades WHERE id=?", (row[0],)).fetchone() if row else None
+                if row:
+                    kind = "purchase" if row["side"] == "buy" else "sale"
+                    asset = facts.ASSETS.get(symbol)
+                    options.append(f"your {(asset.name if asset else symbol)} {kind}")
+            if len(options) > 1:
+                question = "Do you mean " + " or ".join(options) + "?"
+                return None, None, question, None
+        if len(with_trades) == 1:
+            named = with_trades
         else:
-            row = db.execute(
-                "SELECT id FROM trades WHERE user_id=? ORDER BY id DESC LIMIT 1", (uid,)
-            ).fetchone()
-            trade = (
-                facts.fill_details(row[0], include_plan=include_plan) if row else None
-            )
-        if trade:
-            trade["alternative"] = facts.trade_alternative(
-                trade["gross_value_cents"], trade["side"], trade["realized_gain_cents"]
-            )
-            plans = trade.pop("journal_plans", [])
-            if include_plan:
-                trade["plan"] = plans[:1]
-            trade["fifo_lots"] = trade["fifo_lots"][:3]
+            return None, named[0], None, f"No completed practice trade was recorded for {named[0]} yet."
+    if explicit and not named and not last_requested:
+        return int(explicit.group(1)), None, None, None
+    loss = bool(re.search(r"\b(?:lose|lost|loss|why did i lose)\b", message, re.I))
+    if not named and loss:
+        row = db.execute(
+            "SELECT t.id FROM trades t WHERE t.user_id=? AND t.side='sell' "
+            "AND (SELECT COALESCE(SUM(m.proceeds-m.cost),0) FROM spot_lot_matches m WHERE m.sell_id=t.id) < 0 "
+            "ORDER BY t.id DESC LIMIT 1",
+            (uid,),
+        ).fetchone()
+        if row:
+            return row["id"], None, None, None
+    if named:
+        row = _trade_row_for_symbol(db, uid, named[0])
+        if row:
+            return row["id"], named[0], None, None
+    # Recent conversation might have named an asset when the current turn did not.
+    if not named and history and follow:
+        for turn in reversed(history):
+            old = _trade_symbols_in(str(turn.get("text", "")))
+            for symbol in old:
+                row = _trade_row_for_symbol(db, uid, symbol)
+                if row:
+                    return row["id"], symbol, None, None
+    row = db.execute("SELECT id FROM trades WHERE user_id=? ORDER BY id DESC LIMIT 1", (uid,)).fetchone()
+    return (row["id"], None, None, None) if row else (None, None, None, "none")
+
+
+def _trade_evidence(message, page, history):
+    from . import trade_review  # noqa: PLC0415
+
+    from .content import ASSETS as TRADE_ASSETS
+
+    uid, db = g.user["id"], get_db()
+    paper = page.startswith("/real-trading") or bool(re.search(r"\b(?:paper|sourced)\b", message, re.I))
+    if paper:
+        order = db.execute(
+            "SELECT id,symbol,asset_class,side,order_type,status,units_milliunits,currency,limit_price_micro,"
+            "fee_minor,submitted_at,executed_at,meta_json FROM real_orders WHERE user_id=? ORDER BY id DESC LIMIT 1",
+            (uid,),
+        ).fetchone()
+        fill = db.execute(
+            "SELECT id,order_id,symbol,side,units_milliunits,price_micro,currency,fee_minor,realized_pnl_minor,"
+            "executed_at FROM real_fills WHERE user_id=? ORDER BY id DESC LIMIT 1",
+            (uid,),
+        ).fetchone()
+        if not order and not fill:
+            return {"last_fill": None, "trade_review": None, "mode": "paper", "has_trades": False,
+                    "finding": "You have not completed a sourced paper trade yet."}
+        data = {"mode": "paper"}
+        if fill:
+            data["last_paper_fill"] = dict(fill)
+            data["finding"] = "Sourced paper fill records use minor currency units and micro prices."
+        if order:
+            info = dict(order)
+            try:
+                meta = json.loads(info.pop("meta_json") or "{}")
+            except ValueError:
+                meta = {}
+            info["reason"] = str(meta.get("rejection", ""))[:200]
+            info["meta"] = {k: meta[k] for k in list(meta)[:6] if k in ("rejection", "note", "source", "as_of", "delayed", "stale")}
+            data["last_paper_order"] = info
+        return data
+
+    trade_id, symbol, clarification, finding = _resolve_trade(message, page, history)
+    if clarification:
+        return {"clarification": clarification, "finding": clarification, "last_fill": None}
+    if finding == "paper":
+        return {"last_fill": None, "finding": "Tell me which paper order or fill you want to review."}
+    if finding == "none" or (trade_id is None and finding is None):
         recent = next((r for r in memories() if r["topic"] == "order rejection"), None)
         return {
-            "last_fill": trade,
+            "last_fill": None,
+            "trade_review": None,
+            "has_trades": False,
             "recorded_rejection": recent,
-            "finding": "Compare timestamps. A loss alone does not prove a mistake.",
+            "finding": "You haven't completed a practice trade yet. I can guide you through your first one.",
+        }
+    if finding and trade_id is None:
+        recent = next((r for r in memories() if r["topic"] == "order rejection"), None)
+        return {"last_fill": None, "trade_review": None, "has_trades": bool(db.execute("SELECT 1 FROM trades WHERE user_id=? LIMIT 1", (uid,)).fetchone()),
+                "recorded_rejection": recent, "finding": finding}
+    trade = facts.fill_details(trade_id, include_plan=True)
+    if trade is None:
+        recent = next((r for r in memories() if r["topic"] == "order rejection"), None)
+        return {"last_fill": None, "trade_review": None, "has_trades": False,
+                "recorded_rejection": recent,
+                "finding": "No trade with that identifier was found in your account."}
+    trade["alternative"] = facts.trade_alternative(trade["gross_value_cents"], trade["side"], trade["realized_gain_cents"])
+    plans = trade.pop("journal_plans", [])
+    trade["plan"] = plans[:1]
+    trade["fifo_lots"] = trade["fifo_lots"][:3]
+    review = trade_review.build_review({**trade, "journal_plans": plans})
+    evidence = {
+        "last_fill": trade,
+        "trade_review": review,
+        "recorded_rejection": next((r for r in memories() if r["topic"] == "order rejection"), None),
+        "finding": "Compare timestamps and recorded evidence. A profit or loss alone does not prove a good or bad decision.",
+    }
+    if review:
+        evidence["trade_review_text"] = trade_review.format_review(review)
+    if re.search(r"\b(?:mistakes?|today|recent|all my|trades)\b", message, re.I):
+        rows = db.execute("SELECT id FROM trades WHERE user_id=? ORDER BY id DESC LIMIT 3", (uid,)).fetchall()
+        summaries = []
+        for row in rows:
+            detail = facts.fill_details(row["id"], include_plan=True)
+            if detail:
+                plans2 = detail.get("journal_plans") or []
+                detail.pop("journal_plans", None)
+                item_review = trade_review.build_review({**detail, "journal_plans": plans2})
+                if item_review:
+                    summaries.append({
+                        "fill_id": item_review["fill_id"], "symbol": item_review["symbol"],
+                        "side": item_review["side"], "rating": item_review["rating"],
+                        "outcome": item_review["outcome"], "improve": item_review["improve"][:1],
+                    })
+        evidence["recent_fill_reviews"] = summaries
+    return evidence
+
+
+def investigate(intent, message, page, history=()):
+    uid, db = g.user["id"], get_db()
+    if intent == "trade":
+        return _trade_evidence(message, page, history)
+    if intent == "cash":
+        from .spot import available_cash, reserved_cash
+        from .settlement import pending_cash
+        from .derivs import short_collateral
+
+        wallet = db.execute("SELECT cash FROM users WHERE id=?", (uid,)).fetchone()
+        cash = wallet["cash"] if wallet else 0
+        open_orders = db.execute(
+            "SELECT id,symbol,side,order_type,status,units,limit_price,stop_price,submitted_at FROM spot_limits "
+            "WHERE user_id=? AND status='open' ORDER BY id DESC LIMIT 10", (uid,)
+        ).fetchall()
+        rejected = db.execute(
+            "SELECT id,symbol,side,order_type,status,currency,submitted_at,meta_json FROM real_orders "
+            "WHERE user_id=? AND status IN ('rejected','cancelled','expired') ORDER BY id DESC LIMIT 3", (uid,)
+        ).fetchall()
+        rejections = []
+        for row in rejected:
+            item = dict(row)
+            try:
+                meta = json.loads(item.pop("meta_json") or "{}")
+            except ValueError:
+                meta = {}
+            item["reason"] = str(meta.get("rejection", ""))[:200]
+            rejections.append(item)
+        entries = [dict(row) for row in db.execute(
+            "SELECT j.created_at,j.kind,e.amount AS amount_cents FROM cash_journals j "
+            "JOIN cash_entries e ON e.journal_id=j.id WHERE j.user_id=? AND j.posted=1 AND e.account='wallet' "
+            "ORDER BY j.id DESC LIMIT 8", (uid,)
+        )]
+        return {
+            "cash_cents": cash,
+            "buying_power_cents": available_cash(db, uid, cash),
+            "unsettled_cash_cents": pending_cash(db, uid),
+            "reserved_cash_cents": reserved_cash(db, uid),
+            "short_collateral_cents": short_collateral(db, uid),
+            "open_orders": [dict(row) for row in open_orders],
+            "recent_rejections": rejections,
+            "recorded_rejection": next((r for r in memories() if r["topic"] == "order rejection"), None),
+            "recent_wallet_entries": entries,
+            "note": "integer cents; buying power = cash minus unsettled proceeds reservations and reserved cash.",
         }
     if intent == "portfolio":
         from .content import ASSETS
@@ -300,9 +529,33 @@ def investigate(intent, message, page):
             peak = max(balance, peak)
             worst = max(worst, 1 - balance / peak if peak else 0)
         total = sum(v for v, _ in positions)
+        from .derivs import extra_equity
+        from .spot import available_cash, reserved_cash
+        from .settlement import pending_cash
+
+        cash = g.user["cash"]
+        equity = cash + total + extra_equity(db, uid, stage)
+        realized = db.execute(
+            "SELECT COALESCE(SUM(m.proceeds-m.cost),0) FROM spot_lot_matches m JOIN trades t ON t.id=m.sell_id WHERE t.user_id=?",
+            (uid,),
+        ).fetchone()[0]
+        costs = {}
+        try:
+            from .inventory import spot_costs
+
+            costs = spot_costs(db, uid)
+        except Exception:  # noqa: BLE001
+            costs = {}
+        unrealized = sum(value - costs.get(s, 0) for value, s in positions)
         return {
             "spot_value_cents": total,
-            "cash_cents": g.user["cash"],
+            "cash_cents": cash,
+            "equity_cents": equity,
+            "buying_power_cents": available_cash(db, uid, cash),
+            "unsettled_cash_cents": pending_cash(db, uid),
+            "reserved_cash_cents": reserved_cash(db, uid),
+            "realized_gain_cents": realized,
+            "unrealized_gain_cents": unrealized,
             "largest_spot_weights_pct": {
                 s: round(v * 100 / total, 2) for v, s in positions[:5]
             }
@@ -316,6 +569,7 @@ def investigate(intent, message, page):
             "paper" if "paper" in message.lower() else "synthetic"
         )
     if intent == "learning":
+        from . import progression
         from .practice_hub import ranks
 
         recommended = ranks()[:3]
@@ -327,6 +581,8 @@ def investigate(intent, message, page):
             "focus": recommended[0]["name"],
             "level": state.get("level", "Beginner"),
             "patterns": memories()[:3],
+            "capabilities": progression.current_level_summary(uid),
+            "next_capability": progression.current_level_summary(uid)["next"],
         }
     if intent == "backtest":
         row = db.execute(
@@ -372,8 +628,24 @@ def route(message, page="", history=()):
     if intent == "greeting":
         return context
     prefs = preferences()
+    if has_request_context() and g.get("user") and (
+        intent in PRIVATE
+        or intent == "learning"
+        or re.search(
+            r"\b(?:can i|am i|unlock|locked|roadmap|my level|ready for|access|available to me|"
+            r"what should i learn|next lesson|options?|futures?|short selling|margin|leverage|"
+            r"backtesting?|derivatives?|etfs?|mutual funds?|bonds?|crypto|forex|ipo|"
+            r"advanced orders?|technical indicators?|algorithmic|auto(?:nomo|matic|mated)? trading)\b",
+            message, re.I,
+        )
+    ):
+        from . import progression
+
+        context["learner_capabilities"] = progression.current_level_summary(g.user["id"])
+    if re.search(r"\b(?:explain more|more detail|in detail|tell me more|go deeper|detailed|step by step)\b", message, re.I):
+        context["detail_requested"] = True
     if intent in PRIVATE and prefs["sharing"] and prefs["personalize"]:
-        context["evidence"] = investigate(intent, message, page)
+        context["evidence"] = investigate(intent, message, page, history)
         context["as_of_utc"] = datetime.now(timezone.utc).isoformat()
     if intent == "tutorial":
         context["tutorial"] = guide(match(message))
@@ -388,7 +660,7 @@ def route(message, page="", history=()):
         and prefs["memory"]
         and history
         and re.search(
-            r"^(?:why[?.! ]*$|(?:i am confused|i.m confused|i don.t understand|i still don.t get it|still unclear|make it simpler|give me an example|go deeper|simplify that|explain again)[?.! ]*$|(?:explain|expand|clarify|repeat|show|what about|how about|what does|can you explain) (?:it|that|this|the previous|those|more)\b|tell me more|go on)",
+            r"^(?:why[?.! ]*$|(?:i am confused|i.m confused|i don.t understand|i still don.t get it|still unclear|make it simpler|give me an example|go deeper|simplify that|explain again|explain more|more detail)[?.! ]*$|(?:explain|expand|clarify|repeat|show|what about|how about|what does|can you explain) (?:it|that|this|the previous|those|more)\b|tell me more|go on)",
             message,
             re.IGNORECASE,
         )
@@ -435,17 +707,21 @@ def project(context, key):
                 "permission",
                 "sections",
                 "tutorial",
+                "learner_capabilities",
+                "detail_requested",
             )
         }
     priority = (
         "learner_message",
         "intent",
         "permission",
+        "learner_capabilities",
         "evidence",
         "as_of_utc",
         "page",
         "tutorial",
         "conversation_so_far",
+        "detail_requested",
     )
     if "learner_message" in context:
         allowed = {
@@ -459,6 +735,8 @@ def project(context, key):
             "lesson_level",
             "lesson_intro",
             "lesson_minutes",
+            "learner_capabilities",
+            "detail_requested",
         }
         intent = classify(context["learner_message"], context.get("page", ""))
         if intent in PRIVATE:

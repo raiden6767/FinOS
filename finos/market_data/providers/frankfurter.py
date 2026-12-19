@@ -22,7 +22,7 @@ def parse_pair(symbol):
 class FrankfurterProvider(Provider):
     name = "frankfurter"
     label = "Frankfurter (ECB reference rates)"
-    homepage = "https://www.frankfurter.app"
+    homepage = "https://frankfurter.dev"
     env_vars = ()
     requires_key = False
     capabilities = ("quote", "history", "convert")
@@ -30,7 +30,7 @@ class FrankfurterProvider(Provider):
     license_note = "ECB reference rates are published for reference; they are not transaction rates."
     rate_limit = (30, 60.0)
     timeout = 15
-    BASE = "https://api.frankfurter.app"
+    BASE = "https://api.frankfurter.dev/v1"
 
     def _rate(self, base, quote, date_value=None):
         base, quote = normalize_symbol(base), normalize_symbol(quote)

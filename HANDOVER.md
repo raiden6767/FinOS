@@ -110,3 +110,8 @@ A model provider is optional. The test endpoint replies with fixed JSON. It vali
 All 360 pytest cases passed when run by module. After the final UI edits, the focused suite passed 25 cases. Chromium completed the stop-loss demo, guided replay, crash lab with undo, exam through grading, chart keyboard inspection and desktop layout checks. A separate axe-core 4.10.3 scan reported no violations on the practice plan, assessment, tutor controls, usage and settings screens. This is automated coverage only.
 
 The disposable load run used 1,000 fills, 97 positions and 25 requests to each of four pages. Median Flask response times were 24.9 ms for Portfolio, 19.7 ms for Orders, 19.0 ms for the practice plan and 27.8 ms for tutor controls. Reconciliation and the restore rehearsal passed. Native cross-document transitions produced an intermittent Chromium abort and were removed. CSS page entry transitions remain enabled.
+
+
+## Migration 58: progressive learning and tutor policy
+
+Migration 58 adds capability grants, assessments, practical exercises, unlock events, instrument identities, provider usage records and tutor tool audit records. Schema migration versions are 1..58. inos/progression.py enforces capabilities on server routes, trading asset classes/order types, tutor actions and delegated AI execution. New accounts start with foundation capabilities and direct AI control off. docs/PROGRESSIVE_LEARNING.md, docs/TUTOR_POLICY.md and docs/MARKET_DATA_AUDIT.md document the capability map, centralized tutor policy/root-cause fix and provider audit. New acceptance tests are in 	ests/test_progression.py, 	ests/test_tutor_review.py and 	ests/test_market_accuracy.py.

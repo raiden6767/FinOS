@@ -36,6 +36,8 @@
 <p>For this login only. Type “delegate buy 1 AAPL” in chat to execute immediately. Cash only, no borrowing. Each market fill consumes its full value plus fees from the cumulative limit. Ordinary commands require confirmation unless direct control is enabled.</p>
 {% if grant %}<p>{{ grant.category }} · ${{ grant.remaining/100 }} remaining · {{ grant.operations }} operations left · sales {{ 'on' if grant.sell else 'off' }} · cancellations {{ 'on' if grant.cancel else 'off' }}</p>
 <form method="post">{{ csrf() }}<button name="op" value="revoke">Revoke access</button></form>
+{% elif not can('ai_delegation') %}
+<p class="notice" role="status">AI delegation is locked. Complete the AI delegation prerequisites on the <a href="{{ url_for('roadmap.capability', key='ai_delegation') }}">learning roadmap</a>. Even after unlocking, execution permission stays off until you explicitly authorize limits here.</p>
 {% else %}
 <form method="post" class="stack">{{ csrf() }}
 <label>Asset category <select name="category"><option>Stock</option><option>ETF</option></select></label>
