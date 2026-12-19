@@ -2,7 +2,7 @@
 {% block title %}Portfolio · FinOS{% endblock %}
 {% block content %}
 <p><a href="/learn/workshop/review">Performance calendar</a> · <a href="/learn/workshop/career">Blind portfolios</a></p>
-<div class="section-heading"><h1>Portfolio</h1><div class="watch-actions"><a class="button secondary" href="{{ url_for('spot_orders') }}">Orders</a><a class="button secondary" href="{{ url_for('journal.index') }}">Trading journal</a><a class="button secondary" href="{{ url_for('reports.index') }}">Reports</a><a class="button" href="{{ url_for('markets') }}">Browse markets</a></div></div>
+<div class="section-heading"><h1>Portfolio</h1><div class="watch-actions">{% if nav_allowed('spot_orders') %}<a class="button secondary" href="{{ url_for('spot_orders') }}">Orders</a>{% endif %}<a class="button secondary" href="{{ url_for('journal.index') }}">Trading journal</a><a class="button secondary" href="{{ url_for('reports.index') }}">Reports</a>{% if nav_allowed('markets') %}<a class="button" href="{{ url_for('markets') }}">Browse markets</a>{% else %}<a class="button" href="{{ url_for('roadmap.capability', key='market_basics') }}">Unlock market basics</a>{% endif %}</div></div>
 {% if undo %}<form method="post" action="/portfolio/undo">{{ csrf() }}<input type="hidden" name="snapshot" value="{{ undo.snapshot }}"><button class="button secondary">Undo last session advance</button></form>{% endif %}
 {% if dividends %}<section class="terminal"><h2>Recent replay dividends</h2><p>Separate historical wallets. Only credited payments appear.</p>{% for d in dividends %}<p>{{ d.credited_on }} · Replay {{ d.workspace_id }} · {{ d.symbol }} · {{ d.amount|money }}</p>{% endfor %}</section>{% endif %}
 <dl class="metrics stats">

@@ -9,8 +9,11 @@
   <a class="button secondary" href="{{ url_for('catalog') }}">Imported catalog</a>
 </div>
 <nav class="school-nav" aria-label="Trading simulations"><a href="/learn/lab/workspace">Market desk</a><a href="/learn/lab/exchange">Exchange day</a><a href="/learn/lab/quant">Strategy research</a><a href="/learn/lab/arena">Historical challenges &amp; breaking news</a><a href="/learn/lab/india">India dealing desk</a><a href="/learn/lab/review">Trading behavior</a></nav>
-{% if first_run %}<section class="terminal spotlight" aria-label="Getting started"><h2>Getting started</h2>
-  <ol class="glossary"><li><strong>1</strong> Pick an instrument below and place a practice order.</li><li><strong>2</strong> Press Advance market to move through the four sessions and watch prices change.</li><li><strong>3</strong> Check Portfolio for profit, loss and risk. Options and short selling are under Instruments.</li></ol></section>{% endif %}
+{% if first_run and can('stock_trading') %}<section class="terminal spotlight" aria-label="Getting started"><h2>Getting started</h2>
+  <ol class="glossary"><li><strong>1</strong> Pick an instrument below and place a practice order.</li><li><strong>2</strong> Press Advance market to move through the four sessions and watch prices change.</li><li><strong>3</strong> Check Portfolio for profit, loss and risk.</li></ol></section>{% elif not can('stock_trading') %}
+<section class="terminal spotlight" aria-label="Getting started"><h2>Explore stocks</h2>
+  <p>Open a stock profile to learn about the company and its price. To place a practice order, first unlock <a href="{{ url_for('roadmap.capability', key='stock_trading') }}">guided stock trading</a>.</p>
+</section>{% endif %}
 <section class="terminal spotlight" aria-label="Market instruments">
 <nav class="market-views" aria-label="Market lists">
   <a href="{{ url_for('markets', region=region or none, q=query or none, kind=kind or none) }}"{% if not watching %} aria-current="page"{% endif %}>All instruments</a>
@@ -39,7 +42,7 @@
 </form>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Instruments">
   <table>
-    <thead><tr><th scope="col">Instrument</th><th scope="col">Type</th><th scope="col" class="number">Price</th><th scope="col" class="number">Change</th><th scope="col"><span class="sr-only">Trend</span></th><th scope="col">Order</th><th scope="col">Watchlist</th></tr></thead>
+    <thead><tr><th scope="col">Instrument</th><th scope="col">Type</th><th scope="col" class="number">Price</th><th scope="col" class="number">Change</th><th scope="col"><span class="sr-only">Trend</span></th><th scope="col">Action</th><th scope="col">Watchlist</th></tr></thead>
     <tbody>
       {% for asset in assets %}
         <tr><th scope="row"><a class="market-symbol" href="{{ url_for('ticket', symbol=asset.symbol) }}"><strong class="ticker">{{ asset.symbol }}</strong><small>{{ asset.name }}{% if asset.symbol in regions %} · {{ regions[asset.symbol] }}{% endif %}</small></a></th><td><span class="tag">{{ asset.kind }}</span></td>
@@ -47,7 +50,7 @@
           {% set change = changes.get(asset.symbol) %}
           <td class="number"><span class="chip {{ 'gain' if change and change > 0 else 'loss' if change and change < 0 else '' }}">{{ '%+.2f%%' | format(change) if change is not none else '—' }}</span></td>
           <td class="spark-cell"><svg class="spark {{ 'down' if change and change < 0 else '' }}" viewBox="0 0 96 28" aria-hidden="true"><polyline pathLength="1" points="{{ spark(asset) }}"/></svg></td>
-          <td><a class="trade-link" href="{{ url_for('ticket', symbol=asset.symbol) }}">Trade<span class="sr-only"> {{ asset.symbol }}</span></a></td>
+          <td><a class="trade-link" href="{{ url_for('ticket', symbol=asset.symbol) }}">{{ 'Trade' if can_order(asset.symbol) or can_order(asset.symbol, 'sell') else 'View profile' }}<span class="sr-only"> {{ asset.symbol }}</span></a></td>
           <td>
             <form class="watch-actions" action="{{ url_for('watchlist.update', symbol=asset.symbol) }}" method="post">{{ csrf() }}
               <input type="hidden" name="view" value="{{ 'watchlist' if watching else '' }}">
