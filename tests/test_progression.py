@@ -91,6 +91,34 @@ class ProgressionTests(unittest.TestCase):
             self.assertNotIn(label, nav)
         self.assertIn("/learn/roadmap", page)
 
+    def test_market_filters_follow_asset_unlocks(self):
+        self.raw_register("market_filters")
+        self.unlock("market_basics")
+        self.assertNotIn(b'value="Future"', self.client.get("/markets").data)
+        self.unlock("stock_trading")
+        self.assertIn(b"Assessment passed", self.answer_capability("futures").data)
+        self.assertEqual(self.client.get("/markets/ES").status_code, 403)
+        for path in ("/markets", "/markets?view=watchlist"):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 200)
+                self.assertIn(b'value="Stock"', response.data)
+                self.assertNotIn(b'kind=Future', response.data)
+                self.assertNotIn(b'value="Future"', response.data)
+                self.assertNotIn(b'value="Crypto"', response.data)
+
+        exercise = progression.EXERCISES["futures_scenario"]
+        result = self.post("/learn/roadmap/futures", action="exercise", answer=exercise["answer"])
+        self.assertIn(b"Exercise passed", result.data)
+        self.assertEqual(self.client.get("/markets/ES").status_code, 200)
+        for path in ("/markets", "/markets?view=watchlist"):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 200)
+                self.assertIn(b'kind=Future', response.data)
+                self.assertIn(b'value="Future"', response.data)
+                self.assertNotIn(b'value="Crypto"', response.data)
+
     def test_ac03_direct_locked_routes_denied_with_education_step(self):
         self.raw_register("routeuser")
         for path in ("/options", "/shorts", "/labs/", "/replay", "/charts", "/analytics"):
