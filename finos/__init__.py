@@ -462,6 +462,7 @@ def create_app(config=None):
         if not watching:
             selected = selected[(page - 1) * size:page * size]
         return render_template("markets.html", assets=selected, region=region, regions=REGIONS, page=page, pages=pages, query=query, kind=kind, sort=sort,
+                               visible_kinds=kinds,
                                stage=MARKET_STAGES[stage], changes=changes, watching=watching, watched=watched,
                                first_run=not db().execute("SELECT 1 FROM trades WHERE user_id = ?", (g.user["id"],)).fetchone())
 
