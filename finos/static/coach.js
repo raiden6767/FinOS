@@ -4,10 +4,36 @@
   if (!dock) return;
   const log = dock.querySelector(".coach-log"), form = dock.querySelector(".coach-form"), input = form.elements.message;
   const hint = document.querySelector(".coach-hint"), turns = [];
-  const add = (role, text) => {
+  // On mobile, the keyboard can shrink the visual viewport without changing 100dvh.
+  const viewport = window.visualViewport;
+  if (viewport) {
+    const fitViewport = () => {
+      if (viewport.scale !== 1) {
+        dock.style.removeProperty("--tutor-viewport-height");
+        dock.style.removeProperty("--tutor-viewport-top");
+        return;
+      }
+      dock.style.setProperty("--tutor-viewport-height", `${Math.floor(viewport.height)}px`);
+      dock.style.setProperty("--tutor-viewport-top", `${Math.max(0, viewport.offsetTop)}px`);
+    };
+    viewport.addEventListener("resize", fitViewport);
+    viewport.addEventListener("scroll", fitViewport);
+    fitViewport();
+  }
+  function revealInLog(node, align = "nearest") {
+    const bounds = node.getBoundingClientRect(), frame = log.getBoundingClientRect();
+    if (align === "start" || bounds.top < frame.top) log.scrollTop += bounds.top - frame.top - 8;
+    else if (bounds.bottom > frame.bottom) log.scrollTop += Math.min(bounds.top - frame.top, bounds.bottom - frame.bottom + 8);
+  }
+  const nearEnd = el => el.scrollHeight - el.clientHeight - el.scrollTop <= 32;
+  const pinToEnd = el => { el.scrollTop = el.scrollHeight; };
+  const add = (role, text, forceFollow = false) => {
+    const follow = forceFollow || nearEnd(log);
     const li = Object.assign(document.createElement("li"), { className: role, textContent: text });
     if (log.childElementCount >= 60) log.firstElementChild.remove();
-    log.append(li); log.scrollTop = log.scrollHeight; return li;
+    log.append(li);
+    if (follow) pinToEnd(log);
+    return li;
   };
   const call = async (url, fields, controller = new AbortController()) => {
     const {attachments=[],...params}=fields;
@@ -23,7 +49,7 @@
       return { error: "The tutor connection was interrupted. Try again or use Study partner offline." };
     } finally { clearTimeout(timer); }
   };
-  document.querySelector("[data-coach-open]").addEventListener("click", () => { dock.showModal(); input.focus(); });
+  document.querySelector("[data-coach-open]").addEventListener("click", () => { dock.showModal(); input.focus({preventScroll:true}); });
   const make = (tag, props) => Object.assign(document.createElement(tag), props);
   function dots(node) {
     const indicator=make("span",{className:"tutor-dots"});
@@ -85,6 +111,7 @@
     return button;
   };
   const proposal = ({ label, token, reset, direct }) => {
+    const follow = nearEnd(log);
     const row = add("tutor", label);
     const confirm = make("form", { method: "post", action: dock.dataset.confirm, className: "coach-actions" });
     for (const [name, value] of Object.entries({ token, csrf: dock.dataset.csrf })) {
@@ -96,11 +123,12 @@
     confirm.onsubmit = () => { submit.disabled = true; };
     row.append(confirm);
     if (direct && !reset) confirm.requestSubmit();
-    log.scrollTop = log.scrollHeight;
+    if (follow) pinToEnd(log);
   };
 
   const $ = selector => document.querySelector(selector);
   const button = (parent, text, click) => {
+    const follow = nearEnd(log);
     const b = make("button",{type:"button",className:"secondary",textContent:text,onclick:click});
     let actions=parent.querySelector(".reply-actions");
     if (!actions) {
@@ -108,7 +136,7 @@
       parent.append(actions);
     }
     actions.append(b);
-    log.scrollTop = log.scrollHeight;
+    if (follow) pinToEnd(log);
   };
   const stop = $("[data-stop]");
   let current;
@@ -211,7 +239,7 @@
       }
       log.scrollTop=log.scrollHeight;
     }));
-    log.scrollTop+=row.getBoundingClientRect().top-log.getBoundingClientRect().top-8;
+    revealInLog(row,"start");
   }
   function practiceCheck(check) {
     const row = add("tutor",check.prompt);
@@ -259,7 +287,7 @@
     panel.ontoggle = () => {
       if (panel.open) {
         draft.focus({preventScroll:true});
-        panel.scrollIntoView({block:"nearest"});
+        revealInLog(panel);
       }
     };
     row.append(panel);
@@ -269,8 +297,9 @@
     if (!dock.open) dock.showModal();
     const title = fields.subject==="memo" ? "Review my saved "+fields.company+" memo" : fields.subject==="drill" ? "Give me a new practice question" : fields.term || (["quiz","desk","lab"].includes(fields.subject) ? "Review my answer" :
       fields.subject === "lesson" ? "Teach this lesson" : "Teach this page");
-    add("learner", fields.reasoning || title);
+    add("learner", fields.reasoning || title, true);
     const result = await task("/tutor/teach",{...fields,style});
+    const follow = nearEnd(log);
     const row = add("tutor",result.error || result.answer);
     if (result.error) {
       row.setAttribute("role","alert");
@@ -296,7 +325,7 @@
       links.append(make("a",{href:result.lesson,textContent:"Read lesson"}),make("a",{href:result.practice,textContent:"Try it in FinOS"}));
       row.append(links);
     }
-    row.scrollIntoView({block:"start"});
+    if (follow) revealInLog(row,"start");
     input.focus({preventScroll:true});
   }
   document.querySelectorAll("[data-teach]").forEach(el=>el.addEventListener("click",()=>{
@@ -373,12 +402,13 @@
     const attachments=uploads.files();
     input.value="";
     uploads.clear();
-    add("learner",[message,...attachments.map(f=>"File · "+f.name)].join("\n"));
+    add("learner",[message,...attachments.map(f=>"File · "+f.name)].join("\n"),true);
     const items = /^(?:(?:please|can you|could you|would you|help me|i want (?:you )?to) )*(control|fill|set|submit|create|make|update|change|enter|configure|adjust|put|use|show me the controls)\b/i.test(message) ? pageForms() : [];
     const forms = JSON.stringify(items.map(({fields,purpose})=>({purpose,fields:fields.map(el=>el.name)})));
     const data = await task(dock.dataset.chat,{message,attachments,forms,page:location.pathname,
       screen:dock.dataset.screen,subject:"page",module:dock.dataset.module,topic:dock.dataset.topic,
       style:depth.value,history:JSON.stringify(turns.slice(-2))});
+    const follow = nearEnd(log);
     const row = add("tutor",data.error || data.answer || data.result?.answer || "Check recent tasks for results.");
     if (data.error) {
       row.setAttribute("role","alert");
@@ -411,6 +441,7 @@
     for (const action of data.actions || []) {
       row.append(document.createTextNode(" "),make("a",{href:action.url,textContent:action.label}));
     }
+    if (follow) pinToEnd(log);
     if (data.guide) button(row,"Start walkthrough",()=>start(data.guide));
     if (data.demo) button(row,"Run example",()=>demo(data.demo));
     if (data.automatic) await demo(data.demo);
@@ -483,10 +514,11 @@
   }
   askStep.onclick=()=>expandChat(chat.hidden);
   function line(role,text) {
+    const follow = role === "learner" || nearEnd(stepLog);
     const li=make("li",{className:role,textContent:text});
     stepLog.append(li);
     if(stepLog.children.length>24) stepLog.firstChild.remove();
-    stepLog.scrollTop=stepLog.scrollHeight;
+    if (follow) pinToEnd(stepLog);
     return li;
   }
   stepForm.onsubmit=async event=>{
@@ -496,7 +528,7 @@
     const controller=stepRequest=new AbortController();
     stepInput.value="";
     stepSend.disabled=true;
-    stepInput.focus();
+    stepInput.focus({preventScroll:true});
     const attachments=stepUploads.files();
     stepUploads.clear();
     line("learner",[message,...attachments.map(f=>"File · "+f.name)].join("\n"));
@@ -507,6 +539,7 @@
     if (controller!==stepRequest) return;
     stepRequest=null;
     stepSend.disabled=false;
+    const follow = nearEnd(stepLog);
     pending.textContent=data.error || (data.source ? data.source+" · " : "")+data.answer;
     if(data.error) {
       pending.setAttribute("role","alert");
@@ -515,7 +548,7 @@
     } else if(!attachments.length && dock.dataset.memory==="1") {
       thread=[...thread.slice(-2),{role:"learner",text:message},{role:"tutor",text:data.answer}];
     }
-    stepLog.scrollTop=stepLog.scrollHeight;
+    if (follow) pinToEnd(stepLog);
   };
   function hide() { expandChat(false); target?.classList.remove("coach-spot"); card.hidden=true; }
   function end() { resetChat(); hide(); state=null; save(); resume.hidden=true; }
