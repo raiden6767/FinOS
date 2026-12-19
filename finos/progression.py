@@ -915,7 +915,7 @@ def init_new_user(connection, uid):
 
 def visible_kinds(user_id=None):
     kinds = set()
-    if has_capability("stock_trading", user_id):
+    if has_capability("market_basics", user_id):
         kinds.add("Stock")
     if has_capability("funds_allocation", user_id):
         kinds.update(("ETF", "Fund"))
@@ -1046,8 +1046,8 @@ def request_denied(uid):
 
             asset = ASSETS.get(symbol)
             if asset:
-                asset_key = asset_capability(asset)
-                # Watchlist needs discovery plus the asset module only when trading; allow discovering listed types.
+                # Saving a read-only stock profile is part of market discovery.
+                asset_key = "market_basics" if asset.kind == "Stock" else asset_capability(asset)
                 if not has_capability("market_basics", uid):
                     return locked_message("market_basics")
                 if not has_capability(asset_key, uid) and not can_reduce(asset_key, uid):

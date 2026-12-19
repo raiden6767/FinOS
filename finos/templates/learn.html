@@ -118,7 +118,7 @@
       ('learn.studio', 'Personal practice', 'Read candles, test a market shock and review your trades.'),
       ('learn.practice_index', 'Practice scenarios', 'Work through short trading decisions and get feedback.')
     ] %}
-    <li><a href="{{ url_for(endpoint) }}"><strong>{{ title }}</strong><span>{{ description }}</span></a></li>
+    {% if nav_allowed(endpoint) %}<li><a href="{{ url_for(endpoint) }}"><strong>{{ title }}</strong><span>{{ description }}</span></a></li>{% endif %}
     {% endfor %}
     {% if can('market_basics') %}<li><a href="{{ url_for('learn.company_comparison') }}"><strong>Company comparison</strong><span>Compare company financials and choose what to research.</span></a></li>{% endif %}
   </ul>

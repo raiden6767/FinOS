@@ -443,6 +443,8 @@ def create_app(config=None):
         region = request.args.get("region", "")
         watched = watched_symbols(db(), g.user["id"])
         kinds = progression.visible_kinds(g.user["id"])
+        if kind not in kinds:
+            kind = ""
         universe = [ASSETS[symbol] for symbol in watched if symbol in ASSETS] if watching else ASSETS.values()
         universe = [a for a in universe if a.listed(g.user["stage"]) and a.kind in kinds]
         selected = [

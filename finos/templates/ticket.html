@@ -21,8 +21,8 @@
     {% include 'chart_panel.html' %}
   </section>
   <section class="panel order-ticket">
-    <div class="section-heading"><h2>Order ticket</h2><a href="{{ url_for('spot_orders') }}">Orders</a></div>
-    <p><a href="{{ url_for('depth_ticket', symbol=asset.symbol) }}">Trade with synthetic market depth</a></p>
+    <div class="section-heading"><h2>Order ticket</h2>{% if nav_allowed('spot_orders') %}<a href="{{ url_for('spot_orders') }}">Orders</a>{% endif %}</div>
+    {% if can('advanced_orders') %}<p><a href="{{ url_for('depth_ticket', symbol=asset.symbol) }}">Trade with synthetic market depth</a></p>{% endif %}
     <dl class="ticket-balances">
       <div><dt>Buying power</dt><dd>{{ available | money }}</dd></div>
       <div><dt>Available to sell</dt><dd>{{ sellable | quantity }}</dd></div>
@@ -51,7 +51,7 @@
           <label><input class="sr-only" type="radio" name="side" value="sell"{% if not holding %} disabled{% endif %}><span{% if not holding %} class="is-disabled"{% endif %}>Sell</span></label>
         </div>
       </fieldset>
-      {% if not holding %}<small class="sell-hint">You hold no {{ asset.symbol }}, so Sell is unavailable. To profit from a fall, <a href="{{ url_for('derivs.shorts') }}">sell short</a>.</small>{% endif %}
+      {% if not holding %}<small class="sell-hint">You hold no {{ asset.symbol }}, so Sell is unavailable.{% if nav_allowed('derivs.shorts') %} <a href="{{ url_for('derivs.shorts') }}">Explore short selling</a>.{% endif %}</small>{% endif %}
       <label>Order type <select id="order-kind" name="order_type"><option value="market">Market</option>{% if asset.kind != 'Fund' %}<option value="limit">Limit</option><option value="stop_market">Stop-market</option><option value="stop_limit">Stop-limit</option>{% endif %}</select></label>
       <label data-stop-field>Stop price (USD) <input name="stop_price" inputmode="decimal" maxlength="12" pattern="[0-9]{1,9}(\.[0-9]{1,2})?"></label>
       <small data-stop-help hidden>When a later stage reaches the stop, a stop-market order can fill at a different price. A stop-limit order still requires its limit.</small>

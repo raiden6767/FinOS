@@ -119,6 +119,49 @@ class ProgressionTests(unittest.TestCase):
                 self.assertIn(b'value="Future"', response.data)
                 self.assertNotIn(b'value="Crypto"', response.data)
 
+    def test_market_basics_shows_stock_profiles_before_trading(self):
+        self.raw_register("market_beginner")
+        self.unlock("market_basics")
+        page = self.client.get("/markets?kind=Stock")
+        self.assertIn(b'href="/markets/AAPL"', page.data)
+        self.assertIn(b'View profile', page.data)
+        self.assertIn(b'guided stock trading', page.data)
+        self.assertNotIn(b'>Trade<span', page.data)
+        ticket = self.client.get("/markets/AAPL")
+        self.assertEqual(ticket.status_code, 200)
+        self.assertIn(b'Stock trading is locked', ticket.data)
+        self.assertNotIn(b'href="/markets/AAPL/depth"', ticket.data)
+        watchlist = self.post("/watchlist/AAPL", action="add", view="watchlist")
+        self.assertIn(b'href="/markets/AAPL"', watchlist.data)
+
+    def test_stale_locked_market_filter_falls_back_to_all(self):
+        self.raw_register("stale_filters")
+        self.unlock("market_basics")
+        self.unlock("stock_trading")
+        self.post("/watchlist/AAPL", action="add")
+        for path in ("/markets?kind=Future&q=AAPL", "/markets?view=watchlist&kind=Future&q=AAPL"):
+            with self.subTest(path=path):
+                page = self.client.get(path)
+                self.assertIn(b'href="/markets/AAPL"', page.data)
+                self.assertIn(b'<option value="" selected>All assets', page.data)
+                self.assertNotIn(b'kind=Future', page.data)
+                self.assertNotIn(b'value="Future"', page.data)
+
+    def test_beginner_pages_only_link_to_unlocked_tools(self):
+        self.raw_register("beginner_links")
+        portfolio = self.client.get("/portfolio")
+        self.assertNotIn(b'href="/orders"', portfolio.data)
+        self.assertNotIn(b'href="/markets"', portfolio.data)
+        self.assertIn(b'Unlock market basics', portfolio.data)
+        self.assertNotIn(b'href="/learn/desk"', self.client.get("/learn/").data)
+        self.unlock("market_basics")
+        self.assertNotIn(b'href="/orders"', self.client.get("/markets/AAPL").data)
+        self.assertIn(b'Browse markets', self.client.get("/portfolio").data)
+        self.unlock("stock_trading")
+        ticket = self.client.get("/markets/AAPL")
+        self.assertIn(b'href="/orders"', ticket.data)
+        self.assertNotIn(b'href="/shorts"', ticket.data)
+
     def test_ac03_direct_locked_routes_denied_with_education_step(self):
         self.raw_register("routeuser")
         for path in ("/options", "/shorts", "/labs/", "/replay", "/charts", "/analytics"):
