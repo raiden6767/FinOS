@@ -52,10 +52,14 @@ USED = [  # (lesson, reason, SQL that returns a row when the user has used the f
 ]
 
 
+def lesson_passed(row):
+    return row is not None and row["total"] > 0 and row["best"] * 100 >= row["total"] * 70
+
+
 def recommended(user_id, done):
     """Lessons for features you have already used and not yet passed, then the first lesson not passed."""
     connection = get_db()
-    passed = {s for s, r in done.items() if r["best"] * 100 >= r["total"] * 70}
+    passed = {s for s, r in done.items() if lesson_passed(r)}
     picks = [(slug, f"Because {why}") for slug, why, sql in USED if slug not in passed and connection.execute(sql, (user_id,)).fetchone()]
     first = next((slug for slug in COURSE_ORDER if slug not in passed), None)
     if first and first not in {p[0] for p in picks}:
@@ -66,7 +70,8 @@ def recommended(user_id, done):
 @learn.get("/")
 def index():
     done = progress(g.user["id"])
-    passed = sum(1 for r in done.values() if r["best"] * 100 >= r["total"] * 70)
+    passed_slugs = {slug for slug in COURSE_ORDER if lesson_passed(done.get(slug))}
+    next_slug = next((slug for slug in COURSE_ORDER if slug not in passed_slugs), None)
     tracks = [(title, [BY_SLUG[slug] for slug in slugs]) for title, slugs in COURSE_TRACKS]
     from .practice_hub import ranks
     stats = ranks()
@@ -84,8 +89,9 @@ def index():
         focus = next((t for slug in COURSE_ORDER for t in stats if t["slug"] == slug and t["status"] == "New"), stats[0])
     from .fieldwork import plan
     return render_template("learn.html", **plan(), focus=focus, example=EXAMPLES[focus["slug"]],
-                           practice=teaching.PRACTICE.get(focus["slug"], BY_SLUG[focus["slug"]][4]),
-                           term_count=len(handbook()), lessons=LESSONS, tracks=tracks, done=done, passed=passed, picks=recommended(g.user["id"], done))
+                           next_lesson=BY_SLUG.get(next_slug), show_lessons=request.args.get("view") == "all",
+                           term_count=len(handbook()), lessons=LESSONS, tracks=tracks, done=done,
+                           passed=len(passed_slugs), picks=recommended(g.user["id"], done))
 
 
 @learn.route("/fieldwork",methods=["GET","POST"])
@@ -130,16 +136,17 @@ def lesson(slug):
         for unlocked in progression.evaluate_capabilities(g.user["id"]):
             flash(progression.CAPABILITIES[unlocked]["unlock_message"], "success")
         result = {"score": score, "total": len(quiz), "marks": marks, "picks": picks}
-    index_of = COURSE_ORDER.index(slug)
-    nxt = BY_SLUG[COURSE_ORDER[index_of + 1]] if index_of + 1 < len(COURSE_ORDER) else None
+    done = progress(g.user["id"])
+    passed_quiz = result is not None and lesson_passed({"best": result["score"], "total": result["total"]})
+    next_slug = next((s for s in COURSE_ORDER if not lesson_passed(done.get(s))), None) if passed_quiz else None
     real_topics = {
         "investment-basics": "inflation", "pnl": "compound-interest", "company-analysis": "valuation",
         "risk": "corrections", "diversification": "diversification", "options": "volatility",
         "shorts": "bonds", "orders": "volatility", "portfolio-review": "dividends", "alerts": "news-events",
     }
-    return render_template("lesson.html", example=EXAMPLES[slug], item=item, result=result, nxt=nxt,
+    return render_template("lesson.html", example=EXAMPLES[slug], item=item, result=result, passed_quiz=passed_quiz, next_lesson=BY_SLUG.get(next_slug),
                            note=get_db().execute("SELECT * FROM study_notes WHERE slug=?", (slug,)).fetchone(),
-                           best=progress(g.user["id"]).get(slug), real_topic=real_topics.get(slug))
+                           best=done.get(slug), real_topic=real_topics.get(slug))
 
 
 @learn.get("/practice")

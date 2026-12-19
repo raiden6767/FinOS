@@ -2,7 +2,7 @@ import unittest
 
 import tests.test_finos as base
 from finos.db import get_db
-from finos.lessons import COURSE_ORDER, LESSONS
+from finos.lessons import BY_SLUG, COURSE_ORDER, LESSONS
 
 
 class LearnTest(unittest.TestCase):
@@ -34,6 +34,50 @@ class LearnTest(unittest.TestCase):
         with self.app.app_context():
             row = get_db().execute("SELECT best, attempts FROM lesson_progress").fetchone()
         self.assertEqual(tuple(row), (3, 3))
+
+    def test_beginner_learning_flow_keeps_optional_content_collapsed(self):
+        self.register("focused_learner", unlocked=False)
+        home = self.client.get("/learn/").get_data(as_text=True)
+        next_step, extras = home.split('<details class="terminal learn-disclosure" id="lesson-tracks">', 1)
+        self.assertIn('<a class="button" href="/learn/investment-basics">Start your first lesson</a>', next_step)
+        self.assertNotIn("Trading campaign", next_step)
+        self.assertIn("<summary>View all lessons</summary>", extras)
+        self.assertIn('<details class="terminal learn-disclosure">\n<summary>Practice and learning tools</summary>', extras)
+        for slug in COURSE_ORDER:
+            self.assertIn(f'href="/learn/{slug}"', extras)
+
+        slug = COURSE_ORDER[0]
+        lesson = self.client.get(f"/learn/{slug}").get_data(as_text=True)
+        self.assertIn('href="/learn/?view=all#lesson-tracks"', lesson)
+        self.assertIn('id="lesson-tracks" open', self.client.get("/learn/?view=all").get_data(as_text=True))
+        self.assertLess(lesson.index('id="key-idea"'), lesson.index("<h3>Example</h3>"))
+        self.assertIn('<details class="terminal learn-disclosure">\n    <summary>Go deeper:', lesson)
+        self.assertIn(BY_SLUG[slug][7][0][1], lesson)
+        self.assertIn('id="practice"', lesson)
+
+        right = {f"q{i}": str(q[2]) for i, q in enumerate(BY_SLUG[slug][8])}
+        result = self.post(f"/learn/{slug}", **right).get_data(as_text=True)
+        self.assertIn("Passed.", result)
+        self.assertIn("<summary>Review answers or try again</summary>", result)
+        cta = f'<a class="button" href="/learn/{COURSE_ORDER[1]}">Continue your next lesson</a>'
+        self.assertIn(cta, result)
+        self.assertIn(cta, self.client.get("/learn/").get_data(as_text=True))
+
+    def test_learn_home_offers_certificate_after_last_unpassed_lesson(self):
+        self.register("finished_learner")
+        last = COURSE_ORDER[-1]
+        with self.app.app_context(), get_db() as connection:
+            uid = connection.execute("SELECT id FROM users WHERE username='finished_learner'").fetchone()[0]
+            connection.executemany(
+                "INSERT INTO lesson_progress(user_id, slug, best, total) VALUES (?, ?, ?, ?)",
+                ((uid, slug, len(BY_SLUG[slug][8]), len(BY_SLUG[slug][8])) for slug in COURSE_ORDER[:-1]),
+            )
+        fields = {f"q{i}": str(q[2]) for i, q in enumerate(BY_SLUG[last][8])}
+        self.assertIn(b'View your certificate', self.post(f"/learn/{last}", **fields).data)
+        home = self.client.get("/learn/").get_data(as_text=True)
+        self.assertIn("Course complete", home)
+        self.assertIn('<a class="button" href="/learn/certificate">View your certificate</a>', home)
+        self.assertEqual(self.client.get("/learn/certificate").status_code, 200)
 
     def test_practice_scenarios_give_feedback_without_recording_quiz_progress(self):
         self.assertEqual(self.client.get("/learn/practice").status_code, 302)

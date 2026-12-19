@@ -285,3 +285,20 @@ body.landing .header { position: sticky; top: 0; z-index: 20; }
     }
   }
 }
+
+/* Keep the lesson path separate from the optional catalog and tools. */
+.focused-learn .tape, .focused-learn .session-card { display: none; }
+.learn-flow { max-inline-size: 64rem; margin-inline: auto; }
+.lesson-flow { max-inline-size: 48rem; }
+.learn-flow .section-heading { margin-block: .75rem; }
+.learn-flow .learn-step { margin-block: .85rem; }
+.learn-flow .learn-step > h3 { margin-block: 1.15rem .25rem; }
+.learn-flow .learn-disclosure { margin-block: .75rem; }
+.learn-disclosure > summary { min-block-size: 2.75rem; }
+.learn-disclosure-body { padding: .25rem clamp(.75rem, 2vw, 1.25rem) 1.25rem; }
+.learn-disclosure-body .study-links:first-child { margin-block: .25rem .85rem; }
+.learn-disclosure-body .learn-tracks { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+.lesson-notes p { max-inline-size: 68ch; }
+.lesson-flow #practice, .learn-flow #lesson-tracks { scroll-margin-block-start: 5rem; }
+.lesson-flow #practice fieldset { min-inline-size: 0; }
+.lesson-flow #practice legend { max-inline-size: 100%; }
