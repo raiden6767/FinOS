@@ -88,7 +88,7 @@ def index():
     if not focus:
         focus = next((t for slug in COURSE_ORDER for t in stats if t["slug"] == slug and t["status"] == "New"), stats[0])
     from .fieldwork import plan
-    return render_template("learn.html", **plan(), focus=focus,
+    return render_template("learn.html", **plan(), focus=focus, example=EXAMPLES[focus["slug"]],
                            next_lesson=BY_SLUG.get(next_slug), show_lessons=request.args.get("view") == "all",
                            term_count=len(handbook()), lessons=LESSONS, tracks=tracks, done=done,
                            passed=len(passed_slugs), picks=recommended(g.user["id"], done))

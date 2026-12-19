@@ -287,6 +287,7 @@ body.landing .header { position: sticky; top: 0; z-index: 20; }
 }
 
 /* Keep the lesson path separate from the optional catalog and tools. */
+.focused-learn .tape, .focused-learn .session-card { display: none; }
 .learn-flow { max-inline-size: 64rem; margin-inline: auto; }
 .lesson-flow { max-inline-size: 48rem; }
 .learn-flow .section-heading { margin-block: .75rem; }

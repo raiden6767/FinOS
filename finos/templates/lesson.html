@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% block title %}{{ item[1] }} · Learn · FinOS{% endblock %}
+{% block page_class %}focused-learn{% endblock %}
 {% block content %}
 <div class="learn-flow lesson-flow">
   <a class="muted" href="{{ url_for('learn.index', view='all', _anchor='lesson-tracks') }}">← All lessons</a>
