@@ -1,12 +1,50 @@
 {% extends 'base.html' %}
 {% block title %}Learn · FinOS{% endblock %}
 {% block content %}
-<div class="section-heading learn-heading">
-  <div><h1>Learn</h1><p>Build investing and trading skills one decision at a time.</p></div>
-  <a class="button" href="/learn/academy/campaign">Trading campaign</a>
-  <a class="button secondary" href="{{ url_for('learn.skill_progress') }}">Learning progress</a>
-</div>
+<div class="learn-flow">
+<div class="section-heading"><div><h1>Learn</h1><p>Build your skills one lesson at a time.</p></div></div>
 
+<section class="terminal spotlight primer learn-step" aria-labelledby="next-lesson">
+  <small>{{ passed }} of {{ lessons|length }} lessons passed</small>
+  {% if next_lesson %}
+  <h2 id="next-lesson">{{ next_lesson[1] }}</h2>
+  <p>{{ next_lesson[6] }} <span class="muted">{{ next_lesson[3] }} min.</span></p>
+  <a class="button" href="{{ url_for('learn.lesson', slug=next_lesson[0]) }}">{{ 'Start your first lesson' if not done else 'Continue your next lesson' }}</a>
+  {% else %}
+  <h2 id="next-lesson">Course complete</h2>
+  <p>You've passed every lesson. You can still revisit any topic.</p>
+  <a class="button" href="{{ url_for('learn.certificate') }}">View your certificate</a>
+  {% endif %}
+</section>
+
+<details class="terminal learn-disclosure" id="lesson-tracks"{% if show_lessons %} open{% endif %}>
+  <summary>View all lessons</summary>
+  <div class="learn-disclosure-body">
+  <div class="learn-tracks">
+    {% for title, track in tracks %}
+    <section class="terminal learn-track">
+      <h3>{{ title }}</h3>
+      <ul>
+      {% for l in track %}{% set d = done.get(l[0]) %}
+        <li><a href="{{ url_for('learn.lesson', slug=l[0]) }}"><strong>{{ l[1] }}</strong>
+          <span>{{ l[2] }} · {{ l[3] }} min{% if d %} · Best {{ d.best }}/{{ d.total }}{% if d.best * 100 >= d.total * 70 %} · passed{% endif %}{% endif %}</span>
+        </a></li>
+      {% endfor %}
+      </ul>
+    </section>
+    {% endfor %}
+  </div>
+  </div>
+</details>
+
+<details class="terminal learn-disclosure">
+<summary>Practice and learning tools</summary>
+<div class="learn-disclosure-body">
+<nav class="study-links" aria-label="Course tools">
+  <a href="{{ url_for('learn.skill_progress') }}">Learning progress</a>
+  <a href="{{ url_for('roadmap.index') }}">What you can unlock</a>
+  <a href="/learn/academy/campaign">Trading campaign</a>
+</nav>
 <section class="panel study-agenda" aria-label="Today's plan">
 <div><small>TODAY · {{ today }}</small>
 <h2>{{ unfinished[0].title if unfinished else due_lessons[0].title if due_lessons else focus.name }}</h2>
@@ -45,8 +83,6 @@
 <button type="submit" class="danger">Delete lesson</button></form></details>
 {% endif %}</div></article>
 {% endfor %}{% endif %}</details>
-{% if reading.guided and reading.milestone<2 %}<section class="panel"><h2>One step at a time</h2><p>Try a lesson and its example. Follow the course to open more tools as you progress.</p><a class="button" href="/learn/lab/course">Continue the course</a></section>
-<details><summary>Explore all learning tools</summary>{% endif %}
 <details class="panel"><summary>Browse learning labs</summary><nav class="school-nav" aria-label="Learning labs" data-learner="{{ g.user.id }}">
 {% for key,title in [('seminar', 'AI seminar'), ('wealth', 'Money plan'), ('valuation', 'Deal desk'), ('firm', 'Client challenge'), ('workspace', 'Market desk'), ('showcase', 'Project guide'),('course','Course & research'),('roadmap','My roadmap'),('analyst','Analyst lab'),('review','Mistake detective'),('exam','Oral exam'),('visual','Visual lab'),('story','From stand to IPO'),('arena','Market arena'),('exchange','Exchange day'),('quant','Strategy research'),('india','India desk'),('access','Reading & voice')] %}
 {% if (key in ('analyst','valuation','firm','course') and can('fundamental_analysis')) or (key == 'quant' and can('strategy_labs')) or (key in ('india','exchange') and can('market_explorer')) or key not in ('analyst','valuation','firm','course','quant','india','exchange') %}
@@ -81,20 +117,6 @@
   </section>
 </div>
 
-<section class="terminal spotlight primer" aria-labelledby="focus-title">
-  <small>YOUR NEXT STEP · {{ focus.status|upper }}</small>
-  <h2 id="focus-title">{{ focus.name }}</h2>
-  {% if focus.count %}<p>Recent average {{ focus.avg }}% across up to three checks. {% if focus.status == 'Review' %}Your recent results suggest another try. Work through this example before retrying.{% else %}Try explaining your answer before you check it.{% endif %}</p>{% endif %}
-  {% if not focus.count and focus.status == 'Review' %}<p>Your practice answers suggest revisiting this topic before the next quiz.</p>{% endif %}
-  {% include '_worked.html' %}
-  <div class="action-row">
-    <a class="button" href="{{ url_for('learn.lesson', slug=focus.slug) }}">Read lesson and take quiz</a>
-    <button type="button" class="secondary" data-teach="lesson" data-topic="{{ focus.slug }}">Teach me here</button>
-    <a class="button secondary" href="{{ url_for(practice) }}">Try it in FinOS</a>
-    <a href="{{ url_for('learn.study',topic=focus.slug) }}">Practice offline</a>
-  </div>
-  <p class="muted">Progress checks run locally. AI only runs when you send a question here.</p>
-</section>
 <div class="action-row"><a class="button secondary" href="/practice-hub">Practice plan and final assessment</a>
 <a class="button secondary" href="/learn/study">Study partner · Ask and practice offline</a></div>
 <nav class="study-links" aria-label="Learning labs"><a href="/learn/workshop/plan">Personal study plan and workshops</a>
@@ -130,22 +152,7 @@
   </nav>
 </section>
 
-<section class="learn-block" aria-labelledby="lesson-tracks">
-  <div class="section-heading"><h2 id="lesson-tracks">Lesson tracks</h2></div>
-  <div class="learn-tracks">
-    {% for title, track in tracks %}
-    <section class="terminal learn-track">
-      <h3>{{ title }}</h3>
-      <ul>
-      {% for l in track %}{% set d = done.get(l[0]) %}
-        <li><a href="{{ url_for('learn.lesson', slug=l[0]) }}"><strong>{{ l[1] }}</strong>
-          <span>{{ l[2] }} · {{ l[3] }} min{% if d %} · Best {{ d.best }}/{{ d.total }}{% if d.best * 100 >= d.total * 70 %} · passed{% endif %}{% endif %}</span>
-        </a></li>
-      {% endfor %}
-      </ul>
-    </section>
-    {% endfor %}
-  </div>
-</section>
-{% if reading.guided and reading.milestone<2 %}</details>{% endif %}
+</div>
+</details>
+</div>
 {% endblock %}

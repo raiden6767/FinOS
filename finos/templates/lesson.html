@@ -1,34 +1,69 @@
 {% extends 'base.html' %}
 {% block title %}{{ item[1] }} · Learn · FinOS{% endblock %}
 {% block content %}
-<div class="section-heading"><div><h1>{{ item[1] }}</h1><p>{{ item[2] }} · {{ item[3] }} min · {{ item[6] }}</p></div></div>
-<section class="terminal spotlight primer"><small>BEFORE YOU PRACTICE</small>
-{% include '_worked.html' %}
-<button type="button" class="secondary" data-teach="lesson" data-topic="{{ item[0] }}">Walk me through this</button> · <a href="{{ url_for('learn.glossary') }}">Trading handbook</a>
-</section>
-<div class="overview-grid">
-  <section class="terminal spotlight wide-2" aria-label="Lesson">{% for heading, text in item[7] %}<h2>{{ heading }}</h2><p>{{ text }}</p>{% endfor %}
-    <details><summary>Quick compound growth calculator</summary>
-    <form id="inline-growth" class="stack">
-    <label>Starting amount<input type="number" min="0" max="1000000000" required name="principal" value="1000"></label>
-    <label>Annual return %<input type="number" min="-100" max="100" required step="0.1" name="rate" value="8"></label>
-    <label>Full years<input type="number" min="1" max="80" name="years" required value="10"></label>
-    <label>Final balance at a constant annual rate <output name="balance"></output></label></form></details>
-    {% include "_study_note.html" %}<a href="{{ url_for('learn.study',topic=item[0]) }}">Practice with Study partner</a>
-    <p class="action-row"><a class="button secondary" href="{{ url_for('markets',kind='Fund') if item[0]=='mutual-funds' else url_for(item[4]) }}">{{ item[5] }} to try it</a> <a class="button secondary" href="{{ url_for('learn.ask_tutor', lesson=item[0]) }}">Ask the AI tutor</a>{% if real_topic %} <a class="button secondary" href="{{ url_for('real_labs.lesson_topic', slug=real_topic) }}">Explore with real market data</a>{% endif %}</p></section>
-  <section class="terminal spotlight wide-2" aria-label="Quiz"><h2>Quiz</h2>
-    {% if result %}<p role="status"><strong>You scored {{ result.score }} of {{ result.total }}.</strong> {{ 'Passed.' if result.score * 100 >= result.total * 70 else 'You need 70% to pass. Review the lesson and try again.' }}</p>
+<div class="learn-flow lesson-flow">
+  <a class="muted" href="{{ url_for('learn.index', view='all', _anchor='lesson-tracks') }}">← All lessons</a>
+  <div class="section-heading"><div><h1>{{ item[1] }}</h1><p>{{ item[2] }} · {{ item[3] }} min</p></div></div>
+  <section class="terminal spotlight primer learn-step" aria-labelledby="key-idea">
+    <h2 id="key-idea">Key idea</h2>
+    <p>{{ item[6] }}</p>
+    <h3>Example</h3>
+    {% include '_worked.html' %}
+  </section>
+
+  <details class="terminal learn-disclosure">
+    <summary>Go deeper: lesson notes and tools</summary>
+    <div class="learn-disclosure-body lesson-notes">
+      {% for heading, text in item[7] %}<h3>{{ heading }}</h3><p>{{ text }}</p>{% endfor %}
+      <details><summary>Quick compound growth calculator</summary>
+        <form id="inline-growth" class="stack">
+          <label>Starting amount<input type="number" min="0" max="1000000000" required name="principal" value="1000"></label>
+          <label>Annual return %<input type="number" min="-100" max="100" required step="0.1" name="rate" value="8"></label>
+          <label>Full years<input type="number" min="1" max="80" name="years" required value="10"></label>
+          <label>Final balance at a constant annual rate <output name="balance"></output></label>
+        </form>
+      </details>
+      {% include "_study_note.html" %}
+      <div class="action-row">
+        {% if nav_allowed(item[4]) and (item[0] != 'mutual-funds' or can('funds_allocation')) %}
+        <a href="{{ url_for('markets',kind='Fund') if item[0]=='mutual-funds' else url_for(item[4]) }}">{{ item[5] }}</a>
+        {% endif %}
+        {% if real_topic and nav_allowed('real_labs.lesson_topic') %}<a href="{{ url_for('real_labs.lesson_topic', slug=real_topic) }}">Explore with real market data</a>{% endif %}
+        <a href="{{ url_for('learn.glossary') }}">Trading handbook</a>
+        <a href="{{ url_for('learn.study',topic=item[0]) }}">Practice offline</a>
+        <a href="{{ url_for('learn.ask_tutor', lesson=item[0]) }}">Ask the AI tutor</a>
+        <button type="button" class="secondary" data-teach="lesson" data-topic="{{ item[0] }}">Walk me through this</button>
+      </div>
+    </div>
+  </details>
+
+  <section class="terminal spotlight primer learn-step" id="practice" aria-labelledby="practice-title">
+    <h2 id="practice-title">Practice: check your understanding</h2>
+    {% if result %}
+      <p role="status"><strong>You scored {{ result.score }} of {{ result.total }}.</strong> {{ 'Passed.' if passed_quiz else 'You need 70% to pass. Review the lesson and try again.' }}</p>
+      {% if passed_quiz %}
+      <div class="action-row">
+        {% if next_lesson %}<a class="button" href="{{ url_for('learn.lesson', slug=next_lesson[0]) }}">Continue your next lesson</a>
+        {% else %}<a class="button" href="{{ url_for('learn.certificate') }}">View your certificate</a>{% endif %}
+        <a href="{{ url_for('roadmap.index') }}">What you can unlock</a>
+      </div>
+      <details class="lesson-answer-review"><summary>Review answers or try again</summary>
+      {% endif %}
     {% elif best %}<p class="muted">Best so far: {{ best.best }}/{{ best.total }}.</p>{% endif %}
-    <form method="post" class="stack">{{ csrf() }}
+    {% if not result %}<p class="muted">Pick one answer per question. Open the lesson notes above if you need help.</p>{% endif %}
+    <form method="post" action="{{ url_for('learn.lesson', slug=item[0], _anchor='practice') }}" class="stack">{{ csrf() }}
       {% for q in item[8] %}{% set i = loop.index0 %}
       <fieldset><legend>{{ loop.index }}. {{ q[0] }}</legend>
         {% for opt in q[1] %}<label class="check"><input type="radio" name="q{{ i }}" value="{{ loop.index0 }}" required{% if result and result.picks[i] == loop.index0 | string %} checked{% endif %}> {{ opt }}</label>{% endfor %}
         {% if result %}<p class="muted">{{ 'Correct.' if result.marks[i] else 'Not quite.' }} {{ q[3] }}</p>
         <button type="button" class="secondary" data-teach="quiz" data-topic="{{ item[0] }}" data-index="{{ i }}" data-pick="{{ result.picks[i] }}">Explain my answer</button>{% endif %}
       </fieldset>{% endfor %}
-      <div class="lp-cta"><button type="submit">{{ 'Try again' if result else 'Check answers' }}</button>
-        {% if result and result.score * 100 < result.total * 70 %}<a class="button secondary" href="{{ url_for('learn.study', topic=item[0]) }}">Practice this again</a>{% elif result and result.score * 100 >= result.total * 70 %}<a class="button secondary" href="{{ url_for('roadmap.index') }}">Back to roadmap</a>{% elif result and nxt %}<a class="button secondary" href="{{ url_for('learn.lesson', slug=nxt[0]) }}">Next: {{ nxt[1] }}</a>{% endif %}
-        <a class="button secondary" href="{{ url_for('learn.index') }}">All lessons</a></div>
-    </form></section>
+      <div class="action-row">
+        <button type="submit">{{ 'Check answers again' if result else 'Check answers' }}</button>
+        {% if result and not passed_quiz %}<a href="{{ url_for('learn.study', topic=item[0]) }}">Practice this again</a>{% endif %}
+      </div>
+    </form>
+    {% if passed_quiz %}</details>{% endif %}
+  </section>
 </div>
 {% endblock %}
