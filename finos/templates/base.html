@@ -158,25 +158,20 @@
   {% if not g.user %}<button class="help-open" type="button" aria-controls="help-panel" aria-haspopup="dialog" aria-label="Help for this page" data-help-open><span aria-hidden="true">i</span><span class="help-text">Info</span></button>{% endif %}
   <dialog id="help-panel" {% if infer_help %}data-infer-help{% endif %} class="help-panel" aria-label="Help for {{ help_page[0] }}">
     <header><h2>{{ help_page[0] }}</h2><form method="dialog"><button type="submit" class="secondary" autofocus>Close</button></form></header>
-    <p>{{ help_page[1] }}</p>
-    {% if g.user %}<p><a href="/learn/glossary">Trading handbook</a> · <a href="/learn/study">Ask Study partner offline</a></p>{% endif %}
-    <h3>Step by step</h3><ol>{% for step in help_page[2] %}<li>{{ step }}</li>{% endfor %}</ol>
-    {% if help_page[3] %}<h3>What the terms mean</h3><dl>{% for term, meaning in help_page[3] %}<dt>{{ term }}</dt><dd>{{ meaning }}</dd>{% endfor %}</dl>{% endif %}
-    <h3>The basics</h3><dl>{% for term, meaning in help_basics %}<dt>{{ term }}</dt><dd>{{ meaning }}</dd>{% endfor %}</dl>
-    {% if g.user %}<p><a href="{{ url_for('learn.index') }}">Open the Learn lessons</a></p>{% endif %}
+    <div class="help-body" tabindex="0" role="region" aria-label="Page instructions">
+      <p>{{ help_page[1] }}</p>
+      {% if g.user %}<p><a href="/learn/glossary">Trading handbook</a> · <a href="/learn/study">Ask Study partner offline</a></p>{% endif %}
+      <h3>Step by step</h3><ol>{% for step in help_page[2] %}<li>{{ step }}</li>{% endfor %}</ol>
+      {% if help_page[3] %}<h3>What the terms mean</h3><dl>{% for term, meaning in help_page[3] %}<dt>{{ term }}</dt><dd>{{ meaning }}</dd>{% endfor %}</dl>{% endif %}
+      <h3>The basics</h3><dl>{% for term, meaning in help_basics %}<dt>{{ term }}</dt><dd>{{ meaning }}</dd>{% endfor %}</dl>
+      {% if g.user %}<p><a href="{{ url_for('learn.index') }}">Open the Learn lessons</a></p>{% endif %}
+    </div>
   </dialog>
   {% endif %}
   <main class="shell" id="content" tabindex="-1">
-    {% if g.user %}<details class="tool-list market-strip"><summary>Market ticker</summary>
-    <div class="tape" role="group" aria-label="Simulated market tape" tabindex="0">
-      <div class="tape-track">
-        {% for pass in (0, 1) %}<ul{% if pass %} aria-hidden="true"{% endif %}>
-          {% for item in tape %}<li><b>{{ item.symbol }}</b><span class="number" data-live="{{ item.symbol }}">{{ item.price | money }}</span><span class="chip {{ 'gain' if item.change > 0 else 'loss' if item.change < 0 else '' }}">{{ '%+.2f%%' | format(item.change) }}</span></li>{% endfor %}
-        </ul>{% endfor %}
-      </div>
-    </div>
-    </details>
-    <aside class="practice"><span class="live-dot" aria-hidden="true"></span>
+    {% if g.user %}<div class="practice-toolbar">
+    <aside class="practice">
+      <div class="practice-status"><span class="live-dot" aria-hidden="true"></span>
       {% if request.endpoint == "learn.school.lab" and page in ("india","exchange") %}
       Separate exercise <span>•</span> Virtual INR
       {% elif request.endpoint == "learn.school.lab" and page=="quant" %}
@@ -191,9 +186,20 @@
       {% else %}Practice environment <span>•</span> Synthetic prices{% endif %}
       <span>•</span> Virtual USD
       {% endif %}
+      </div>
       <button type="button" class="secondary teach-here" data-teach="page">✦ Teach this page</button>
       <button type="button" class="motion-toggle secondary" data-motion-toggle hidden>Pause motion</button>
-    </aside>{% endif %}
+    </aside>
+    <details class="tool-list market-strip"><summary>Market ticker</summary>
+    <div class="tape" role="group" aria-label="Simulated market tape" tabindex="0">
+      <div class="tape-track">
+        {% for pass in (0, 1) %}<ul{% if pass %} aria-hidden="true"{% endif %}>
+          {% for item in tape %}<li><b>{{ item.symbol }}</b><span class="number" data-live="{{ item.symbol }}">{{ item.price | money }}</span><span class="chip {{ 'gain' if item.change > 0 else 'loss' if item.change < 0 else '' }}">{{ '%+.2f%%' | format(item.change) }}</span></li>{% endfor %}
+        </ul>{% endfor %}
+      </div>
+    </div>
+    </details>
+    </div>{% endif %}
   {% if g.user and request.endpoint == 'markets' %}<section id="tour" class="tour" hidden aria-label="Quick tour" tabindex="-1">
     <p class="tour-step" role="status" data-tour-text></p>
     <div class="lp-cta"><button type="button" data-tour-next>Next</button><button type="button" class="secondary" data-tour-skip>Skip tour</button></div>
