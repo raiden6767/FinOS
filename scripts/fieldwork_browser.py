@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright
 from werkzeug.serving import make_server
 
 from finos import tutor
-from tests.test_finos import FinOSTest
+from tests.test_finos import FinOSTest, seed_capabilities
 
 if __name__ == "__main__":
     logging.getLogger("werkzeug").setLevel(logging.ERROR)
@@ -31,10 +31,12 @@ if __name__ == "__main__":
                 host + "/demo",
                 form={"csrf": page.locator("[name=csrf]").first.input_value()},
             )
+            # Exercise advanced screens on the temporary demo account.
+            seed_capabilities(case.path, case.rows("SELECT username FROM users")[0][0])
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.set_viewport_size({"width": 1280, "height": 768})
-            page.goto(host + "/learn/")
+            page.goto(host + "/portfolio")
             dock = page.locator("#coach")
             page.locator("[data-coach-open]").click()
             page.fill(

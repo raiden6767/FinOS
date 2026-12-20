@@ -20,7 +20,7 @@ def seed_capabilities(path, username="learner", direct_control=1):
     try:
         with connection:
             row = connection.execute(
-                "SELECT id FROM users WHERE username=?", (username.lower(),)
+                "SELECT id FROM users WHERE username=? COLLATE NOCASE", (username,)
             ).fetchone()
             if not row:
                 return
