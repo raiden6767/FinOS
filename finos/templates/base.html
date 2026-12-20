@@ -167,13 +167,15 @@
   </dialog>
   {% endif %}
   <main class="shell" id="content" tabindex="-1">
-    {% if g.user %}<div class="tape" role="group" aria-label="Simulated market tape" tabindex="0">
+    {% if g.user %}<details class="tool-list market-strip"><summary>Market ticker</summary>
+    <div class="tape" role="group" aria-label="Simulated market tape" tabindex="0">
       <div class="tape-track">
         {% for pass in (0, 1) %}<ul{% if pass %} aria-hidden="true"{% endif %}>
           {% for item in tape %}<li><b>{{ item.symbol }}</b><span class="number" data-live="{{ item.symbol }}">{{ item.price | money }}</span><span class="chip {{ 'gain' if item.change > 0 else 'loss' if item.change < 0 else '' }}">{{ '%+.2f%%' | format(item.change) }}</span></li>{% endfor %}
         </ul>{% endfor %}
       </div>
     </div>
+    </details>
     <aside class="practice"><span class="live-dot" aria-hidden="true"></span>
       {% if request.endpoint == "learn.school.lab" and page in ("india","exchange") %}
       Separate exercise <span>•</span> Virtual INR

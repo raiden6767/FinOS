@@ -28,7 +28,9 @@
 <p>Your mix returns to {{ model.weight }}% shares after every observation. Change that weight above. Intervals are uneven. No dividends, costs or cash interest.</p>
 <div class="school-grid">{% for label,end,vol,dd in comparison %}<article><h3>{{ label }}</h3><p>Final {{ end }} · Volatility {{ vol }}% · Drawdown {{ dd }}%</p></article>{% endfor %}</div>
 <p>Volatility measures how widely step returns vary. Drawdown measures the largest fall from an earlier high. Which mix would you have been able to hold?</p>
+<details class="tool-list"><summary>More simulators</summary>
 <nav class="school-nav" aria-label="Simulators"><a href="{{ url_for('labs.index') }}">Backtest strategies</a><a href="{{ url_for('replay.index') }}">Play historical charts</a><a href="{{ url_for('depth_ticket',symbol='AAPL') }}">Try partial fills and slippage in the order book</a></nav>
+</details>
 </section>
 <section class="panel" id="option">
 <h2>What happens when time runs out?</h2>

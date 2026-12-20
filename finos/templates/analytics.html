@@ -23,11 +23,11 @@
       <svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="6" rx="3" class="track"/><rect width="{{ '%.1f' | format(share) }}" height="6" rx="3" class="fill"/></svg>
       <span class="number">{{ '%.1f%%' | format(share) }}</span></div>{% endfor %}
   </section>
-  <section class="terminal spotlight wide" aria-label="Cash statement"><h2>Cash statement</h2>
+  <section class="terminal spotlight wide" aria-label="Cash statement"><details class="page-fold"><summary>Cash statement</summary>
     <div class="table-wrap" tabindex="0" role="region" aria-label="Cash statement table"><table>
       <thead><tr><th scope="col">Date</th><th scope="col">Entry</th><th scope="col" class="number">Amount</th></tr></thead>
       <tbody>{% for r in statement %}<tr><td>{{ r.created_at }}</td><td>{% if r.kind == 'opening' %}Opening balance{% elif r.side and r.symbol %}{{ r.side | capitalize }} {{ r.symbol }}{% else %}{{ r.memo or (r.kind | capitalize) }}{% endif %}</td><td class="number">{{ r.amount | money }}</td></tr>{% endfor %}</tbody>
     </table></div>
-  </section>
+  </details></section>
 </div>
 {% endblock %}

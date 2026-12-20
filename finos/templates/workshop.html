@@ -13,7 +13,9 @@
 {% endmacro %}
 <div class="section-heading"><div><a href="/learn/academy/campaign">Campaign</a><h1>{{ pages[page] }}</h1></div>
 {% if page=='review' %}<button data-print>Print or save PDF</button>{% endif %}</div>
+<details class="tool-list"><summary>Switch workshop</summary>
 <nav class="chips academy-links" aria-label="Workshop">{% for k,v in pages.items() %}<a class="tag" href="/learn/workshop/{{ k }}" {% if k==page %}aria-current="page"{% endif %}>{{ v }}</a>{% endfor %}</nav>
+</details>
 <div class="academy">
 {% if answer %}<section class="terminal"><p class="mentor-answer" role="status">{{ answer }}</p></section>{% endif %}
 {% if page=='plan' %}

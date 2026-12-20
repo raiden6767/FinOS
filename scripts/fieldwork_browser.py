@@ -42,6 +42,26 @@ if __name__ == "__main__":
             )
             page.press(".coach-form textarea", "Enter")
             dock.locator(".lesson-step").wait_for()
+            page.evaluate("window.scrollTo(0, 180)")
+            page.wait_for_timeout(500)
+            initial = page.evaluate("scrollY")
+            assert initial > 0
+            log = dock.locator(".coach-log")
+            log.evaluate("el => el.scrollTop = el.scrollHeight")
+            for target in [
+                log,
+                dock.locator("header").first,
+                dock.locator("textarea").first,
+            ]:
+                target.hover()
+                page.mouse.wheel(0, 610)
+                page.wait_for_timeout(180)
+                assert page.evaluate("scrollY") == initial
+            log.hover()
+            page.mouse.wheel(0, -1500)
+            page.wait_for_timeout(250)
+            assert page.evaluate("scrollY") == initial
+            print("Scroll isolation passed")
             old = dock.bounding_box()["width"]
             dock.locator(".tutor-grip").press("ArrowLeft")
             assert dock.bounding_box()["width"] > old

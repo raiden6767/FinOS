@@ -71,3 +71,60 @@ html[data-size="150"] {font-size:150%}
 @media print {body.workspace .school-nav,body.workspace .school button {display:none}}
 .single-panel .school > :is(.school-nav,.section-heading,p,.action-row),.single-panel #desk section:not(.detached){display:none}
 .workspace.single-panel #desk .detached {width:100%!important;height:auto!important;resize:none}
+
+#coach, #coach .coach-log, #coach textarea, #step-chat, #step-chat ol {
+  overscroll-behavior-y: contain;
+}
+#content .tool-list {
+  margin: 0 0 1rem;
+  border-bottom: 1px solid var(--line);
+  padding: 0 0 .65rem;
+}
+#content .tool-list > summary {
+  width: fit-content;
+  cursor: pointer;
+  font-size: .93rem;
+  font-weight: 600;
+  padding: .5rem 0;
+}
+#content .tool-list[open] > summary { margin-bottom: .65rem; }
+#content .market-strip:not([open]) {
+  float: right;
+  margin: 0 0 0 1rem;
+  border: 0;
+  padding: 0;
+}
+
+/* Keep the reading column comfortable alongside wide charts and tables. */
+#content :is(.section-heading, .terminal-heading, .action-row, .watch-actions) {
+  flex-wrap: wrap;
+  gap: .75rem;
+}
+#content :is(.section-heading, .terminal-heading) > div { min-width: 0; }
+#content :is(.section-heading, .panel, .terminal) > p,
+#content .section-heading > div > p {
+  max-inline-size: 70ch;
+  line-height: 1.55;
+}
+#content :is(h1,h2,h3) { text-wrap: balance; scroll-margin-top: 6rem; }
+#content .overview-grid, #content .learn-tracks { align-items: start; }
+#content .page-fold > summary {
+  cursor: pointer;
+  font-weight: 650;
+  font-size: 1.05rem;
+  line-height: 1.5;
+  padding-block: .35rem;
+}
+#content :is(.tool-list,.page-fold) > summary::marker { color: var(--accent); }
+#content .page-fold[open] > summary {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: .8rem;
+  margin-bottom: 1rem;
+}
+#content .tool-list > :is(.school-nav, .academy-links) {
+  margin-block: .5rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .6rem;
+}
+.focused-learn .market-strip { display: none; }

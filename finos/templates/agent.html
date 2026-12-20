@@ -51,7 +51,7 @@
 <p>Check submission against the ledger. Completed fills stay recorded. Cancel pending orders from Orders. A quiet market advance can be undone while the snapshot is valid.</p>
 <div class="action-row"><a href="/orders">Orders</a><a href="/portfolio">Ledger and holdings</a><a href="/learn/workshop/system">Database health</a></div>
 {% if reversal %}<form action="/portfolio/undo" method="post">{{ csrf() }}<input type="hidden" name="snapshot" value="{{ reversal.snapshot }}"><button class="secondary">Undo last quiet advance</button></form>{% endif %}</section>
-<section class="panel"><h2>Recent tasks</h2>
+<section class="panel"><details class="page-fold"><summary>Recent tasks</summary>
 {% for r in runs %}<details><summary>{{ r.created }} UTC · {{ r.intent }} · {{ r.status }}</summary>
 {% if r.summary.action_kind %}<p>{{ r.summary.action_kind|replace('_',' ')|title }} · {{ 'Submitted for processing' if r.receipt.consumed or r.receipt.submitted else 'Proposed' }}</p>{% endif %}
 {% if r.receipt.answer %}<p>{{ r.receipt.answer }}</p>{% endif %}
@@ -60,6 +60,6 @@
 {% if r.summary.provider %}<p>{{ r.summary.provider }} · {{ r.summary.model }} · {{ r.summary.reported_tokens|default("Unreported") }} tokens</p>{% endif %}
 {% if r.summary.error %}<p>{{ r.summary.error }}</p>{% endif %}
 {% for tool in r.summary.tools %}<p>{{ tool.name }} · {{ "verified" if tool.success else "unavailable" }} · {{ tool.authorization }}</p>{% endfor %}
-{% if diagnostics %}<code>{{ r.id }} · {{ r.updated }} UTC · {{ r.audit }}</code>{% endif %}</details>{% else %}<p>No tasks yet.</p>{% endfor %}</section>
+{% if diagnostics %}<code>{{ r.id }} · {{ r.updated }} UTC · {{ r.audit }}</code>{% endif %}</details>{% else %}<p>No tasks yet.</p>{% endfor %}</details></section>
 </div>
 {% endblock %}

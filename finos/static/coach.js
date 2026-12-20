@@ -2,6 +2,22 @@
 (() => {
   const dock = document.querySelector("#coach");
   if (!dock) return;
+  // Wheel events over fixed controls have no scrollable ancestor inside the dock.
+  function containWheel(panel) {
+    panel.addEventListener("wheel", event => {
+      if (event.ctrlKey || !event.deltaY) return;
+      for (let node = event.target; panel.contains(node); node = node.parentElement) {
+        if (node.scrollHeight <= node.clientHeight ||
+            !/^(auto|scroll)$/.test(getComputedStyle(node).overflowY)) continue;
+        const available = event.deltaY < 0
+          ? node.scrollTop
+          : node.scrollHeight - node.clientHeight - node.scrollTop;
+        if (available > 0) return;
+      }
+      event.preventDefault();
+    }, { passive: false });
+  }
+  containWheel(dock);
   const log = dock.querySelector(".coach-log"), form = dock.querySelector(".coach-form"), input = form.elements.message;
   const hint = document.querySelector(".coach-hint"), turns = [];
   // On mobile, the keyboard can shrink the visual viewport without changing 100dvh.
@@ -490,6 +506,7 @@
   }
   const askStep = card.querySelector(".guide-ask"), chat = $("#step-chat");
   const stepForm = chat.querySelector("form"), stepInput = stepForm.elements.message;
+  containWheel(chat);
   const stepLog = chat.querySelector("ol"), stepSend = stepForm.querySelector("button");
   const stepUploads=picker(stepForm);
   let thread = [], stepRequest, threadKey;
